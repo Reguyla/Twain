@@ -29,6 +29,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -67,6 +70,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -110,6 +116,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -152,6 +161,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -238,6 +250,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -299,6 +314,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -360,6 +378,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(
                 viewModel.IsUpdateAvailable,
                 Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
 
             Assert.That(
                 viewModel.IsUpdateInProgress,
@@ -414,6 +435,9 @@ public sealed class UpdateWorkflowTests
                 Assert.That(service.DownloadCallCount, Is.Zero);
                 Assert.That(service.ApplyCallCount, Is.Zero);
                 Assert.That(viewModel.IsUpdateAvailable, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.True);
                 Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
                 Assert.That(
@@ -460,6 +484,9 @@ public sealed class UpdateWorkflowTests
                 Assert.That(service.DownloadCallCount, Is.Zero);
                 Assert.That(service.ApplyCallCount, Is.Zero);
                 Assert.That(viewModel.IsUpdateAvailable, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.True);
                 Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
                 Assert.That(
@@ -508,6 +535,9 @@ public sealed class UpdateWorkflowTests
                 Assert.That(service.DownloadCallCount, Is.Zero);
                 Assert.That(service.ApplyCallCount, Is.Zero);
                 Assert.That(viewModel.IsUpdateAvailable, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.True);
                 Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
                 Assert.That(
@@ -559,6 +589,9 @@ public sealed class UpdateWorkflowTests
                 Assert.That(service.DownloadCallCount, Is.EqualTo(1));
                 Assert.That(service.ApplyCallCount, Is.Zero);
                 Assert.That(viewModel.IsUpdateAvailable, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.True);
                 Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
                 Assert.That(
@@ -589,11 +622,18 @@ public sealed class UpdateWorkflowTests
 
         var service = new TestUpdateService
         {
-            CheckHandler = () => completion.Task
+            AvailableUpdate = new UpdateCheckResult(
+                new Version(3, 0, 4),
+                "Test release notes.")
         };
 
         var viewModel = new ShellViewModel(
             updateService: service);
+
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+
+        service.CheckHandler = () => completion.Task;
 
         Task firstCheck =
             viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
@@ -603,6 +643,9 @@ public sealed class UpdateWorkflowTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.IsUpdateInProgress, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.Null);
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.False);
 
                 Assert.That(
                     viewModel.CheckForUpdatesCommand.CanExecute(null),
@@ -615,7 +658,7 @@ public sealed class UpdateWorkflowTests
 
             await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
 
-            Assert.That(service.CheckCallCount, Is.EqualTo(1));
+            Assert.That(service.CheckCallCount, Is.EqualTo(2));
         }
         finally
         {
@@ -670,6 +713,9 @@ public sealed class UpdateWorkflowTests
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.IsUpdateInProgress, Is.True);
+                Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+                Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+                Assert.That(viewModel.CanViewReleaseNotes, Is.False);
                 Assert.That(service.DownloadCallCount, Is.EqualTo(1));
                 Assert.That(service.ApplyCallCount, Is.Zero);
 
@@ -704,6 +750,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.ApplyCallCount, Is.EqualTo(1));
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
             Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
         });
     }
 
@@ -738,6 +787,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.DownloadCallCount, Is.EqualTo(1));
             Assert.That(service.ApplyCallCount, Is.Zero);
             Assert.That(viewModel.IsUpdateAvailable, Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
             Assert.That(
@@ -785,6 +837,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.DownloadCallCount, Is.EqualTo(1));
             Assert.That(service.ApplyCallCount, Is.EqualTo(1));
             Assert.That(viewModel.IsUpdateAvailable, Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
             Assert.That(
@@ -838,6 +893,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.DownloadCallCount, Is.EqualTo(1));
             Assert.That(service.ApplyCallCount, Is.Zero);
             Assert.That(viewModel.IsUpdateAvailable, Is.True);
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
             Assert.That(
@@ -857,6 +915,9 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.DownloadCallCount, Is.EqualTo(2));
             Assert.That(service.ApplyCallCount, Is.EqualTo(1));
             Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
 
             Assert.That(
@@ -912,7 +973,167 @@ public sealed class UpdateWorkflowTests
             Assert.That(service.DownloadCallCount, Is.EqualTo(1));
             Assert.That(service.ApplyCallCount, Is.EqualTo(1));
             Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
             Assert.That(viewModel.IsUpdateInProgress, Is.False);
+        });
+    }
+
+    [Test]
+    public void ReleaseNotes_InitialState_IsUnavailable()
+    {
+        var viewModel = new ShellViewModel(updateService: new TestUpdateService());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
+        });
+    }
+
+    [TestCase((string)null)]
+    [TestCase("")]
+    [TestCase(" \t\r\n")]
+    public async Task CheckForUpdates_MissingReleaseNotes_AllowsInstallation(string notes)
+    {
+        var service = new TestUpdateService
+        {
+            AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), notes)
+        };
+        var viewModel = new ShellViewModel(updateService: service);
+
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.IsUpdateAvailable, Is.True);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
+            Assert.That(viewModel.InstallUpdateCommand.CanExecute(null), Is.True);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CheckForUpdates_RecheckWithoutUpdate_ClearsReleaseNotes(bool fails)
+    {
+        var service = new TestUpdateService
+        {
+            AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), "Original notes")
+        };
+        var viewModel = new ShellViewModel(updateService: service);
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+
+        service.AvailableUpdate = null;
+        if (fails)
+        {
+            service.CheckException = new InvalidOperationException("Recheck failed.");
+        }
+
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.CheckCallCount, Is.EqualTo(2));
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.False);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
+            Assert.That(viewModel.IsUpdateInProgress, Is.False);
+            Assert.That(viewModel.UpdateStatusMessage, Does.Contain(fails ? "Recheck failed." : "up to date"));
+        });
+    }
+
+    [Test]
+    public async Task CheckForUpdates_DifferentRelease_ReplacesReleaseNotes()
+    {
+        var service = new TestUpdateService
+        {
+            AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), "Original notes")
+        };
+        var viewModel = new ShellViewModel(updateService: service);
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+
+        service.AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 5), "Replacement notes");
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.AvailableUpdate, Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+            Assert.That(viewModel.UpdateStatusMessage, Does.Contain("3.0.5"));
+        });
+    }
+
+    [Test]
+    public void ReleaseNotes_AvailableUpdateChange_NotifiesDependentProperties()
+    {
+        var viewModel = new ShellViewModel { IsUpdateAvailable = true };
+        var notifications = new List<string>();
+        viewModel.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        viewModel.AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), "Notes");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.AvailableUpdate)));
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.HasAvailableReleaseNotes)));
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.CanViewReleaseNotes)));
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+        });
+    }
+
+    [Test]
+    public void ReleaseNotes_AvailabilityChange_NotifiesDependentProperties()
+    {
+        var viewModel = new ShellViewModel
+        {
+            AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), "Notes")
+        };
+        var notifications = new List<string>();
+        viewModel.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        viewModel.IsUpdateAvailable = true;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.HasAvailableReleaseNotes)));
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.CanViewReleaseNotes)));
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+        });
+    }
+
+    [Test]
+    public void ReleaseNotes_ProgressChange_NotifiesDependentProperty()
+    {
+        var viewModel = new ShellViewModel
+        {
+            AvailableUpdate = new UpdateCheckResult(new Version(3, 0, 4), "Notes"),
+            IsUpdateAvailable = true
+        };
+        var notifications = new List<string>();
+        viewModel.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        viewModel.IsUpdateInProgress = true;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.CanViewReleaseNotes)));
+            Assert.That(viewModel.HasAvailableReleaseNotes, Is.True);
+            Assert.That(viewModel.CanViewReleaseNotes, Is.False);
+        });
+
+        notifications.Clear();
+        viewModel.IsUpdateInProgress = false;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Does.Contain(nameof(ShellViewModel.CanViewReleaseNotes)));
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
         });
     }
 

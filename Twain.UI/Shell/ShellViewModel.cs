@@ -348,6 +348,8 @@ public sealed partial class ShellViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallUpdateCommand))]
+    [NotifyPropertyChangedFor(nameof(HasAvailableReleaseNotes))]
+    [NotifyPropertyChangedFor(nameof(CanViewReleaseNotes))]
     private bool _isUpdateAvailable;
 
     /// <summary>
@@ -356,6 +358,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallUpdateCommand))]
+    [NotifyPropertyChangedFor(nameof(CanViewReleaseNotes))]
     private bool _isUpdateInProgress;
 
     /// <summary>
@@ -363,6 +366,31 @@ public sealed partial class ShellViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     private string _updateStatusMessage = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the release information associated with the
+    /// currently available application update.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvailableReleaseNotes))]
+    [NotifyPropertyChangedFor(nameof(CanViewReleaseNotes))]
+    private UpdateCheckResult? _availableUpdate;
+
+    /// <summary>
+    /// Gets whether the available application update includes
+    /// non-empty release notes.
+    /// </summary>
+    public bool HasAvailableReleaseNotes =>
+        IsUpdateAvailable &&
+        AvailableUpdate != null &&
+        !string.IsNullOrWhiteSpace(AvailableUpdate.ReleaseNotes);
+
+    /// <summary>
+    /// Gets whether release notes can currently be viewed.
+    /// </summary>
+    public bool CanViewReleaseNotes =>
+        HasAvailableReleaseNotes &&
+        !IsUpdateInProgress;
 
     /// <summary>
     /// Determines whether an update check can currently be performed.
@@ -411,6 +439,15 @@ public sealed partial class ShellViewModel : ViewModelBase
     public Func<Task<bool>>? ConfirmUpdateRestartRequested { get; set; }
 
     /// <summary>
+    /// Clears previously discovered application update information.
+    /// </summary>
+    private void ClearAvailableUpdate()
+    {
+        IsUpdateAvailable = false;
+        AvailableUpdate = null;
+    }
+
+    /// <summary>
     /// Checks the configured release source for a newer Twain version.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
@@ -423,6 +460,8 @@ public sealed partial class ShellViewModel : ViewModelBase
 
         if (_updateService == null)
         {
+            ClearAvailableUpdate();
+
             UpdateStatusMessage =
                 "Update checking is not available in this application host.";
 
@@ -434,7 +473,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         try
         {
             UpdateStatusMessage = "Checking for updates...";
-            IsUpdateAvailable = false;
+
+            ClearAvailableUpdate();
 
             UpdateCheckResult? update =
                 await _updateService.CheckForUpdatesAsync();
@@ -445,6 +485,8 @@ public sealed partial class ShellViewModel : ViewModelBase
                 return;
             }
 
+            AvailableUpdate = update;
+
             UpdateStatusMessage =
                 $"Twain {update.Version} is available.";
 
@@ -452,6 +494,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            ClearAvailableUpdate();
+
             UpdateStatusMessage =
                 $"Unable to check for updates: {ex.Message}";
         }
@@ -539,7 +583,7 @@ public sealed partial class ShellViewModel : ViewModelBase
 
             _updateService.ApplyUpdateAndRestart();
 
-            IsUpdateAvailable = false;
+            ClearAvailableUpdate();
         }
         catch (Exception ex)
         {

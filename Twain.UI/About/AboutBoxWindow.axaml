@@ -63,35 +63,43 @@
                         TextWrapping="Wrap"
                         Foreground="{DynamicResource TwainTextSecondaryBrush}" />
 
-                    <!-- Application updates -->
-                    <StackPanel
-                        Margin="0,6,0,0"
-                        Spacing="{DynamicResource TwainSpacingSmall}">
+<!-- Application updates -->
+<StackPanel
+    Margin="0,6,0,0"
+    Spacing="{DynamicResource TwainSpacingSmall}">
 
-                        <StackPanel
-                            Orientation="Horizontal"
-                            Spacing="{DynamicResource TwainSpacingMedium}">
+    <WrapPanel
+        Orientation="Horizontal"
+        ItemSpacing="{DynamicResource TwainSpacingMedium}"
+        LineSpacing="{DynamicResource TwainSpacingSmall}">
 
-                            <Button
-                                Classes="twain-command-button"
-                                Content="Check for Updates"
-                                Command="{Binding CheckForUpdatesCommand}" />
+        <Button
+            Classes="twain-command-button"
+            Content="Check for Updates"
+            Command="{Binding CheckForUpdatesCommand}" />
 
-                            <Button
-                                Classes="twain-command-button"
-                                Content="Download and Install"
-                                Command="{Binding InstallUpdateCommand}"
-                                IsVisible="{Binding IsUpdateAvailable}" />
+        <Button
+            Classes="twain-command-button"
+            Content="View Release Notes"
+            IsVisible="{Binding HasAvailableReleaseNotes}"
+            IsEnabled="{Binding CanViewReleaseNotes}"
+            Click="ViewReleaseNotesButton_Click" />
 
-                        </StackPanel>
+        <Button
+            Classes="twain-command-button"
+            Content="Download and Install"
+            Command="{Binding InstallUpdateCommand}"
+            IsVisible="{Binding IsUpdateAvailable}" />
 
-                        <TextBlock
-                            Text="{Binding UpdateStatusMessage}"
-                            IsVisible="{Binding UpdateStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            TextWrapping="Wrap"
-                            Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+    </WrapPanel>
 
-                    </StackPanel>
+    <TextBlock
+        Text="{Binding UpdateStatusMessage}"
+        IsVisible="{Binding UpdateStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+        TextWrapping="Wrap"
+        Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+</StackPanel>
 
                 </StackPanel>
             </Grid>

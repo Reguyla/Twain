@@ -125,6 +125,28 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
         return await window.ShowDialog<bool>(this);
     }
 
+    /// <summary>
+    /// Displays the release notes associated with the currently
+    /// available application update.
+    /// </summary>
+    private async void ViewReleaseNotesButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        var viewModel = _subscribedShellViewModel;
+
+        if (viewModel == null ||
+            !viewModel.CanViewReleaseNotes ||
+            viewModel.AvailableUpdate is not { } update)
+        {
+            return;
+        }
+
+        var window = new ReleaseNotesWindow(update);
+
+        await window.ShowDialog(this);
+    }
+
     private void OkButton_Click(
         object? sender,
         RoutedEventArgs e)
