@@ -1,6 +1,5 @@
 ﻿#nullable enable
 using NUnit.Framework;
-using System.Text.RegularExpressions;
 using System.Xml;
 using Twain.Core;
 using Twain.Core.DBScanner;

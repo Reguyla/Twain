@@ -1,7 +1,7 @@
 ﻿#nullable enable
 
-using System.Reflection;
 using NUnit.Framework;
+using System.Reflection;
 using Twain.Core;
 using Twain.Core.Versioning;
 

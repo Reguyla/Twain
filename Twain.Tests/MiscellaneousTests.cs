@@ -181,320 +181,320 @@ public class ListComparerTests
 
 
 [TestFixture]
-    public class ListBoxArticleTests : RequiresInitialization
+public class ListBoxArticleTests : RequiresInitialization
+{
+    [Test]
+    public void RemoveSelected()
     {
-        [Test]
-        public void RemoveSelected()
+        ListBoxArticle lbArticles = new();
+
+        const int big = 70000, sel = 5000;
+
+        // sequential block deletion performance
+        for (int i = 0; i < big; i++)
+            lbArticles.Items.Add(new Article(i.ToString()));
+
+        for (int j = sel; j > 0; j--)
+            lbArticles.SetSelected(big - j, true);
+
+        lbArticles.RemoveSelected(true);
+
+        if (Globals.UsingMono) // Mono implementation of SetSelected does not seem to honour second input to multi-select
+            Assert.That(lbArticles.Items.Count, Is.EqualTo(big - 1));
+        else
+            Assert.That(lbArticles.Items.Count, Is.EqualTo(big - sel));
+
+        // single selected item deletion performance
+        lbArticles.Items.Clear();
+        for (int i = 0; i < big * 3; i++)
+            lbArticles.Items.Add(new Article(i.ToString()));
+        lbArticles.SetSelected((int)big / 2, true);
+        lbArticles.RemoveSelected(true);
+        Assert.That(lbArticles.Items.Count, Is.EqualTo(big * 3 - 1));
+
+        // non-sequential deletion
+        lbArticles.Items.Clear();
+        for (int i = 0; i < 10; i++)
+            lbArticles.Items.Add(new Article(i.ToString()));
+        lbArticles.SetSelected(1, true);
+        lbArticles.SetSelected(3, true);
+        lbArticles.RemoveSelected(true);
+        if (Globals.UsingMono)
         {
-            ListBoxArticle lbArticles = new();
-
-            const int big = 70000, sel = 5000;
-
-            // sequential block deletion performance
-            for (int i = 0; i < big; i++)
-                lbArticles.Items.Add(new Article(i.ToString()));
-
-            for (int j = sel; j > 0; j--)
-                lbArticles.SetSelected(big - j, true);
-
-            lbArticles.RemoveSelected(true);
-
-            if (Globals.UsingMono) // Mono implementation of SetSelected does not seem to honour second input to multi-select
-                Assert.That(lbArticles.Items.Count, Is.EqualTo(big - 1));
-            else
-                Assert.That(lbArticles.Items.Count, Is.EqualTo(big - sel));
-
-            // single selected item deletion performance
-            lbArticles.Items.Clear();
-            for (int i = 0; i < big * 3; i++)
-                lbArticles.Items.Add(new Article(i.ToString()));
-            lbArticles.SetSelected((int)big / 2, true);
-            lbArticles.RemoveSelected(true);
-            Assert.That(lbArticles.Items.Count, Is.EqualTo(big * 3 - 1));
-
-            // non-sequential deletion
-            lbArticles.Items.Clear();
-            for (int i = 0; i < 10; i++)
-                lbArticles.Items.Add(new Article(i.ToString()));
             lbArticles.SetSelected(1, true);
-            lbArticles.SetSelected(3, true);
             lbArticles.RemoveSelected(true);
-            if (Globals.UsingMono)
-            {
-                lbArticles.SetSelected(1, true);
-                lbArticles.RemoveSelected(true);
-            }
-            ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("1")));
-            ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("3")));
-            ClassicAssert.IsTrue(lbArticles.Items.Contains(new Article("2")));
+        }
+        ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("1")));
+        ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("3")));
+        ClassicAssert.IsTrue(lbArticles.Items.Contains(new Article("2")));
 
-            lbArticles.Items.Clear();
-            for (int i = 0; i < 10; i++)
-                lbArticles.Items.Add(new Article(i.ToString()));
+        lbArticles.Items.Clear();
+        for (int i = 0; i < 10; i++)
+            lbArticles.Items.Add(new Article(i.ToString()));
+        lbArticles.SetSelected(1, true);
+        lbArticles.SetSelected(5, true);
+        lbArticles.RemoveSelected(true);
+        if (Globals.UsingMono)
+        {
             lbArticles.SetSelected(1, true);
-            lbArticles.SetSelected(5, true);
             lbArticles.RemoveSelected(true);
-            if (Globals.UsingMono)
-            {
-                lbArticles.SetSelected(1, true);
-                lbArticles.RemoveSelected(true);
-            }
+        }
 
-            ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("1")));
-            ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("5")));
-            ClassicAssert.IsTrue(lbArticles.Items.Contains(new Article("2")));
+        ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("1")));
+        ClassicAssert.IsFalse(lbArticles.Items.Contains(new Article("5")));
+        ClassicAssert.IsTrue(lbArticles.Items.Contains(new Article("2")));
 
-            lbArticles.Items.Clear();
-            lbArticles.Items.Add(new Article("A"));
-            lbArticles.Items.Add(new Article("A"));
-            lbArticles.Items.Add(new Article("B"));
-            lbArticles.SetSelected(2, true);
-            lbArticles.RemoveSelected(false);
-            Assert.That(lbArticles.Items.Count, Is.EqualTo(2), "Duplicates not removed if not in duplicate mode");
+        lbArticles.Items.Clear();
+        lbArticles.Items.Add(new Article("A"));
+        lbArticles.Items.Add(new Article("A"));
+        lbArticles.Items.Add(new Article("B"));
+        lbArticles.SetSelected(2, true);
+        lbArticles.RemoveSelected(false);
+        Assert.That(lbArticles.Items.Count, Is.EqualTo(2), "Duplicates not removed if not in duplicate mode");
 
-            lbArticles.Items.Clear();
-            lbArticles.Items.Add(new Article("A"));
-            lbArticles.Items.Add(new Article("B"));
-            lbArticles.Items.Add(new Article("C"));
+        lbArticles.Items.Clear();
+        lbArticles.Items.Add(new Article("A"));
+        lbArticles.Items.Add(new Article("B"));
+        lbArticles.Items.Add(new Article("C"));
+        lbArticles.SetSelected(0, true);
+        lbArticles.SetSelected(1, true);
+        lbArticles.SetSelected(2, true);
+        lbArticles.RemoveSelected(false);
+
+        // under mono list count is still 2 now, appears it implements RemoveSelected as for one item only not all selected
+        // so set and remove to get down to count of zero under Mono too
+        if (Globals.UsingMono)
+        {
             lbArticles.SetSelected(0, true);
-            lbArticles.SetSelected(1, true);
-            lbArticles.SetSelected(2, true);
             lbArticles.RemoveSelected(false);
-
-            // under mono list count is still 2 now, appears it implements RemoveSelected as for one item only not all selected
-            // so set and remove to get down to count of zero under Mono too
-            if (Globals.UsingMono)
-            {
-                lbArticles.SetSelected(0, true);
-                lbArticles.RemoveSelected(false);
-                lbArticles.SetSelected(0, true);
-                lbArticles.RemoveSelected(false);
-            }
-            Assert.That(lbArticles.Items.Count, Is.EqualTo(0), "List cleared if all items selected and removed");
+            lbArticles.SetSelected(0, true);
+            lbArticles.RemoveSelected(false);
         }
-
-        [Test]
-        public void FindAndReplace()
-        {
-            Replacement r =
-                new(
-                    "foo",
-                    "bar",
-                    true,
-                    true,
-                    true,
-                    true,
-                    RegexOptions.None,
-                    "");
-
-            FindReplace.ProcessReplacementResult result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the was",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the was"));
-
-            ClassicAssert.IsFalse(
-                result.ChangeMade);
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.Null,
-                "No match: no edit summary");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foo was",
-                    "Test",
-                    result.ReplacedSummary,
-                    result.RemovedSummary,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the bar was"));
-
-            ClassicAssert.IsTrue(
-                result.ChangeMade);
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.EqualTo("foo → bar"),
-                "One match: a to b");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foo was or foo was",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the bar was or bar was"));
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.EqualTo("foo → bar (2)"),
-                "Match count shown");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foo was or foo was foo",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the bar was or bar was bar"));
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.EqualTo("foo → bar (3)"),
-                "Match count shown, 3");
-
-            r =
-                new Replacement(
-                    "foot?",
-                    "bar",
-                    true,
-                    true,
-                    true,
-                    true,
-                    RegexOptions.None,
-                    "");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foot was or foo was",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the bar was or bar was"));
-
-            ClassicAssert.IsTrue(
-                result.ChangeMade);
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.EqualTo("foot → bar (2)"),
-                "Different matches, match text of first used");
-
-            r =
-                new Replacement(
-                    "fooo?",
-                    "foo",
-                    true,
-                    true,
-                    true,
-                    true,
-                    RegexOptions.None,
-                    "");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foo was a fooo it",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the foo was a foo it"));
-
-            ClassicAssert.IsTrue(
-                result.ChangeMade);
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.EqualTo("fooo → foo"),
-                "No-change match ignored");
-
-            result =
-                FindReplace.ProcessReplacement(
-                    r,
-                    "the foo was",
-                    "Test",
-                    null,
-                    null,
-                    Variables.LangCode,
-                    Variables.RTL);
-
-            Assert.That(
-                result.Text,
-                Is.EqualTo("the foo was"));
-
-            ClassicAssert.IsFalse(
-                result.ChangeMade,
-                "Only match is no-change on replace, so no change made");
-
-            Assert.That(
-                result.ReplacedSummary,
-                Is.Null,
-                "Only match is no-change match, no edit summary");
-        }
+        Assert.That(lbArticles.Items.Count, Is.EqualTo(0), "List cleared if all items selected and removed");
     }
 
-    [TestFixture]
-    public class SubstTemplates
+    [Test]
+    public void FindAndReplace()
     {
-        [Test]
-        public void SubstTemplatesNoExpand()
-        {
-            Twain.Core.SubstTemplates st = new Twain.Core.SubstTemplates();
-            st.ExpandRecursively = false;
+        Replacement r =
+            new(
+                "foo",
+                "bar",
+                true,
+                true,
+                true,
+                true,
+                RegexOptions.None,
+                "");
 
-            Assert.That(st.SubstituteTemplates("Now {{foo}}", "test"), Is.EqualTo("Now {{foo}}"), "no change when no templates in list");
+        FindReplace.ProcessReplacementResult result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the was",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
 
-            st.TemplateList = new[] { "foo", "bar" };
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the was"));
 
-            Assert.That(st.NoOfRegexes, Is.EqualTo(2));
+        ClassicAssert.IsFalse(
+            result.ChangeMade);
 
-            Assert.That(st.SubstituteTemplates("Now {{foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "simple case");
-            Assert.That(st.SubstituteTemplates("Now {{Foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "First letter casing handling");
-            Assert.That(st.SubstituteTemplates("Now {{ foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "whitespace before");
-            Assert.That(st.SubstituteTemplates("Now {{ foo }}", "test"), Is.EqualTo("Now {{subst:foo}}"), "whitespace after");
-            Assert.That(st.SubstituteTemplates("Now {{foo|first=y}}", "test"), Is.EqualTo("Now {{subst:foo|first=y}}"), "template with parameters");
-            Assert.That(st.SubstituteTemplates("Now {{foo|first}}", "test"), Is.EqualTo("Now {{subst:foo|first}}"), "template with arguments");
-            Assert.That(st.SubstituteTemplates("Now {{foo}} {{bar}}", "test"), Is.EqualTo("Now {{subst:foo}} {{subst:bar}}"), "Multiple");
+        Assert.That(
+            result.ReplacedSummary,
+            Is.Null,
+            "No match: no edit summary");
 
-            Assert.That(st.SubstituteTemplates("Now {{Template:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Template prefix");
-            Assert.That(st.SubstituteTemplates("Now {{template:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template prefix");
-            Assert.That(st.SubstituteTemplates("Now {{template :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template spacing after");
-            Assert.That(st.SubstituteTemplates("Now {{ template :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template spacing before");
-            Assert.That(st.SubstituteTemplates("Now {{ template : foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "all whitespace");
-            Assert.That(st.SubstituteTemplates("Now {{Msg:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Msg prefix");
-            Assert.That(st.SubstituteTemplates("Now {{msg :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Msg prefix spacing");
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foo was",
+                "Test",
+                result.ReplacedSummary,
+                result.RemovedSummary,
+                Variables.LangCode,
+                Variables.RTL);
 
-            st.TemplateList = new[] { "foo (bar)" };
-            Assert.That(st.NoOfRegexes, Is.EqualTo(1));
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the bar was"));
 
-            Assert.That(st.SubstituteTemplates("Now {{foo (bar)}}", "test"), Is.EqualTo("Now {{subst:foo (bar)}}"), "template name is escaped");
-            Assert.That(st.SubstituteTemplates("Now {{Foo (bar)}}", "test"), Is.EqualTo("Now {{subst:foo (bar)}}"), "template name is escaped, casing handling");
-        }
+        ClassicAssert.IsTrue(
+            result.ChangeMade);
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.EqualTo("foo → bar"),
+            "One match: a to b");
+
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foo was or foo was",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
+
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the bar was or bar was"));
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.EqualTo("foo → bar (2)"),
+            "Match count shown");
+
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foo was or foo was foo",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
+
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the bar was or bar was bar"));
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.EqualTo("foo → bar (3)"),
+            "Match count shown, 3");
+
+        r =
+            new Replacement(
+                "foot?",
+                "bar",
+                true,
+                true,
+                true,
+                true,
+                RegexOptions.None,
+                "");
+
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foot was or foo was",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
+
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the bar was or bar was"));
+
+        ClassicAssert.IsTrue(
+            result.ChangeMade);
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.EqualTo("foot → bar (2)"),
+            "Different matches, match text of first used");
+
+        r =
+            new Replacement(
+                "fooo?",
+                "foo",
+                true,
+                true,
+                true,
+                true,
+                RegexOptions.None,
+                "");
+
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foo was a fooo it",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
+
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the foo was a foo it"));
+
+        ClassicAssert.IsTrue(
+            result.ChangeMade);
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.EqualTo("fooo → foo"),
+            "No-change match ignored");
+
+        result =
+            FindReplace.ProcessReplacement(
+                r,
+                "the foo was",
+                "Test",
+                null,
+                null,
+                Variables.LangCode,
+                Variables.RTL);
+
+        Assert.That(
+            result.Text,
+            Is.EqualTo("the foo was"));
+
+        ClassicAssert.IsFalse(
+            result.ChangeMade,
+            "Only match is no-change on replace, so no change made");
+
+        Assert.That(
+            result.ReplacedSummary,
+            Is.Null,
+            "Only match is no-change match, no edit summary");
     }
+}
+
+[TestFixture]
+public class SubstTemplates
+{
+    [Test]
+    public void SubstTemplatesNoExpand()
+    {
+        Twain.Core.SubstTemplates st = new Twain.Core.SubstTemplates();
+        st.ExpandRecursively = false;
+
+        Assert.That(st.SubstituteTemplates("Now {{foo}}", "test"), Is.EqualTo("Now {{foo}}"), "no change when no templates in list");
+
+        st.TemplateList = new[] { "foo", "bar" };
+
+        Assert.That(st.NoOfRegexes, Is.EqualTo(2));
+
+        Assert.That(st.SubstituteTemplates("Now {{foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "simple case");
+        Assert.That(st.SubstituteTemplates("Now {{Foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "First letter casing handling");
+        Assert.That(st.SubstituteTemplates("Now {{ foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "whitespace before");
+        Assert.That(st.SubstituteTemplates("Now {{ foo }}", "test"), Is.EqualTo("Now {{subst:foo}}"), "whitespace after");
+        Assert.That(st.SubstituteTemplates("Now {{foo|first=y}}", "test"), Is.EqualTo("Now {{subst:foo|first=y}}"), "template with parameters");
+        Assert.That(st.SubstituteTemplates("Now {{foo|first}}", "test"), Is.EqualTo("Now {{subst:foo|first}}"), "template with arguments");
+        Assert.That(st.SubstituteTemplates("Now {{foo}} {{bar}}", "test"), Is.EqualTo("Now {{subst:foo}} {{subst:bar}}"), "Multiple");
+
+        Assert.That(st.SubstituteTemplates("Now {{Template:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Template prefix");
+        Assert.That(st.SubstituteTemplates("Now {{template:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template prefix");
+        Assert.That(st.SubstituteTemplates("Now {{template :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template spacing after");
+        Assert.That(st.SubstituteTemplates("Now {{ template :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "template spacing before");
+        Assert.That(st.SubstituteTemplates("Now {{ template : foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "all whitespace");
+        Assert.That(st.SubstituteTemplates("Now {{Msg:foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Msg prefix");
+        Assert.That(st.SubstituteTemplates("Now {{msg :foo}}", "test"), Is.EqualTo("Now {{subst:foo}}"), "Msg prefix spacing");
+
+        st.TemplateList = new[] { "foo (bar)" };
+        Assert.That(st.NoOfRegexes, Is.EqualTo(1));
+
+        Assert.That(st.SubstituteTemplates("Now {{foo (bar)}}", "test"), Is.EqualTo("Now {{subst:foo (bar)}}"), "template name is escaped");
+        Assert.That(st.SubstituteTemplates("Now {{Foo (bar)}}", "test"), Is.EqualTo("Now {{subst:foo (bar)}}"), "template name is escaped, casing handling");
+    }
+}

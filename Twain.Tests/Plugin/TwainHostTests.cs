@@ -1,5 +1,4 @@
-﻿using System;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core;
 using Twain.Core.Plugin;
 using Twain.Core.Versioning;

@@ -1,7 +1,7 @@
 ﻿#nullable enable
 
-using System.Xml;
 using NUnit.Framework;
+using System.Xml;
 using Twain.Core.DBScanner;
 
 namespace Twain.Tests.DBScanner;
