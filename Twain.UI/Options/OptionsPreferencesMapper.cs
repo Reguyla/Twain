@@ -1,6 +1,6 @@
 ﻿using System.Linq;
-using Twain.Core.TwainSettings;
 using Twain.Core.ReplaceSpecial;
+using Twain.Core.TwainSettings;
 
 namespace Twain.UI.Options;
 

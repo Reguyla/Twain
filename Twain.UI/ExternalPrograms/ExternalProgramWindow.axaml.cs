@@ -2,8 +2,8 @@ using Avalonia.Platform.Storage;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using Twain.Core.TwainSettings;
 using Twain.Core.ExternalPrograms;
+using Twain.Core.TwainSettings;
 
 namespace Twain.UI.ExternalPrograms;
 

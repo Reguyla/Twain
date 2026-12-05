@@ -1930,73 +1930,73 @@ public partial class WorkspaceViewModel : ObservableObject
                 if (!ReferenceEquals(
                             CurrentArticle,
                             savingArticle))
-                    {
-                        return;
-                    }
-
-                    saveCompleted = true;
-                    Editor_SaveComplete(
-                        Session.Editor,
-                        saveInfo);
-
-                    return;
-                }
-                catch (SpamlistException ex)
                 {
-                    // Stop may have been pressed during the save.
-                    if (!Options.IsProcessing ||
-                        !ReferenceEquals(CurrentArticle, savingArticle))
-                    {
-                        ErrorHandler.HandleException(ex);
-                        return;
-                    }
-
-                    // Automatically skip when the option is enabled
-                    // or Twain is running in bot mode.
-                    if (Options.SkipIfSpamFilterBlocked ||
-                        BotSettings.AutoSaveEnabled)
-                    {
-                        // The API rejected the save.
-                        // Release pending state before advancing.
-                        _pendingSaveArticle = null;
-                        _pendingSaveOperationId = 0;
-
-                        savingArticle.TwainSkip(ex.URL);
-                        CompleteCurrentArticle(manualSkip: false);
-                        return;
-                    }
-
-                    // Interactive mode: ask whether to retry.
-                    bool retry =
-                        ConfirmSpamFilterRetryRequested is not null &&
-                        await ConfirmSpamFilterRetryRequested(ex.URL);
-
-                    // Stop may have been pressed while the dialog was open.
-                    if (!Options.IsProcessing ||
-                        !ReferenceEquals(CurrentArticle, savingArticle))
-                    {
-                        return;
-                    }
-
-                    if (!retry)
-                    {
-                        // The editor chose to skip the rejected article.
-                        _pendingSaveArticle = null;
-                        _pendingSaveOperationId = 0;
-
-                        savingArticle.TwainSkip(ex.URL);
-                        CompleteCurrentArticle(manualSkip: false);
-                        return;
-                    }
-
-                    // The editor chose Retry.
-                    // Leave the article loaded so the blocked URL
-                    // can be corrected before another save attempt.
-                    //
-                    // Returning releases pending-save state in finally.
-                    // The article remains in Make List.
                     return;
                 }
+
+                saveCompleted = true;
+                Editor_SaveComplete(
+                    Session.Editor,
+                    saveInfo);
+
+                return;
+            }
+            catch (SpamlistException ex)
+            {
+                // Stop may have been pressed during the save.
+                if (!Options.IsProcessing ||
+                    !ReferenceEquals(CurrentArticle, savingArticle))
+                {
+                    ErrorHandler.HandleException(ex);
+                    return;
+                }
+
+                // Automatically skip when the option is enabled
+                // or Twain is running in bot mode.
+                if (Options.SkipIfSpamFilterBlocked ||
+                    BotSettings.AutoSaveEnabled)
+                {
+                    // The API rejected the save.
+                    // Release pending state before advancing.
+                    _pendingSaveArticle = null;
+                    _pendingSaveOperationId = 0;
+
+                    savingArticle.TwainSkip(ex.URL);
+                    CompleteCurrentArticle(manualSkip: false);
+                    return;
+                }
+
+                // Interactive mode: ask whether to retry.
+                bool retry =
+                    ConfirmSpamFilterRetryRequested is not null &&
+                    await ConfirmSpamFilterRetryRequested(ex.URL);
+
+                // Stop may have been pressed while the dialog was open.
+                if (!Options.IsProcessing ||
+                    !ReferenceEquals(CurrentArticle, savingArticle))
+                {
+                    return;
+                }
+
+                if (!retry)
+                {
+                    // The editor chose to skip the rejected article.
+                    _pendingSaveArticle = null;
+                    _pendingSaveOperationId = 0;
+
+                    savingArticle.TwainSkip(ex.URL);
+                    CompleteCurrentArticle(manualSkip: false);
+                    return;
+                }
+
+                // The editor chose Retry.
+                // Leave the article loaded so the blocked URL
+                // can be corrected before another save attempt.
+                //
+                // Returning releases pending-save state in finally.
+                // The article remains in Make List.
+                return;
+            }
         }
         catch (OperationCanceledException)
         {

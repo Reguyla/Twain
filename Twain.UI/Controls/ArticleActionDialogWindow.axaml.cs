@@ -1,5 +1,3 @@
-
-using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;

@@ -1,8 +1,6 @@
-﻿
-using System;
+﻿using Avalonia.Data.Converters;
 using System.Collections.Generic;
 using System.Globalization;
-using Avalonia.Data.Converters;
 using Twain.Core;
 using Twain.UI.ViewModels.Lists;
 

@@ -6,9 +6,9 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
-using Twain.Core.TwainSettings;
 using Twain.Core.Lists;
 using Twain.Core.Lists.Providers;
+using Twain.Core.TwainSettings;
 
 namespace Twain.UI.ViewModels.Lists;
 

@@ -4,11 +4,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
-using Twain.Core.TwainSettings;
 using Twain.Core.Plugin;
 using Twain.Core.Processing;
 using Twain.Core.ReplaceSpecial;
 using Twain.Core.Settings;
+using Twain.Core.TwainSettings;
 using Twain.UI.Controls;
 using Twain.UI.FindReplace;
 
