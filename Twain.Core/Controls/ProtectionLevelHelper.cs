@@ -74,13 +74,13 @@ public static class ProtectionLevelHelper
         };
     }
 
-/// <summary>
-/// Determines whether cascading protection is available
-/// for the selected protection groups.
-/// </summary>
-public static bool IsCascadingEnabled(
-    string editProtectionLevel,
-    string moveProtectionLevel)
+    /// <summary>
+    /// Determines whether cascading protection is available
+    /// for the selected protection groups.
+    /// </summary>
+    public static bool IsCascadingEnabled(
+        string editProtectionLevel,
+        string moveProtectionLevel)
     {
         return editProtectionLevel == "sysop" &&
                moveProtectionLevel == "sysop";

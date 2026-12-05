@@ -1,6 +1,4 @@
-﻿using System.Text;
-
-namespace Twain.Core.Reporting;
+﻿namespace Twain.Core.Reporting;
 
 /// <summary>
 /// Generates formatted issue reports for submission

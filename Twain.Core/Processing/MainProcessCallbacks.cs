@@ -1,6 +1,5 @@
 ﻿using Twain.Core.Disambiguation;
 using Twain.Core.Parse;
-using System.Threading.Tasks;
 
 namespace Twain.Core.Processing;
 

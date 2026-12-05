@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel;
-using Twain.Core.TwainSettings;
 using Twain.Core.Plugin;
+using Twain.Core.TwainSettings;
 
 namespace Twain.Core.CustomModules;
 

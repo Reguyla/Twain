@@ -1,7 +1,4 @@
-﻿
-using Twain.Core.Controls.Lists;
-
-namespace Twain.Core.Controls.Lists;
+﻿namespace Twain.Core.Controls.Lists;
 
 /// <summary>
 /// Provides shared metadata for article-list export formats.

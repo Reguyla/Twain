@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.DBScanner;
+﻿namespace Twain.Core.DBScanner;
 
 /// <summary>
 /// Describes the outcome of a completed database scan.

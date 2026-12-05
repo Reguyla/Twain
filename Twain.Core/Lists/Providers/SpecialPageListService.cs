@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-
-namespace Twain.Core.Lists.Providers;
+﻿namespace Twain.Core.Lists.Providers;
 
 /// <summary>
 /// Provides special-page source configuration and article-list generation

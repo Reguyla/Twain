@@ -1,9 +1,4 @@
-﻿
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
-namespace Twain.Core.GeneralFixes;
+﻿namespace Twain.Core.GeneralFixes;
 
 /// <summary>
 /// Categories used to organize general fixes in Preferences.

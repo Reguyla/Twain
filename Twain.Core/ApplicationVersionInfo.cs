@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.Versioning;
+﻿namespace Twain.Core.Versioning;
 
 /// <summary>
 /// Provides centralized access to application version and build

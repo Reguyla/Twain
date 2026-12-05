@@ -151,10 +151,10 @@ public class TyposDownloader : ITyposProvider
     }
 }
 
-    /// <summary>
-    /// Represents a group of similar typo regexes
-    /// </summary>
-    class TypoGroup
+/// <summary>
+/// Represents a group of similar typo regexes
+/// </summary>
+class TypoGroup
 {
     /// <summary>
     /// Creates a group that holds similar typos

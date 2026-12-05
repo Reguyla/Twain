@@ -20,7 +20,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 using System.Windows.Forms;
 using System.Xml.Serialization;
-using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.Controls;
 using Twain.Core.Disambiguation;

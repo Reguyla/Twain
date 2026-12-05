@@ -1,8 +1,4 @@
-﻿
-using System.Collections.Generic;
-using System.Linq;
-
-namespace Twain.Core.GeneralFixes;
+﻿namespace Twain.Core.GeneralFixes;
 
 /// <summary>
 /// Stores the user's enabled general fixes.

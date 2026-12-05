@@ -17,7 +17,6 @@
 */
 
 using System.Windows.Forms;
-using Twain.Core.Controls;
 
 namespace Twain.Core.ReplaceSpecial;
 
