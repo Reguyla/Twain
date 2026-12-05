@@ -6,6 +6,8 @@ using Twain.Core.Controls;
 using Twain.Core.Reporting;
 using Twain.Core.Versioning;
 using Twain.UI.Reporting;
+using Twain.UI.Shell;
+using Twain.UI.Updates;
 
 namespace Twain.UI.About;
 
@@ -15,12 +17,18 @@ namespace Twain.UI.About;
 /// </summary>
 public partial class AboutBoxWindow : Avalonia.Controls.Window
 {
+    private ShellViewModel? _subscribedShellViewModel;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="AboutBoxWindow"/> class.
     /// </summary>
     public AboutBoxWindow()
     {
         InitializeComponent();
+
+        DataContextChanged += AboutBoxWindow_DataContextChanged;
+        Closing += AboutBoxWindow_Closing;
+        Closed += AboutBoxWindow_Closed;
 
         Assembly assembly =
             typeof(AboutBoxWindow).Assembly;
@@ -40,6 +48,81 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
         DetailsText.Text =
             AboutInformation.GetDetailedMessage(
                 assembly);
+    }
+
+    /// <summary>
+    /// Connects the update confirmation callback to the active
+    /// shell view model.
+    /// </summary>
+    private void AboutBoxWindow_DataContextChanged(
+        object? sender,
+        EventArgs e)
+    {
+        DetachUpdateConfirmation();
+
+        _subscribedShellViewModel =
+            DataContext as ShellViewModel;
+
+        if (_subscribedShellViewModel != null)
+        {
+            _subscribedShellViewModel.ConfirmUpdateRestartRequested =
+                ConfirmUpdateRestartAsync;
+        }
+    }
+
+    /// <summary>
+    /// Prevents the About window from closing while an update
+    /// operation is in progress.
+    /// </summary>
+    private void AboutBoxWindow_Closing(
+        object? sender,
+        Avalonia.Controls.WindowClosingEventArgs e)
+    {
+        if (_subscribedShellViewModel?.IsUpdateInProgress == true)
+        {
+            e.Cancel = true;
+        }
+    }
+
+    /// <summary>
+    /// Releases the update confirmation callback when the
+    /// About window closes.
+    /// </summary>
+    private void AboutBoxWindow_Closed(
+        object? sender,
+        EventArgs e)
+    {
+        DetachUpdateConfirmation();
+    }
+
+    /// <summary>
+    /// Removes the update confirmation callback from the
+    /// previously subscribed shell view model.
+    /// </summary>
+    private void DetachUpdateConfirmation()
+    {
+        if (_subscribedShellViewModel != null)
+        {
+            if (_subscribedShellViewModel.ConfirmUpdateRestartRequested ==
+                ConfirmUpdateRestartAsync)
+            {
+                _subscribedShellViewModel.ConfirmUpdateRestartRequested =
+                    null;
+            }
+
+            _subscribedShellViewModel = null;
+        }
+    }
+
+    /// <summary>
+    /// Requests explicit confirmation before installing an update
+    /// and restarting Twain.
+    /// </summary>
+    private async Task<bool> ConfirmUpdateRestartAsync()
+    {
+        var window = new UpdateConfirmationWindow();
+
+        return await window.ShowDialog<bool>(this);
     }
 
     private void OkButton_Click(

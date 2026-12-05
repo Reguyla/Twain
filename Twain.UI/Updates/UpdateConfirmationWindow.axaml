@@ -1,0 +1,91 @@
+<Window
+    x:Class="Twain.UI.Updates.UpdateConfirmationWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="680"
+    Height="380"
+    CanResize="False"
+    WindowStartupLocation="CenterOwner"
+    Title="Install Twain Update"
+    Background="{DynamicResource TwainApplicationBackgroundBrush}"
+    Foreground="{DynamicResource TwainTextPrimaryBrush}">
+
+    <Grid
+        Margin="32"
+        RowDefinitions="Auto,Auto,Auto,Auto,*"
+        RowSpacing="{DynamicResource TwainSpacingMedium}">
+
+        <!-- Update heading -->
+        <TextBlock
+            Grid.Row="0"
+            FontSize="20"
+            FontWeight="SemiBold"
+            Text="Install Twain Update"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <!-- Restart notification -->
+        <TextBlock
+            Grid.Row="1"
+            Text="Twain will close and restart to complete the update installation."
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <!-- Unsaved work reminders -->
+        <StackPanel
+            Grid.Row="2"
+            Spacing="8">
+
+            <TextBlock
+                Text="Before continuing, please ensure that you have:"
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Text="• Saved your settings."
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Text="• Saved any article lists you wish to retain."
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Text="• Completed or saved any pending article edits."
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+
+        <!-- Confirmation prompt -->
+        <TextBlock
+            Grid.Row="3"
+            Text="Are you ready to install the update?"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <!-- Confirmation commands -->
+        <StackPanel
+            Grid.Row="4"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Orientation="Horizontal"
+            Spacing="{DynamicResource TwainSpacingLarge}">
+
+            <Button
+                Classes="twain-primary-button"
+                Width="220"
+                Height="55"
+                Content="Install and Restart"
+                Click="InstallButton_Click" />
+
+            <Button
+                Classes="twain-command-button"
+                Width="200"
+                Height="55"
+                Content="Go back"
+                IsDefault="True"
+                IsCancel="True"
+                Click="GoBackButton_Click" />
+
+        </StackPanel>
+
+    </Grid>
+</Window>

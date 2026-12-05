@@ -379,6 +379,38 @@ public sealed partial class ShellViewModel : ViewModelBase
         !IsUpdateInProgress;
 
     /// <summary>
+    /// Determines whether Twain is currently performing an operation
+    /// that must not be interrupted by an application update.
+    /// </summary>
+    private bool IsUpdateRestartBlocked() =>
+        Workspace.Options.IsProcessing ||
+        Workspace.Options.IsProcessingActive ||
+        Workspace.MakeList.IsBusy ||
+        Session.IsBusy ||
+        Session.Editor.IsActive ||
+        Workspace.IsPreviewLoading ||
+        Workspace.Options.IsWatchOperationRunning;
+
+    /// <summary>
+    /// Gets a value indicating whether the currently loaded article
+    /// contains text that differs from its original editing baseline.
+    /// </summary>
+    /// <remarks>
+    /// Modified text may include manual edits or automatic processing
+    /// changes. This does not independently confirm whether those
+    /// changes have already been saved to the wiki.
+    /// </remarks>
+    public bool HasPendingArticleChanges =>
+        Workspace.CurrentArticle is not null &&
+        Workspace.Editor.Document.HasChanges;
+
+    /// <summary>
+    /// Requests user confirmation before downloading and installing
+    /// an application update.
+    /// </summary>
+    public Func<Task<bool>>? ConfirmUpdateRestartRequested { get; set; }
+
+    /// <summary>
     /// Checks the configured release source for a newer Twain version.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
@@ -442,13 +474,66 @@ public sealed partial class ShellViewModel : ViewModelBase
             return;
         }
 
+        // Do not interrupt active article processing, list generation,
+        // or wiki session operations.
+        if (IsUpdateRestartBlocked())
+        {
+            UpdateStatusMessage =
+                "Stop article processing and allow any active wiki " +
+                "or list generation operations to finish before " +
+                "installing the update.";
+
+            return;
+        }
+
         IsUpdateInProgress = true;
 
         try
         {
+            // Require explicit confirmation before installing an update.
+            if (ConfirmUpdateRestartRequested == null)
+            {
+                UpdateStatusMessage =
+                    "Update restart confirmation is unavailable.";
+
+                return;
+            }
+
+            bool confirmed =
+                await ConfirmUpdateRestartRequested();
+
+            if (!confirmed)
+            {
+                UpdateStatusMessage =
+                    "Update installation cancelled.";
+
+                return;
+            }
+
+            // Revalidate application state after user confirmation.
+            if (IsUpdateRestartBlocked())
+            {
+                UpdateStatusMessage =
+                    "Twain is currently busy. Finish active operations " +
+                    "before installing the update.";
+
+                return;
+            }
+
             UpdateStatusMessage = "Downloading update...";
 
             await _updateService.DownloadUpdateAsync();
+
+            // Revalidate application state after the download completes.
+            if (IsUpdateRestartBlocked())
+            {
+                UpdateStatusMessage =
+                    "The update has been downloaded, but Twain is " +
+                    "currently busy. Finish active operations before " +
+                    "installing the update.";
+
+                return;
+            }
 
             UpdateStatusMessage = "Installing update...";
 
