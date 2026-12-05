@@ -56,19 +56,12 @@
                 </Border>
 
 
-                <!-- Application update and workspace processing status. -->
+                <!-- Workspace processing and custom module status. -->
                 <StackPanel
                     Grid.Column="2"
                     Margin="8,0"
                     VerticalAlignment="Center"
                     Spacing="2">
-
-                    <TextBlock
-                        Foreground="{DynamicResource TwainTextSecondaryBrush}"
-                        Text="{Binding UpdateStatusMessage}"
-                        TextWrapping="Wrap"
-                        IsVisible="{Binding UpdateStatusMessage,
-                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                     <TextBlock
                         Foreground="{DynamicResource TwainTextSecondaryBrush}"
@@ -92,7 +85,7 @@
                 </StackPanel>
 
 
-                <!-- Authentication and update controls. -->
+                <!-- Authentication controls. -->
                 <StackPanel
                     Grid.Column="3"
                     Orientation="Horizontal"
@@ -142,12 +135,6 @@
                         Click="LoginProfilesMenuItem_Click"
                         Content="{Binding LoginButtonText}" />
 
-                    <Button
-                        Classes="twain-command-button"
-                        VerticalAlignment="Center"
-                        Command="{Binding InstallUpdateCommand}"
-                        Content="Update and Restart"
-                        IsVisible="{Binding IsUpdateAvailable}" />
                 </StackPanel>
             </Grid>
         </Border>

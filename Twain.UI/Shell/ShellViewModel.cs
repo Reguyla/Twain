@@ -347,7 +347,16 @@ public sealed partial class ShellViewModel : ViewModelBase
     /// Gets or sets whether an application update is currently available.
     /// </summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallUpdateCommand))]
     private bool _isUpdateAvailable;
+
+    /// <summary>
+    /// Gets or sets whether an update operation is currently in progress.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallUpdateCommand))]
+    private bool _isUpdateInProgress;
 
     /// <summary>
     /// Gets or sets the message describing the current update state.
@@ -356,11 +365,30 @@ public sealed partial class ShellViewModel : ViewModelBase
     private string _updateStatusMessage = string.Empty;
 
     /// <summary>
+    /// Determines whether an update check can currently be performed.
+    /// </summary>
+    private bool CanCheckForUpdates() =>
+        !IsUpdateInProgress;
+
+    /// <summary>
+    /// Determines whether an available update can currently be installed.
+    /// </summary>
+    private bool CanInstallUpdate() =>
+        _updateService != null &&
+        IsUpdateAvailable &&
+        !IsUpdateInProgress;
+
+    /// <summary>
     /// Checks the configured release source for a newer Twain version.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private async Task CheckForUpdatesAsync()
     {
+        if (IsUpdateInProgress)
+        {
+            return;
+        }
+
         if (_updateService == null)
         {
             UpdateStatusMessage =
@@ -369,11 +397,13 @@ public sealed partial class ShellViewModel : ViewModelBase
             return;
         }
 
-        UpdateStatusMessage = "Checking for updates...";
-        IsUpdateAvailable = false;
+        IsUpdateInProgress = true;
 
         try
         {
+            UpdateStatusMessage = "Checking for updates...";
+            IsUpdateAvailable = false;
+
             UpdateCheckResult? update =
                 await _updateService.CheckForUpdatesAsync();
 
@@ -393,18 +423,26 @@ public sealed partial class ShellViewModel : ViewModelBase
             UpdateStatusMessage =
                 $"Unable to check for updates: {ex.Message}";
         }
+        finally
+        {
+            IsUpdateInProgress = false;
+        }
     }
 
     /// <summary>
     /// Downloads the available update, applies it, and restarts Twain.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
     private async Task InstallUpdateAsync()
     {
-        if (_updateService == null || !IsUpdateAvailable)
+        if (_updateService == null ||
+            !IsUpdateAvailable ||
+            IsUpdateInProgress)
         {
             return;
         }
+
+        IsUpdateInProgress = true;
 
         try
         {
@@ -415,11 +453,17 @@ public sealed partial class ShellViewModel : ViewModelBase
             UpdateStatusMessage = "Installing update...";
 
             _updateService.ApplyUpdateAndRestart();
+
+            IsUpdateAvailable = false;
         }
         catch (Exception ex)
         {
             UpdateStatusMessage =
                 $"Unable to install the update: {ex.Message}";
+        }
+        finally
+        {
+            IsUpdateInProgress = false;
         }
     }
 

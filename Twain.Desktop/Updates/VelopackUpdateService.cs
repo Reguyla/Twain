@@ -5,28 +5,73 @@ using Velopack.Sources;
 namespace Twain.Desktop.Updates;
 
 /// <summary>
-/// Provides Twain application update operations using Velopack and GitHub Releases.
+/// Provides Twain application update operations using Velopack,
+/// with GitHub Releases as the default update source and optional
+/// local package support for development and release testing.
 /// </summary>
 internal sealed class VelopackUpdateService : IUpdateService
 {
     private const string RepositoryUrl =
         "https://github.com/Reguyla/Twain";
 
-    private readonly UpdateManager _updateManager;
+    private const string UpdateSourceEnvironmentVariable =
+        "TWAIN_UPDATE_SOURCE";
+
+    private readonly Lazy<UpdateManager> _updateManager =
+        new(CreateUpdateManager);
+
+    private UpdateManager UpdateManager =>
+        _updateManager.Value;
 
     private UpdateInfo? _availableUpdate;
 
     /// <summary>
-    /// Initializes the Velopack-backed Twain update service.
+    /// Creates the Velopack update manager using GitHub Releases
+    /// or an explicitly configured local update directory.
     /// </summary>
-    public VelopackUpdateService()
+    /// <remarks>
+    /// Initialization is deferred until an update operation is requested
+    /// so update configuration errors do not prevent Twain from starting.
+    /// </remarks>
+    private static UpdateManager CreateUpdateManager()
     {
+        string? localSource = Environment.GetEnvironmentVariable(
+            UpdateSourceEnvironmentVariable);
+
+        if (!string.IsNullOrWhiteSpace(localSource))
+        {
+            if (!Path.IsPathFullyQualified(localSource) ||
+                localSource.StartsWith(@"\\") ||
+                !Directory.Exists(localSource))
+            {
+                throw new InvalidOperationException(
+                    "The configured Twain update source must be " +
+                    "an existing local directory.");
+            }
+
+            // Verify that the update directory is on a local fixed drive.
+            var directory = new DirectoryInfo(localSource);
+
+            var drive = new DriveInfo(directory.Root.FullName);
+
+            if (drive.DriveType != DriveType.Fixed)
+            {
+                throw new InvalidOperationException(
+                    "The configured Twain update source must be " +
+                    "located on a local fixed drive.");
+            }
+
+            return new UpdateManager(
+                new SimpleFileSource(directory));
+        }
+
+        // Use GitHub Releases for normal production updates.
         var source = new GithubSource(
             RepositoryUrl,
             null,
             false);
 
-        _updateManager = new UpdateManager(source);
+        return new UpdateManager(source);
     }
 
     /// <inheritdoc />
@@ -34,7 +79,7 @@ internal sealed class VelopackUpdateService : IUpdateService
         CancellationToken cancellationToken = default)
     {
         _availableUpdate =
-            await _updateManager.CheckForUpdatesAsync();
+            await UpdateManager.CheckForUpdatesAsync();
 
         if (_availableUpdate == null)
         {
@@ -56,7 +101,7 @@ internal sealed class VelopackUpdateService : IUpdateService
                 "No update is available to download. Check for updates first.");
         }
 
-        await _updateManager.DownloadUpdatesAsync(_availableUpdate);
+        await UpdateManager.DownloadUpdatesAsync(_availableUpdate);
     }
 
     /// <inheritdoc />
@@ -68,6 +113,6 @@ internal sealed class VelopackUpdateService : IUpdateService
                 "No update is available to apply. Check for updates first.");
         }
 
-        _updateManager.ApplyUpdatesAndRestart(_availableUpdate);
+        UpdateManager.ApplyUpdatesAndRestart(_availableUpdate);
     }
 }

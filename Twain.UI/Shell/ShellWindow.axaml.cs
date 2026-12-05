@@ -732,7 +732,11 @@ public partial class ShellWindow : Window
     /// </summary>
     public async void OpenAbout()
     {
-        AboutBoxWindow window = new();
+        AboutBoxWindow window =
+            new()
+            {
+                DataContext = DataContext
+            };
 
         await window.ShowDialog(this);
     }

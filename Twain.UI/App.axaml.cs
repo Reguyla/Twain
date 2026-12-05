@@ -140,6 +140,7 @@ public partial class App : Application
             {
                 DataContext =
                     new ShellViewModel(
+                        updateService: UpdateServiceFactory?.Invoke(),
                         appearanceSettings: appearanceSettings)
             };
 
