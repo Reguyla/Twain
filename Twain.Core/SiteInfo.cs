@@ -58,6 +58,23 @@ public class SiteInfo : IXmlSerializable
     private Dictionary<int, List<string>> namespaceAliases = new();
 
     /// <summary>
+    /// Gets the most recently loaded read-only namespace
+    /// metadata snapshot for this wiki.
+    /// </summary>
+    /// <remarks>
+    /// The snapshot contains localized names, API-provided
+    /// canonical names and namespace aliases.
+    ///
+    /// It is independent of the mutable namespace collections
+    /// retained for compatibility with legacy consumers.
+    /// </remarks>
+    public SiteNamespaceMetadata? NamespaceMetadata
+    {
+        get;
+        private set;
+    }
+
+    /// <summary>
     /// Maps MediaWiki magic-word identifiers to their recognized aliases.
     /// </summary>
     private readonly Dictionary<string, List<string>> magicWords = new();
@@ -368,87 +385,72 @@ public class SiteInfo : IXmlSerializable
     }
 
     /// <summary>
-    /// Loads namespace names and aliases from the MediaWiki site-information
-    /// response.
+    /// Loads namespace names, canonical names and aliases
+    /// from the MediaWiki site-information response.
     /// </summary>
     /// <param name="query">
-    /// The MediaWiki <c>query</c> element containing namespace metadata.
+    /// The MediaWiki query element containing namespace metadata.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when namespace information was loaded successfully;
-    /// otherwise, <see langword="false"/>.
+    /// <see langword="true"/> when namespace information was
+    /// loaded successfully; otherwise, <see langword="false"/>.
     /// </returns>
     /// <exception cref="Exception">
-    /// The returned namespace collection does not contain the required namespaces.
+    /// The returned namespace collection does not contain
+    /// the required namespaces.
     /// </exception>
     /// <remarks>
-    /// Namespace aliases are validated against the namespaces returned by the
-    /// current wiki rather than the application's global namespace configuration.
+    /// Namespace parsing is delegated to
+    /// <see cref="SiteNamespaceParser"/>.
+    ///
+    /// Existing mutable namespace collections are retained
+    /// for compatibility with legacy consumers, while
+    /// <see cref="NamespaceMetadata"/> provides an independent
+    /// read-only snapshot.
     /// </remarks>
     private bool LoadNamespaces(
         XmlElement query)
     {
-        XmlElement? namespacesElement =
-            query["namespaces"];
-
-        XmlElement? aliasesElement =
-            query["namespacealiases"];
-
-        if (namespacesElement == null ||
-            aliasesElement == null)
+        if (!SiteNamespaceParser.TryParse(
+                query,
+                out SiteNamespaceMetadata? metadata) ||
+            metadata == null)
         {
             return false;
         }
 
-        namespaces.Clear();
+        var loadedNamespaces =
+            new Dictionary<int, string>(
+                metadata.Namespaces);
 
-        foreach (XmlNode namespaceNode in
-                 namespacesElement.GetElementsByTagName("ns"))
-        {
-            int id =
-                int.Parse(
-                    namespaceNode.Attributes!["id"]!.Value,
-                    CultureInfo.InvariantCulture);
-
-            if (id != 0)
-            {
-                namespaces[id] =
-                    namespaceNode.InnerText + ":";
-            }
-        }
-
-        if (!Namespace.VerifyNamespaces(namespaces))
+        if (!Namespace.VerifyNamespaces(
+                loadedNamespaces))
         {
             throw new Exception(
                 "Error loading namespaces from " +
                 ApiPath);
         }
 
-        namespaceAliases =
-            new Dictionary<int, List<string>>(namespaces.Count);
+        var loadedAliases =
+            new Dictionary<int, List<string>>();
 
-        foreach (int namespaceId in namespaces.Keys)
+        foreach (var entry in metadata.NamespaceAliases)
         {
-            namespaceAliases[namespaceId] = new List<string>();
+            loadedAliases[entry.Key] =
+                new List<string>(entry.Value);
         }
 
-        foreach (XmlNode aliasNode in
-                 aliasesElement.GetElementsByTagName("ns"))
-        {
-            int id =
-                int.Parse(
-                    aliasNode.Attributes!["id"]!.Value,
-                    CultureInfo.InvariantCulture);
+        namespaces.Clear();
 
-            if (id != 0 &&
-                namespaceAliases.TryGetValue(
-                    id,
-                    out List<string>? aliases))
-            {
-                aliases.Add(
-                    aliasNode.InnerText);
-            }
+        foreach (var entry in loadedNamespaces)
+        {
+            namespaces[entry.Key] =
+                entry.Value;
         }
+
+        namespaceAliases = loadedAliases;
+
+        NamespaceMetadata = metadata;
 
         return true;
     }
