@@ -381,6 +381,10 @@ public class SiteInfo : IXmlSerializable
     /// <exception cref="Exception">
     /// The returned namespace collection does not contain the required namespaces.
     /// </exception>
+    /// <remarks>
+    /// Namespace aliases are validated against the namespaces returned by the
+    /// current wiki rather than the application's global namespace configuration.
+    /// </remarks>
     private bool LoadNamespaces(
         XmlElement query)
     {
@@ -395,6 +399,8 @@ public class SiteInfo : IXmlSerializable
         {
             return false;
         }
+
+        namespaces.Clear();
 
         foreach (XmlNode namespaceNode in
                  namespacesElement.GetElementsByTagName("ns"))
@@ -419,7 +425,12 @@ public class SiteInfo : IXmlSerializable
         }
 
         namespaceAliases =
-            Variables.PrepareAliases(namespaces);
+            new Dictionary<int, List<string>>(namespaces.Count);
+
+        foreach (int namespaceId in namespaces.Keys)
+        {
+            namespaceAliases[namespaceId] = new List<string>();
+        }
 
         foreach (XmlNode aliasNode in
                  aliasesElement.GetElementsByTagName("ns"))
@@ -430,9 +441,11 @@ public class SiteInfo : IXmlSerializable
                     CultureInfo.InvariantCulture);
 
             if (id != 0 &&
-                Variables.Namespaces.ContainsKey(id))
+                namespaceAliases.TryGetValue(
+                    id,
+                    out List<string>? aliases))
             {
-                namespaceAliases[id].Add(
+                aliases.Add(
                     aliasNode.InnerText);
             }
         }
