@@ -108,10 +108,47 @@ public class AsyncApiEdit
     }
 
     private AsyncApiEdit(ApiEdit editor, Control parentControl)
+        : this(
+            editor,
+            parentControl,
+            new ApiEditModernOperations())
     {
+    }
+
+    /// <summary>
+    /// Creates an asynchronous API editor using the supplied
+    /// operations adapter.
+    /// </summary>
+    /// <remarks>
+    /// Production callers use the existing constructors.
+    /// Unit tests can supply a controlled operations adapter
+    /// without contacting a live MediaWiki installation.
+    /// </remarks>
+    /// <param name="editor">
+    /// The underlying synchronous API editor.
+    /// </param>
+    /// <param name="parentControl">
+    /// The optional legacy parent control.
+    /// </param>
+    /// <param name="apiOperations">
+    /// The operations adapter used by the modern editor.
+    /// </param>
+    internal AsyncApiEdit(
+        ApiEdit editor,
+        Control parentControl,
+        IAsyncApiEditModernOperations apiOperations)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(apiOperations);
+
         SynchronousEditor = editor;
         ParentControl = parentControl;
-        ModernEditor = new AsyncApiEditModern(editor, null);
+
+        ModernEditor = new AsyncApiEditModern(
+            editor,
+            null,
+            apiOperations);
+
         State = EditState.Ready;
     }
 
@@ -1146,6 +1183,100 @@ public class AsyncApiEdit
             });
     }
 
+    /// <summary>
+    /// Executes an asynchronous API query using the current
+    /// authenticated editor and returns the raw XML response.
+    /// </summary>
+    /// <param name="queryParameters">
+    /// MediaWiki API query parameters to submit.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the query.
+    /// </param>
+    /// <returns>
+    /// A task containing the raw XML API response.
+    /// </returns>
+    /// <remarks>
+    /// Reuses the existing authenticated editor and its
+    /// asynchronous operation infrastructure.
+    ///
+    /// Query failures are returned to the awaiting caller
+    /// without invoking the legacy operation failure handler.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The query parameters are null, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    public Task<string> QueryApiAsync(
+        string queryParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            queryParameters);
+
+        if (IsActive)
+        {
+            throw new InvocationException(
+                "An asynchronous call is already being performed.");
+        }
+
+        return ModernEditor.QueryApiAsync(
+            queryParameters,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Executes an asynchronous API query using the current
+    /// authenticated editor and returns the raw JSON response.
+    /// </summary>
+    /// <param name="queryParameters">
+    /// MediaWiki API query parameters to submit.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the query.
+    /// </param>
+    /// <returns>
+    /// A task containing the raw JSON API response.
+    /// </returns>
+    /// <remarks>
+    /// Reuses the existing authenticated editor, including
+    /// its authentication cookies and session information.
+    ///
+    /// The query participates in the modern asynchronous
+    /// operation gate and supports transport cancellation.
+    ///
+    /// Query failures are returned to the awaiting caller
+    /// without invoking the legacy operation failure handler.
+    ///
+    /// This method is intended for read-only API queries,
+    /// including redirect resolution and wikilink analysis.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The query parameters are null, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    public Task<string> QueryApiJsonAsync(
+        string queryParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            queryParameters);
+
+        if (IsActive)
+        {
+            throw new InvocationException(
+                "An asynchronous call is already being performed.");
+        }
+
+        return ModernEditor.QueryApiJsonAsync(
+            queryParameters,
+            cancellationToken);
+    }
+
     public void ParseApi(string queryParameters)
     {
         InvokeModernFunction<string>(
@@ -1233,7 +1364,8 @@ public class AsyncApiEdit
             return;
         }
 
-        // Handle operations started directly through SaveArticleAsync().
+        // Handle operations started directly through the task-based
+        // editor, including Save, Watch, Unwatch, and API queries.
         if (ModernEditor.CancelCurrentOperation())
         {
             return;

@@ -1,5 +1,6 @@
 ﻿using NUnit.Framework;
 using Twain.Core.API;
+using Twain.Tests.Infrastructure;
 
 namespace Twain.Tests.Editing;
 
@@ -17,7 +18,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_ReturnsResultFromInjectedOperations()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewResult = "<p>Controlled preview result</p>"
         };
@@ -53,7 +54,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_PassesLinkedCancellationTokenToOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             BlockPreview = true,
             PreviewResult = "<p>Token propagation preview</p>"
@@ -111,7 +112,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void ActivePreview_RejectsConcurrentOperationsResetAndClone()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             BlockPreview = true,
             PreviewResult = "<p>Completed preview</p>"
@@ -189,7 +190,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void ActivePreview_WhenCancellationRequested_CompletesWithActualResult()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             BlockPreview = true,
             PreviewResult = "<p>Preview completed after cancellation request</p>"
@@ -268,7 +269,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_WhenTokenIsAlreadyCanceled_ReturnsCanceledTaskWithoutInvokingPreview()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewResult = "<p>This result should never be returned</p>"
         };
@@ -301,7 +302,7 @@ public class AsyncApiEditModernTests
         InvalidOperationException expectedException =
             new InvalidOperationException("Controlled preview failure.");
 
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewExceptionFactory =
                 delegate (ApiEdit apiEdit)
@@ -368,7 +369,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_WhenLoggedOff_RaisesLoggedOffWithoutOperationFailed()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewExceptionFactory =
                 delegate (ApiEdit apiEdit)
@@ -435,7 +436,7 @@ public class AsyncApiEditModernTests
         const double expectedMaxlag = 12.5;
         const int expectedRetryAfter = 10;
 
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewExceptionFactory =
                 delegate (ApiEdit apiEdit)
@@ -509,7 +510,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_WhenCallbackContextIsSupplied_PostsStateChangedToThatContext()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewResult = "<p>Context test preview</p>"
         };
@@ -579,7 +580,7 @@ public class AsyncApiEditModernTests
         InvalidOperationException expectedException =
             new InvalidOperationException("Controlled callback-context failure.");
 
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             PreviewExceptionFactory =
                 delegate (ApiEdit apiEdit)
@@ -669,7 +670,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void PreviewAsync_WhenOperationObservesCancellation_CompletesAsAborted()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             BlockPreview = true,
             ThrowWhenCancellationRequested = true,
@@ -730,7 +731,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void WatchAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -757,7 +758,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void UnwatchAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -784,7 +785,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void HttpGetAsync_ReturnsResultFromInjectedOperations()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             HttpGetResult = "Controlled HTTP result"
         };
@@ -827,7 +828,7 @@ public class AsyncApiEditModernTests
         const string expectedResult =
             "<api><query /></api>";
 
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             QueryApiResult = expectedResult
         };
@@ -872,7 +873,7 @@ public class AsyncApiEditModernTests
         const string expectedResult =
             "{\"query\":{\"pages\":[]}}";
 
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             QueryApiJsonResult = expectedResult
         };
@@ -913,7 +914,7 @@ public class AsyncApiEditModernTests
     public void QueryApiAsync_WhenTokenIsAlreadyCanceled_DoesNotInvokeOperation(
     bool useJson)
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             QueryApiResult = "<api />",
             QueryApiJsonResult = "{}"
@@ -948,7 +949,7 @@ public class AsyncApiEditModernTests
     public void QueryApiAsync_WhenOperationFails_SetsFailedState(
     bool useJson)
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -985,7 +986,7 @@ public class AsyncApiEditModernTests
     public void QueryApiAsync_WhenParametersAreInvalid_RejectsRequest(
     bool useJson)
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1024,7 +1025,7 @@ public class AsyncApiEditModernTests
     public void ActivePreview_RejectsConcurrentQueryOperation(
     bool useJson)
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             BlockPreview = true,
             PreviewResult = "<p>Completed preview</p>",
@@ -1087,7 +1088,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void ExpandTemplatesAsync_ReturnsResultFromInjectedOperations()
     {
-        FakeOperations operations = new FakeOperations
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations
         {
             ExpandTemplatesResult = "Expanded template text"
         };
@@ -1129,7 +1130,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void RollbackAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1167,7 +1168,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void MoveAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1218,7 +1219,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void MoveAsync_ConvenienceOverload_UsesLegacyDefaults()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1257,7 +1258,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void DeleteAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1299,7 +1300,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void DeleteAsync_ConvenienceOverload_UsesLegacyDefaults()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1331,7 +1332,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void ProtectAsync_CallsInjectedOperationsAdapter()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1390,7 +1391,7 @@ public class AsyncApiEditModernTests
     [Test]
     public void ProtectAsync_ConvenienceOverload_UsesLegacyDefaults()
     {
-        FakeOperations operations = new FakeOperations();
+        FakeApiEditModernOperations operations = new FakeApiEditModernOperations();
 
         AsyncApiEditModern editor = CreateEditor(operations);
 
@@ -1454,545 +1455,6 @@ public class AsyncApiEditModernTests
             new ApiEdit("https://example.invalid/w/"),
             callbackContext,
             operations);
-    }
-
-    /// <summary>
-    /// Minimal fake adapter for no-network AsyncApiEditModern tests.
-    ///
-    /// Individual tests configure only the operation they need. All other
-    /// operations throw so a test fails clearly if it calls something
-    /// unexpected.
-    /// </summary>
-    private sealed class FakeOperations
-: IAsyncApiEditModernOperations
-    {
-        public string PreviewResult { get; set; }
-
-        // Allows an individual test to make Preview(...) throw a controlled
-        // exception using the same ApiEdit instance passed into the operation.
-        public Func<ApiEdit, Exception> PreviewExceptionFactory { get; set; }
-
-        // When set, Preview(...) throws this exception instead of returning a result.
-        public Exception PreviewException { get; set; }
-
-        // When true, Preview(...) pauses until the test releases it.
-        public bool BlockPreview { get; set; }
-
-        // The fake sets this signal after Preview(...) begins executing.
-        public ManualResetEventSlim PreviewStarted
-        {
-            get { return PreviewStartedSignal; }
-        }
-
-        // When true, Preview(...) checks the supplied cancellation token
-        // before returning and throws if cancellation has been requested.
-        public bool ThrowWhenCancellationRequested { get; set; }
-
-        // The test sets this signal to allow the blocked preview to finish.
-        public ManualResetEventSlim AllowPreviewToComplete
-        {
-            get { return AllowPreviewToCompleteSignal; }
-        }
-
-        private readonly ManualResetEventSlim PreviewStartedSignal =
-            new ManualResetEventSlim(false);
-
-        private readonly ManualResetEventSlim AllowPreviewToCompleteSignal =
-            new ManualResetEventSlim(false);
-
-        public int PreviewCallCount { get; private set; }
-
-        public ApiEdit PreviewEditor { get; private set; }
-
-        public string PreviewTitle { get; private set; }
-
-        public string PreviewText { get; private set; }
-
-        // Stored now so the next test can verify that AsyncApiEditModern passes
-        // its operation token through the adapter boundary.
-        public CancellationToken PreviewCancellationToken { get; private set; }
-
-        public int WatchCallCount { get; private set; }
-
-        public ApiEdit WatchEditor { get; private set; }
-
-        public string WatchTitle { get; private set; }
-
-        public CancellationToken WatchCancellationToken { get; private set; }
-
-        public int UnwatchCallCount { get; private set; }
-
-        public ApiEdit UnwatchEditor { get; private set; }
-
-        public string UnwatchTitle { get; private set; }
-
-        public CancellationToken UnwatchCancellationToken { get; private set; }
-
-        public string HttpGetResult { get; set; }
-
-        public int HttpGetCallCount { get; private set; }
-
-        public ApiEdit HttpGetEditor { get; private set; }
-
-        public string HttpGetUrl { get; private set; }
-
-        public CancellationToken HttpGetCancellationToken { get; private set; }
-
-        public string QueryApiResult { get; set; }
-
-        public int QueryApiCallCount { get; private set; }
-
-        public ApiEdit QueryApiEditor { get; private set; }
-
-        public string QueryApiParameters { get; private set; }
-
-        public CancellationToken QueryApiCancellationToken { get; private set; }
-
-        public string QueryApiJsonResult { get; set; }
-
-        public int QueryApiJsonCallCount { get; private set; }
-
-        public ApiEdit QueryApiJsonEditor { get; private set; }
-
-        public string QueryApiJsonParameters { get; private set; }
-
-        public CancellationToken QueryApiJsonCancellationToken { get; private set; }
-
-        public string ExpandTemplatesResult { get; set; }
-
-        public int ExpandTemplatesCallCount { get; private set; }
-
-        public ApiEdit ExpandTemplatesEditor { get; private set; }
-
-        public string ExpandTemplatesTitle { get; private set; }
-
-        public string ExpandTemplatesText { get; private set; }
-
-        public CancellationToken ExpandTemplatesCancellationToken { get; private set; }
-
-        public int RollbackCallCount { get; private set; }
-
-        public ApiEdit RollbackEditor { get; private set; }
-
-        public string RollbackTitle { get; private set; }
-
-        public string RollbackUser { get; private set; }
-
-        public CancellationToken RollbackCancellationToken { get; private set; }
-
-        public int MoveCallCount { get; private set; }
-
-        public ApiEdit MoveEditor { get; private set; }
-
-        public string MoveTitle { get; private set; }
-
-        public string MoveNewTitle { get; private set; }
-
-        public string MoveReason { get; private set; }
-
-        public bool MoveTalk { get; private set; }
-
-        public bool MoveNoRedirect { get; private set; }
-
-        public bool MoveWatch { get; private set; }
-
-        public CancellationToken MoveCancellationToken { get; private set; }
-
-        public int DeleteCallCount { get; private set; }
-
-        public ApiEdit DeleteEditor { get; private set; }
-
-        public string DeleteTitle { get; private set; }
-
-        public string DeleteReason { get; private set; }
-
-        public bool DeleteWatch { get; private set; }
-
-        public CancellationToken DeleteCancellationToken { get; private set; }
-
-        public int ProtectCallCount { get; private set; }
-
-        public ApiEdit ProtectEditor { get; private set; }
-
-        public string ProtectTitle { get; private set; }
-
-        public string ProtectReason { get; private set; }
-
-        public string ProtectExpiry { get; private set; }
-
-        public string ProtectEdit { get; private set; }
-
-        public string ProtectMove { get; private set; }
-
-        public bool ProtectCascade { get; private set; }
-
-        public bool ProtectWatch { get; private set; }
-
-        public CancellationToken ProtectCancellationToken { get; private set; }
-
-        public PageInfo Open(
-            ApiEdit editor,
-            string title,
-            bool resolveRedirects,
-            CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException(
-                "Open was not configured for this test.");
-        }
-
-        public string Preview(
-            ApiEdit editor,
-            string title,
-            string text,
-            CancellationToken cancellationToken)
-        {
-            PreviewCallCount++;
-            PreviewEditor = editor;
-            PreviewTitle = title;
-            PreviewText = text;
-            PreviewCancellationToken = cancellationToken;
-
-            if (PreviewExceptionFactory != null)
-            {
-                Exception exception = PreviewExceptionFactory(editor);
-
-                if (exception != null)
-                    throw exception;
-            }
-
-            if (BlockPreview)
-            {
-                // Tell the test the asynchronous worker reached the fake
-                // Preview operation and is now holding the operation gate.
-                PreviewStartedSignal.Set();
-
-                // Hold the fake operation open until the test performs its
-                // concurrent-operation, Reset, and Clone checks.
-                if (!AllowPreviewToCompleteSignal.Wait(
-                    TimeSpan.FromSeconds(10)))
-                {
-                    throw new TimeoutException(
-                        "The test did not release the blocked preview operation.");
-                }
-            }
-
-            if (PreviewException != null)
-                throw PreviewException;
-
-            if (ThrowWhenCancellationRequested)
-                cancellationToken.ThrowIfCancellationRequested();
-
-            return PreviewResult;
-        }
-
-        public SaveInfo Save(
-            ApiEdit editor,
-            string pageText,
-            string summary,
-            bool minor,
-            WatchOptions watch,
-            string contentModel,
-            CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException(
-                "Save was not configured for this test.");
-        }
-
-        public void Login(
-            ApiEdit editor,
-            string username,
-            string password,
-            CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException(
-                "Login was not configured for this test.");
-        }
-
-        /// <summary>
-        /// Logs out the current API session.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <exception cref="NotSupportedException">
-        /// Always thrown because logout behavior has not been configured for this test.
-        /// </exception>
-        public void Logout(
-            ApiEdit editor,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException(
-                "Logout was not configured for this test.");
-
-        /// <summary>
-        /// Records a request to watch the specified page.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="title">The title of the page to watch.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        public void Watch(
-            ApiEdit editor,
-            string title,
-            CancellationToken cancellationToken)
-        {
-            WatchCallCount++;
-            WatchEditor = editor;
-            WatchTitle = title;
-            WatchCancellationToken = cancellationToken;
-        }
-
-        /// <summary>
-        /// Records a request to stop watching the specified page.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="title">The title of the page to stop watching.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        public void Unwatch(
-            ApiEdit editor,
-            string title,
-            CancellationToken cancellationToken)
-        {
-            UnwatchCallCount++;
-            UnwatchEditor = editor;
-            UnwatchTitle = title;
-            UnwatchCancellationToken = cancellationToken;
-        }
-
-        /// <summary>
-        /// Records an HTTP GET request and returns the configured result.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="url">The URL to request.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// The value configured in <see cref="HttpGetResult"/>.
-        /// </returns>
-        public string HttpGet(
-            ApiEdit editor,
-            string url,
-            CancellationToken cancellationToken)
-        {
-            HttpGetCallCount++;
-            HttpGetEditor = editor;
-            HttpGetUrl = url;
-            HttpGetCancellationToken = cancellationToken;
-
-            return HttpGetResult;
-        }
-
-        /// <summary>
-        /// Records a rollback request for the specified page and user.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="title">The title of the page to roll back.</param>
-        /// <param name="user">The user whose edits should be rolled back.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        public void Rollback(
-            ApiEdit editor,
-            string title,
-            string user,
-            CancellationToken cancellationToken)
-        {
-            RollbackCallCount++;
-            RollbackEditor = editor;
-            RollbackTitle = title;
-            RollbackUser = user;
-            RollbackCancellationToken = cancellationToken;
-        }
-
-        public void Move(
-            ApiEdit editor,
-            string title,
-            string newTitle,
-            string reason,
-            bool moveTalk,
-            bool noRedirect,
-            bool watch,
-            CancellationToken cancellationToken)
-        {
-            MoveCallCount++;
-            MoveEditor = editor;
-            MoveTitle = title;
-            MoveNewTitle = newTitle;
-            MoveReason = reason;
-            MoveTalk = moveTalk;
-            MoveNoRedirect = noRedirect;
-            MoveWatch = watch;
-            MoveCancellationToken = cancellationToken;
-        }
-
-        public void Delete(
-            ApiEdit editor,
-            string title,
-            string reason,
-            bool watch,
-            CancellationToken cancellationToken)
-        {
-            DeleteCallCount++;
-            DeleteEditor = editor;
-            DeleteTitle = title;
-            DeleteReason = reason;
-            DeleteWatch = watch;
-            DeleteCancellationToken = cancellationToken;
-        }
-
-        public void Protect(
-            ApiEdit editor,
-            string title,
-            string reason,
-            string expiry,
-            string edit,
-            string move,
-            bool cascade,
-            bool watch,
-            CancellationToken cancellationToken)
-        {
-            ProtectCallCount++;
-            ProtectEditor = editor;
-            ProtectTitle = title;
-            ProtectReason = reason;
-            ProtectExpiry = expiry;
-            ProtectEdit = edit;
-            ProtectMove = move;
-            ProtectCascade = cascade;
-            ProtectWatch = watch;
-            ProtectCancellationToken = cancellationToken;
-        }
-
-        /// <summary>
-        /// Records an XML API query and returns the configured result.
-        /// </summary>
-        public string QueryApi(
-            ApiEdit editor,
-            string queryParameters,
-            CancellationToken cancellationToken)
-        {
-            QueryApiCallCount++;
-            QueryApiEditor = editor;
-            QueryApiParameters = queryParameters;
-            QueryApiCancellationToken = cancellationToken;
-
-            return QueryApiResult ??
-                throw new NotSupportedException(
-                    "QueryApi was not configured for this test.");
-        }
-
-        /// <summary>
-        /// Records a JSON API query and returns the configured result.
-        /// </summary>
-        public string QueryApiJson(
-            ApiEdit editor,
-            string queryParameters,
-            CancellationToken cancellationToken)
-        {
-            QueryApiJsonCallCount++;
-            QueryApiJsonEditor = editor;
-            QueryApiJsonParameters = queryParameters;
-            QueryApiJsonCancellationToken = cancellationToken;
-
-            return QueryApiJsonResult ??
-                throw new NotSupportedException(
-                    "QueryApiJson was not configured for this test.");
-        }
-
-        /// <summary>
-        /// Executes a parse API request using a query string.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="queryParameters">The query parameters to submit.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// The configured parse result.
-        /// </returns>
-        /// <exception cref="NotSupportedException">
-        /// Always thrown because this test implementation has not been configured
-        /// to handle string-based parse API requests.
-        /// </exception>
-        public string ParseApi(
-            ApiEdit editor,
-            string queryParameters,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException(
-                "String-based ParseApi was not configured for this test.");
-
-        /// <summary>
-        /// Executes a parse API request using a parameter dictionary.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="queryParameters">The query parameters to submit.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// The configured parse result.
-        /// </returns>
-        /// <exception cref="NotSupportedException">
-        /// Always thrown because this test implementation has not been configured
-        /// to handle dictionary-based parse API requests.
-        /// </exception>
-        public string ParseApi(
-            ApiEdit editor,
-            Dictionary<string, string> queryParameters,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException(
-                "Dictionary-based ParseApi was not configured for this test.");
-
-        /// <summary>
-        /// Records an expand-templates request and returns the configured result.
-        /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="title">The title associated with the text being expanded.</param>
-        /// <param name="text">The text containing templates to expand.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// The value configured in <see cref="ExpandTemplatesResult"/>.
-        /// </returns>
-        public string ExpandTemplates(
-            ApiEdit editor,
-            string title,
-            string text,
-            CancellationToken cancellationToken)
-        {
-            ExpandTemplatesCallCount++;
-            ExpandTemplatesEditor = editor;
-            ExpandTemplatesTitle = title;
-            ExpandTemplatesText = text;
-            ExpandTemplatesCancellationToken = cancellationToken;
-
-            return ExpandTemplatesResult;
-        }
-
-        public void RefreshUserInfo(
-            ApiEdit editor,
-            CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException(
-                "RefreshUserInfo was not configured for this test.");
-        }
-
-        public void Reset(ApiEdit editor)
-        {
-            throw new NotSupportedException(
-                "Reset was not configured for this test.");
-        }
-
-        public ApiEdit Clone(ApiEdit editor)
-        {
-            throw new NotSupportedException(
-                "Clone was not configured for this test.");
-        }
     }
 
     /// <summary>
