@@ -161,6 +161,10 @@ public sealed class RedirectResolver
     ///
     /// QueryApiJson supplies action=query and format=json.
     /// Titles are URL encoded before being submitted.
+    ///
+    /// Page information is requested to identify destination
+    /// metadata, including whether a returned destination
+    /// remains a redirect.
     /// </summary>
     private static string BuildQuery(IEnumerable<string> titles)
     {
@@ -169,6 +173,7 @@ public sealed class RedirectResolver
 
         return $"titles={encodedTitles}" +
                "&redirects=1" +
+               "&prop=info" +
                "&converttitles=1" +
                "&formatversion=2";
     }

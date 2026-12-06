@@ -373,4 +373,144 @@ public sealed class RedirectResolverIntegrationTests
     }
 
     #endregion
-}
+
+    #region Section redirects
+
+    /// <summary>
+    /// Verifies that a redirect to a specific section
+    /// preserves the destination page and section fragment.
+    /// </summary>
+    [Test]
+    public async Task ResolveAsync_SectionRedirect_PreservesFragment()
+    {
+        var resolver = CreateResolver();
+
+        using var cancellation =
+            new CancellationTokenSource(RequestTimeout);
+
+        const string source = "Wikipedia:!--";
+
+        var results = await resolver.ResolveAsync(
+            new[] { source },
+            cancellation.Token);
+
+        var result = results[source];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.OriginalTitle, Is.EqualTo(source));
+            Assert.That(result.IsResolved, Is.True);
+            Assert.That(result.IsRedirect, Is.True);
+            Assert.That(result.IsSectionRedirect, Is.True);
+            Assert.That(result.TargetExists, Is.True);
+            Assert.That(result.RedirectCount, Is.EqualTo(1));
+
+            Assert.That(
+                result.TargetTitle,
+                Is.EqualTo("Wikipedia:Manual of Style"));
+
+            Assert.That(
+                result.TargetFragment,
+                Is.EqualTo("Invisible comments"));
+
+            Assert.That(
+                result.FullTarget,
+                Is.EqualTo(
+                    "Wikipedia:Manual of Style#Invisible comments"));
+
+            Assert.That(result.TargetNamespace, Is.EqualTo(4));
+            Assert.That(result.IsCircular, Is.False);
+            Assert.That(result.IsIncomplete, Is.False);
+            Assert.That(result.HasAmbiguousFragment, Is.False);
+        });
+    }
+
+    #endregion
+
+    #region Namespace alias normalization
+
+    /// <summary>
+    /// Verifies that namespace aliases are normalized before
+    /// resolving the corresponding redirect.
+    /// </summary>
+    [Test]
+    public async Task ResolveAsync_NamespaceAlias_ResolvesRedirect()
+    {
+        var resolver = CreateResolver();
+
+        using var cancellation =
+            new CancellationTokenSource(RequestTimeout);
+
+        const string source = "WP:ABOUT";
+
+        var results = await resolver.ResolveAsync(
+            new[] { source },
+            cancellation.Token);
+
+        var result = results[source];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.OriginalTitle, Is.EqualTo(source));
+
+            Assert.That(
+                result.NormalizedTitle,
+                Is.EqualTo("Wikipedia:ABOUT"));
+
+            Assert.That(
+                result.TargetTitle,
+                Is.EqualTo("Wikipedia:About"));
+
+            Assert.That(result.IsResolved, Is.True);
+            Assert.That(result.IsRedirect, Is.True);
+            Assert.That(result.TargetExists, Is.True);
+            Assert.That(result.TargetNamespace, Is.EqualTo(4));
+            Assert.That(result.RedirectCount, Is.EqualTo(1));
+            Assert.That(result.IsIncomplete, Is.False);
+        });
+    }
+
+    #endregion
+
+    #region Interwiki destinations
+
+    /// <summary>
+    /// Verifies that interwiki destinations are identified
+    /// without being incorrectly classified as missing
+    /// local pages or eligible redirect replacements.
+    /// </summary>
+    [TestCase("commons:Main Page")]
+    [TestCase("fr:Paris")]
+    public async Task ResolveAsync_InterwikiTitle_IsNotLocalPage(
+        string source)
+    {
+        var resolver = CreateResolver();
+
+        using var cancellation =
+            new CancellationTokenSource(RequestTimeout);
+
+        var results = await resolver.ResolveAsync(
+            new[] { source },
+            cancellation.Token);
+
+        var result = results[source];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.OriginalTitle, Is.EqualTo(source));
+            Assert.That(result.IsResolved, Is.True);
+            Assert.That(result.IsInterwiki, Is.True);
+            Assert.That(result.IsRedirect, Is.False);
+            Assert.That(result.IsBrokenRedirect, Is.False);
+            Assert.That(result.TargetExists, Is.False);
+            Assert.That(result.CanBypass, Is.False);
+            Assert.That(result.IsIncomplete, Is.False);
+
+            Assert.That(
+                result.DestinationStatus,
+                Is.EqualTo(RedirectDestinationStatus.Interwiki));
+        });
+    }
+
+    #endregion
+    }

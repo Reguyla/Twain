@@ -220,7 +220,7 @@ public class RedirectResolverTests
         });
         var r = await resolver.ResolveAsync(new[] { "A & B", "A & B", "C" });
         Assert.That(r.Count, Is.EqualTo(2));
-        Assert.That(queries, Is.EqualTo(new[] { "titles=A%20%26%20B%7CC&redirects=1&converttitles=1&formatversion=2" }));
+        Assert.That(queries, Is.EqualTo(new[] { "titles=A%20%26%20B%7CC&redirects=1&prop=info&converttitles=1&formatversion=2" }));
     }
 
     [Test]
@@ -560,7 +560,7 @@ public class RedirectResolverTests
         Assert.That(queryCount, Is.EqualTo(1));
         Assert.That(results.Count, Is.EqualTo(1));
         Assert.That(submittedQuery, Is.EqualTo(
-            "titles=USA&redirects=1&converttitles=1&formatversion=2"));
+            "titles=USA&redirects=1&prop=info&converttitles=1&formatversion=2"));
         Assert.That(results["USA"].CanBypass, Is.True);
     }
 
