@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.11.12402.416 oobstable
+VisualStudioVersion = 18.11.12402.416
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Twain.Core", "Twain.Core\Twain.Core.csproj", "{EC457369-2957-4617-8F86-B2786EE3B82E}"
 EndProject
@@ -18,6 +18,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Twain.UI", "Twain.UI\Twain.UI.csproj", "{F876A16D-7669-44D4-BC41-DC91577D6A0A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Twain.Tests", "Twain.Tests\Twain.Tests.csproj", "{1AEC5C6A-5B6C-47B2-AAE0-B6C1E48E06EF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Twain.IntegrationTests", "Twain.IntegrationTests\Twain.IntegrationTests.csproj", "{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -101,6 +103,18 @@ Global
 		{1AEC5C6A-5B6C-47B2-AAE0-B6C1E48E06EF}.Release|x64.Build.0 = Release|Any CPU
 		{1AEC5C6A-5B6C-47B2-AAE0-B6C1E48E06EF}.Release|x86.ActiveCfg = Release|Any CPU
 		{1AEC5C6A-5B6C-47B2-AAE0-B6C1E48E06EF}.Release|x86.Build.0 = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|x64.Build.0 = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Debug|x86.Build.0 = Debug|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|x64.ActiveCfg = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|x64.Build.0 = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|x86.ActiveCfg = Release|Any CPU
+		{FBFC4FA1-9471-4AA6-9F09-7A6B44A6D53A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
