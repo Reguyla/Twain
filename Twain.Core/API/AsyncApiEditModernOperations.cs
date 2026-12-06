@@ -91,7 +91,12 @@ internal interface IAsyncApiEditModernOperations
         bool watch,
         CancellationToken cancellationToken);
 
-    void QueryApi(
+    string QueryApi(
+        ApiEdit editor,
+        string queryParameters,
+        CancellationToken cancellationToken);
+
+    string QueryApiJson(
         ApiEdit editor,
         string queryParameters,
         CancellationToken cancellationToken);
@@ -345,18 +350,26 @@ CancellationToken cancellationToken)
             });
     }
 
-    public void QueryApi(
+    public string QueryApi(
         ApiEdit editor,
         string queryParameters,
         CancellationToken cancellationToken)
     {
-        ExecuteWithCancellation(
+        return ExecuteWithCancellation(
             editor,
             cancellationToken,
-            delegate
-            {
-                editor.QueryApi(queryParameters);
-            });
+            () => editor.QueryApi(queryParameters));
+    }
+
+    public string QueryApiJson(
+    ApiEdit editor,
+    string queryParameters,
+    CancellationToken cancellationToken)
+    {
+        return ExecuteWithCancellation(
+            editor,
+            cancellationToken,
+            () => editor.QueryApiJson(queryParameters));
     }
 
     public string ParseApi(

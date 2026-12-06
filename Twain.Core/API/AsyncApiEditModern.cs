@@ -546,25 +546,44 @@ public class AsyncApiEditModern
             cancellationToken);
     }
 
-    public Task QueryApiAsync(string queryParameters)
-    {
-        return QueryApiAsync(
-            queryParameters,
-            CancellationToken.None);
-    }
-
-    public Task QueryApiAsync(
+    /// <summary>
+    /// Executes an asynchronous API query and returns
+    /// the raw XML response.
+    /// </summary>
+    public Task<string> QueryApiAsync(
         string queryParameters,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
-        return RunOperation(
+        ArgumentException.ThrowIfNullOrWhiteSpace(queryParameters);
+
+        return RunOperation<string>(
             "QueryApi",
-            delegate (CancellationToken token)
-            {
-                ApiOperations.QueryApi(SynchronousEditor, queryParameters, token);
-            },
+            token => ApiOperations.QueryApi(
+                SynchronousEditor,
+                queryParameters,
+                token),
             cancellationToken);
     }
+
+    /// <summary>
+    /// Executes an asynchronous API query and returns
+    /// the raw JSON response.
+    /// </summary>
+    public Task<string> QueryApiJsonAsync(
+        string queryParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(queryParameters);
+
+        return RunOperation<string>(
+            "QueryApiJson",
+            token => ApiOperations.QueryApiJson(
+                SynchronousEditor,
+                queryParameters,
+                token),
+            cancellationToken);
+    }
+
     public Task<string> ParseApiAsync(
         string queryParameters)
     {

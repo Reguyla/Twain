@@ -819,6 +819,272 @@ public class AsyncApiEditModernTests
     }
 
     [Test]
+    public void QueryApiAsync_ReturnsResultFromInjectedOperations()
+    {
+        const string queryParameters =
+            "action=query&titles=Sandbox";
+
+        const string expectedResult =
+            "<api><query /></api>";
+
+        FakeOperations operations = new FakeOperations
+        {
+            QueryApiResult = expectedResult
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        string result = editor.QueryApiAsync(queryParameters)
+            .GetAwaiter()
+            .GetResult();
+
+        Assert.That(result, Is.EqualTo(expectedResult));
+
+        Assert.That(
+            operations.QueryApiCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            operations.QueryApiParameters,
+            Is.EqualTo(queryParameters));
+
+        Assert.That(
+            operations.QueryApiEditor,
+            Is.SameAs(editor.SynchronousEditor));
+
+        Assert.That(
+            operations.QueryApiCancellationToken.CanBeCanceled,
+            Is.True);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    [Test]
+    public void QueryApiJsonAsync_ReturnsResultFromInjectedOperations()
+    {
+        const string queryParameters =
+            "action=query&titles=Sandbox";
+
+        const string expectedResult =
+            "{\"query\":{\"pages\":[]}}";
+
+        FakeOperations operations = new FakeOperations
+        {
+            QueryApiJsonResult = expectedResult
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        string result = editor.QueryApiJsonAsync(queryParameters)
+            .GetAwaiter()
+            .GetResult();
+
+        Assert.That(result, Is.EqualTo(expectedResult));
+
+        Assert.That(
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            operations.QueryApiJsonParameters,
+            Is.EqualTo(queryParameters));
+
+        Assert.That(
+            operations.QueryApiJsonEditor,
+            Is.SameAs(editor.SynchronousEditor));
+
+        Assert.That(
+            operations.QueryApiJsonCancellationToken.CanBeCanceled,
+            Is.True);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void QueryApiAsync_WhenTokenIsAlreadyCanceled_DoesNotInvokeOperation(
+    bool useJson)
+    {
+        FakeOperations operations = new FakeOperations
+        {
+            QueryApiResult = "<api />",
+            QueryApiJsonResult = "{}"
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        using CancellationTokenSource cancellation = new();
+
+        cancellation.Cancel();
+
+        Task<string> queryTask = useJson
+            ? editor.QueryApiJsonAsync(
+                "action=query", cancellation.Token)
+            : editor.QueryApiAsync(
+                "action=query", cancellation.Token);
+
+        Assert.That(queryTask.IsCanceled, Is.True);
+
+        Assert.That(operations.QueryApiCallCount, Is.Zero);
+        Assert.That(operations.QueryApiJsonCallCount, Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void QueryApiAsync_WhenOperationFails_SetsFailedState(
+    bool useJson)
+    {
+        FakeOperations operations = new FakeOperations();
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task<string> queryTask = useJson
+            ? editor.QueryApiJsonAsync("action=query")
+            : editor.QueryApiAsync("action=query");
+
+        Action waitForQuery = () =>
+        {
+            queryTask.GetAwaiter().GetResult();
+        };
+
+        Assert.That(
+            waitForQuery,
+            Throws.TypeOf<NotSupportedException>());
+
+        Assert.That(
+            operations.QueryApiCallCount,
+            Is.EqualTo(useJson ? 0 : 1));
+
+        Assert.That(
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(useJson ? 1 : 0));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void QueryApiAsync_WhenParametersAreInvalid_RejectsRequest(
+    bool useJson)
+    {
+        FakeOperations operations = new FakeOperations();
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        foreach (string queryParameters in new string[]
+        {
+        null,
+        string.Empty,
+        "   "
+        })
+        {
+            Action startQuery = () =>
+            {
+                if (useJson)
+                    editor.QueryApiJsonAsync(queryParameters);
+                else
+                    editor.QueryApiAsync(queryParameters);
+            };
+
+            Assert.That(
+                startQuery,
+                Throws.InstanceOf<ArgumentException>());
+        }
+
+        Assert.That(operations.QueryApiCallCount, Is.Zero);
+        Assert.That(operations.QueryApiJsonCallCount, Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ActivePreview_RejectsConcurrentQueryOperation(
+    bool useJson)
+    {
+        FakeOperations operations = new FakeOperations
+        {
+            BlockPreview = true,
+            PreviewResult = "<p>Completed preview</p>",
+            QueryApiResult = "<api />",
+            QueryApiJsonResult = "{}"
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task<string> runningPreview = editor.PreviewAsync(
+            "Sandbox",
+            "Text being previewed");
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The preview operation did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Action startQuery = () =>
+            {
+                if (useJson)
+                    editor.QueryApiJsonAsync("action=query");
+                else
+                    editor.QueryApiAsync("action=query");
+            };
+
+            Assert.That(
+                startQuery,
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(operations.QueryApiCallCount, Is.Zero);
+            Assert.That(operations.QueryApiJsonCallCount, Is.Zero);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+        }
+
+        Assert.That(
+            runningPreview.Wait(TimeSpan.FromSeconds(5)),
+            Is.True,
+            "The preview operation did not complete.");
+
+        Assert.That(
+            runningPreview.GetAwaiter().GetResult(),
+            Is.EqualTo("<p>Completed preview</p>"));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [Test]
     public void ExpandTemplatesAsync_ReturnsResultFromInjectedOperations()
     {
         FakeOperations operations = new FakeOperations
@@ -1272,6 +1538,26 @@ public class AsyncApiEditModernTests
 
         public CancellationToken HttpGetCancellationToken { get; private set; }
 
+        public string QueryApiResult { get; set; }
+
+        public int QueryApiCallCount { get; private set; }
+
+        public ApiEdit QueryApiEditor { get; private set; }
+
+        public string QueryApiParameters { get; private set; }
+
+        public CancellationToken QueryApiCancellationToken { get; private set; }
+
+        public string QueryApiJsonResult { get; set; }
+
+        public int QueryApiJsonCallCount { get; private set; }
+
+        public ApiEdit QueryApiJsonEditor { get; private set; }
+
+        public string QueryApiJsonParameters { get; private set; }
+
+        public CancellationToken QueryApiJsonCancellationToken { get; private set; }
+
         public string ExpandTemplatesResult { get; set; }
 
         public int ExpandTemplatesCallCount { get; private set; }
@@ -1582,23 +1868,40 @@ public class AsyncApiEditModernTests
         }
 
         /// <summary>
-        /// Executes a query API request.
+        /// Records an XML API query and returns the configured result.
         /// </summary>
-        /// <param name="editor">The API editor used for the request.</param>
-        /// <param name="queryParameters">The query parameters to submit.</param>
-        /// <param name="cancellationToken">
-        /// The token used to cancel the operation.
-        /// </param>
-        /// <exception cref="NotSupportedException">
-        /// Always thrown because this test implementation has not been configured
-        /// to handle query API requests.
-        /// </exception>
-        public void QueryApi(
+        public string QueryApi(
             ApiEdit editor,
             string queryParameters,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException(
-                "QueryApi was not configured for this test.");
+            CancellationToken cancellationToken)
+        {
+            QueryApiCallCount++;
+            QueryApiEditor = editor;
+            QueryApiParameters = queryParameters;
+            QueryApiCancellationToken = cancellationToken;
+
+            return QueryApiResult ??
+                throw new NotSupportedException(
+                    "QueryApi was not configured for this test.");
+        }
+
+        /// <summary>
+        /// Records a JSON API query and returns the configured result.
+        /// </summary>
+        public string QueryApiJson(
+            ApiEdit editor,
+            string queryParameters,
+            CancellationToken cancellationToken)
+        {
+            QueryApiJsonCallCount++;
+            QueryApiJsonEditor = editor;
+            QueryApiJsonParameters = queryParameters;
+            QueryApiJsonCancellationToken = cancellationToken;
+
+            return QueryApiJsonResult ??
+                throw new NotSupportedException(
+                    "QueryApiJson was not configured for this test.");
+        }
 
         /// <summary>
         /// Executes a parse API request using a query string.
