@@ -523,6 +523,11 @@
                                     x:Name="FollowRedirectsCheckBox"
                                     Content="Follow redirects when opening articles" />
 
+                                <CheckBox
+                                    x:Name="BypassWikilinkRedirectsCheckBox"
+                                    Content="Bypass redirects within article content"
+                                    ToolTip.Tip="Replace redirected wikilink targets with their destinations while preserving the displayed link text." />
+
                             </StackPanel>
                         </Border>
 

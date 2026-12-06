@@ -469,6 +469,12 @@ public class GeneralPrefs
     /// </remarks>
     [XmlElement("BypassRedirect")]
     public bool FollowRedirects = true;
+
+    /// <summary>
+    /// Determines whether redirects within article content
+    /// are bypassed while preserving link display text.
+    /// </summary>
+    public bool BypassWikilinkRedirects = false;
     public bool AutoSaveSettings = false;
     public bool noSectionEditSummary = false;
     public bool restrictDefaultsortAddition = true;

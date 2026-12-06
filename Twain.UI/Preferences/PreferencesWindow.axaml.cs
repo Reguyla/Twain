@@ -379,7 +379,11 @@ public partial class PreferencesWindow : UserControl
         GeneralPrefs general =
            preferences.General;
 
-        FollowRedirectsCheckBox.IsChecked = general.FollowRedirects;
+        FollowRedirectsCheckBox.IsChecked = 
+            general.FollowRedirects;
+
+        BypassWikilinkRedirectsCheckBox.IsChecked =
+           general.BypassWikilinkRedirects;
 
         EditorFontComboBox.Text = general.TextBoxFont;
 
@@ -582,6 +586,9 @@ public partial class PreferencesWindow : UserControl
 
         general.FollowRedirects =
             FollowRedirectsCheckBox.IsChecked == true;
+
+        general.BypassWikilinkRedirects =
+           BypassWikilinkRedirectsCheckBox.IsChecked == true;
 
         general.TextBoxFont =
             string.IsNullOrWhiteSpace(EditorFontComboBox.Text)
