@@ -22,6 +22,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using Twain.Core.API;
+using Twain.Core.Parse;
 using Twain.Core.Versioning;
 
 namespace Twain.Core;
@@ -78,6 +79,50 @@ public class Session
     /// Gets metadata describing the current wiki.
     /// </summary>
     public SiteInfo Site { get; private set; }
+
+    /// <summary>
+    /// Creates a wikilink classification snapshot for
+    /// the currently active wiki.
+    /// </summary>
+    /// <returns>
+    /// Metadata associated with the active API editor,
+    /// or null when matching site information is unavailable.
+    /// </returns>
+    /// <remarks>
+    /// Site information may not yet be available during
+    /// application startup or deferred project initialization.
+    ///
+    /// Metadata belonging to a previous wiki must not be
+    /// used to classify links on the currently selected wiki.
+    ///
+    /// This method does not perform network requests or
+    /// trigger a session status refresh.
+    /// </remarks>
+    public WikilinkMetadata? CreateWikilinkMetadata()
+    {
+        SiteInfo? site = Site;
+        AsyncApiEdit? editor = Editor;
+
+        if (site == null || editor == null)
+        {
+            return null;
+        }
+
+        if (site.NamespaceMetadata == null)
+        {
+            return null;
+        }
+
+        WikilinkMetadata metadata =
+            site.CreateWikilinkMetadata();
+
+        if (!metadata.MatchesWiki(editor.URL))
+        {
+            return null;
+        }
+
+        return metadata;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the API editor is currently performing

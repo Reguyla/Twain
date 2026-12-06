@@ -22,6 +22,7 @@ using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Serialization;
 using Twain.Core.API;
+using Twain.Core.Parse;
 
 namespace Twain.Core;
 
@@ -107,6 +108,32 @@ public class SiteInfo : IXmlSerializable
     /// </summary>
     public bool HasInterwikiMetadata =>
         InterwikiMetadata != null;
+
+    /// <summary>
+    /// Creates an immutable wikilink classification snapshot
+    /// using the currently loaded site metadata.
+    /// </summary>
+    /// <returns>
+    /// Wiki-specific namespace and interwiki information
+    /// suitable for wikilink extraction and analysis.
+    /// </returns>
+    /// <remarks>
+    /// This method does not perform additional API requests.
+    ///
+    /// The returned snapshot remains independent of subsequent
+    /// changes to the site's metadata and legacy mutable
+    /// namespace collections.
+    ///
+    /// Missing metadata is retained as unavailable rather than
+    /// being replaced with definitions from another wiki.
+    /// </remarks>
+    public WikilinkMetadata CreateWikilinkMetadata()
+    {
+        return new WikilinkMetadata(
+            ScriptPath,
+            NamespaceMetadata,
+            InterwikiMetadata);
+    }
 
     /// <summary>
     /// Maps MediaWiki magic-word identifiers to their recognized aliases.

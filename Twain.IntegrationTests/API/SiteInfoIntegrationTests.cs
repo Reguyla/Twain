@@ -1,8 +1,9 @@
-﻿using System;
+﻿using NUnit.Framework;
+using System;
 using System.Linq;
-using NUnit.Framework;
 using Twain.Core;
 using Twain.Core.API;
+using Twain.Core.Parse;
 
 namespace Twain.IntegrationTests.API;
 
@@ -337,6 +338,221 @@ public sealed class SiteInfoIntegrationTests
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count(),
                 Is.EqualTo(metadata.Count));
+        });
+    }
+
+    #endregion
+
+    #region Combined wikilink metadata
+
+    [Test]
+    public void SiteInfo_CreateWikilinkMetadata_UsesCurrentWiki()
+    {
+        WikilinkMetadata metadata =
+            _site.CreateWikilinkMetadata();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                metadata.WikiUrl,
+                Is.EqualTo(WikiUrl));
+
+            Assert.That(
+                metadata.MatchesWiki(_site.ScriptPath),
+                Is.True);
+
+            Assert.That(
+                metadata.NamespaceMetadata,
+                Is.SameAs(_site.NamespaceMetadata));
+
+            Assert.That(
+                metadata.InterwikiMetadata,
+                Is.SameAs(_site.InterwikiMetadata));
+
+            Assert.That(
+                metadata.HasCompleteMetadata,
+                Is.True);
+        });
+    }
+
+    [TestCase("Wikipedia", 4)]
+    [TestCase("Project", 4)]
+    [TestCase("WP", 4)]
+    [TestCase("File", 6)]
+    [TestCase("Image", 6)]
+    [TestCase("MOS", 126)]
+    [TestCase("Category", 14)]
+    public void SiteInfo_CreateWikilinkMetadata_RecognizesNamespace(
+        string prefix,
+        int expectedNamespace)
+    {
+        WikilinkMetadata metadata =
+            _site.CreateWikilinkMetadata();
+
+        bool found = metadata.TryGetNamespace(
+            prefix,
+            out int namespaceId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found, Is.True);
+
+            Assert.That(
+                namespaceId,
+                Is.EqualTo(expectedNamespace));
+        });
+    }
+
+    [TestCase("commons")]
+    [TestCase("fr")]
+    [TestCase("wikt")]
+    public void SiteInfo_CreateWikilinkMetadata_RecognizesInterwiki(
+        string prefix)
+    {
+        WikilinkMetadata metadata =
+            _site.CreateWikilinkMetadata();
+
+        Assert.That(
+            metadata.IsInterwikiPrefix(prefix),
+            Is.True);
+    }
+
+    [Test]
+    public void SiteInfo_CreateWikilinkMetadata_RejectsDifferentWiki()
+    {
+        WikilinkMetadata metadata =
+            _site.CreateWikilinkMetadata();
+
+        Assert.That(
+            metadata.MatchesWiki(
+                "https://commons.wikimedia.org/w/"),
+            Is.False);
+    }
+
+    [Test]
+    public void SiteInfo_CreateWikilinkMetadata_PreservesPrefixUncertainty()
+    {
+        WikilinkMetadata metadata =
+            _site.CreateWikilinkMetadata();
+
+        Assert.That(
+            metadata.HasCompletePrefixInformation,
+            Is.False);
+    }
+
+    [Test]
+    public void SiteInfo_CreateWikilinkMetadata_RepeatedSnapshotsAreEquivalent()
+    {
+        WikilinkMetadata first =
+            _site.CreateWikilinkMetadata();
+
+        WikilinkMetadata second =
+            _site.CreateWikilinkMetadata();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                second,
+                Is.Not.SameAs(first));
+
+            Assert.That(
+                second.WikiUrl,
+                Is.EqualTo(first.WikiUrl));
+
+            Assert.That(
+                second.NamespacePrefixes,
+                Is.EquivalentTo(
+                    first.NamespacePrefixes));
+
+            Assert.That(
+                second.InterwikiPrefixes,
+                Is.EquivalentTo(
+                    first.InterwikiPrefixes));
+
+            Assert.That(
+                second.HasCompletePrefixInformation,
+                Is.EqualTo(
+                    first.HasCompletePrefixInformation));
+        });
+    }
+
+    [TestCase("[[London]]", 0)]
+    [TestCase("[[WP:ABOUT]]", 4)]
+    [TestCase("[[Image:Example.jpg]]", 6)]
+    [TestCase("[[MOS:CAPS]]", 126)]
+    [TestCase("[[Category:History]]", 14)]
+    public void SiteInfo_WikilinkExtractor_RecognizesLiveNamespace(
+        string articleText,
+        int expectedNamespace)
+    {
+        var extractor = new WikilinkExtractor(
+            _site.CreateWikilinkMetadata());
+
+        var links = extractor.Extract(articleText);
+
+        Assert.That(links, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                links[0].LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                links[0].NamespaceId,
+                Is.EqualTo(expectedNamespace));
+        });
+    }
+
+    [TestCase("[[commons:Main Page]]")]
+    [TestCase("[[fr:Paris]]")]
+    [TestCase("[[wikt:example]]")]
+    public void SiteInfo_WikilinkExtractor_RecognizesLiveInterwiki(
+        string articleText)
+    {
+        var extractor = new WikilinkExtractor(
+            _site.CreateWikilinkMetadata());
+
+        var links = extractor.Extract(articleText);
+
+        Assert.That(links, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                links[0].LinkKind,
+                Is.EqualTo(WikilinkKind.Interwiki));
+
+            Assert.That(
+                links[0].IsInterwiki,
+                Is.True);
+
+            Assert.That(
+                links[0].NamespaceId,
+                Is.Null);
+        });
+    }
+
+    [Test]
+    public void SiteInfo_WikilinkExtractor_UnknownPrefixRemainsUnconfirmed()
+    {
+        var extractor = new WikilinkExtractor(
+            _site.CreateWikilinkMetadata());
+
+        var links = extractor.Extract(
+            "[[TwainUnknownPrefix:Example]]");
+
+        Assert.That(links, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                links[0].LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(
+                links[0].NamespaceId,
+                Is.Null);
         });
     }
 
