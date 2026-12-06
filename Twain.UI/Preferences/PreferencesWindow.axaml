@@ -521,7 +521,7 @@
 
                                 <CheckBox
                                     x:Name="FollowRedirectsCheckBox"
-                                    Content="Follow redirects" />
+                                    Content="Follow redirects when opening articles" />
 
                             </StackPanel>
                         </Border>

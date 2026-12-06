@@ -379,8 +379,7 @@ public partial class PreferencesWindow : UserControl
         GeneralPrefs general =
            preferences.General;
 
-        FollowRedirectsCheckBox.IsChecked =
-            general.BypassRedirect;
+        FollowRedirectsCheckBox.IsChecked = general.FollowRedirects;
 
         EditorFontComboBox.Text = general.TextBoxFont;
 
@@ -581,8 +580,8 @@ public partial class PreferencesWindow : UserControl
         GeneralPrefs general =
             preferences.General;
 
-        general.BypassRedirect =
-           FollowRedirectsCheckBox.IsChecked == true;
+        general.FollowRedirects =
+            FollowRedirectsCheckBox.IsChecked == true;
 
         general.TextBoxFont =
             string.IsNullOrWhiteSpace(EditorFontComboBox.Text)

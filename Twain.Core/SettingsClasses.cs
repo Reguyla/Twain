@@ -459,7 +459,16 @@ public class GeneralPrefs
 
     public bool WordWrap = true;
     public bool ToolBarEnabled = false;
-    public bool BypassRedirect = true;
+    /// <summary>
+    /// Determines whether redirects are followed when opening
+    /// articles from the article list.
+    /// </summary>
+    /// <remarks>
+    /// Retains the legacy XML element name for compatibility
+    /// with existing settings files.
+    /// </remarks>
+    [XmlElement("BypassRedirect")]
+    public bool FollowRedirects = true;
     public bool AutoSaveSettings = false;
     public bool noSectionEditSummary = false;
     public bool restrictDefaultsortAddition = true;

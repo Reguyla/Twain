@@ -1426,7 +1426,7 @@ public partial class WorkspaceViewModel : ObservableObject
         }
 
         bool followRedirects =
-            Preferences.General.BypassRedirect &&
+            Preferences.General.FollowRedirects &&
             !Options.SkipRedirects;
 
         Session.Editor.Open(
