@@ -91,7 +91,38 @@ public sealed class WikilinkExtractor
     }
 
     /// <summary>
-    /// Normalizes a namespace or interwiki prefix for comparison.
+    /// Initializes a wikilink extractor using an immutable
+    /// wiki-specific metadata snapshot.
+    /// </summary>
+    /// <param name="metadata">
+    /// Combined namespace and interwiki classification
+    /// information for the current wiki.
+    /// </param>
+    /// <remarks>
+    /// The supplied metadata must belong to the wiki whose
+    /// article content is being examined.
+    ///
+    /// Classification remains conservative when complete
+    /// prefix information is unavailable.
+    ///
+    /// The existing constructor is retained for callers
+    /// supplying individual classification collections.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// The supplied metadata is null.
+    /// </exception>
+    public WikilinkExtractor(WikilinkMetadata metadata)
+        : this(
+            (metadata ?? throw new ArgumentNullException(
+                nameof(metadata))).NamespacePrefixes,
+            metadata.InterwikiPrefixes,
+            metadata.HasCompletePrefixInformation)
+    {
+    }
+
+    /// <summary>
+    /// Normalizes a namespace or interwiki prefix using
+    /// the shared wikilink metadata normalization rules.
     /// </summary>
     /// <remarks>
     /// This normalization applies only to prefix classification.
@@ -99,11 +130,7 @@ public sealed class WikilinkExtractor
     /// </remarks>
     private static string NormalizePrefix(string prefix)
     {
-        return prefix
-            .Replace('_', ' ')
-            .Trim()
-            .TrimEnd(':')
-            .Trim();
+        return WikilinkMetadata.NormalizePrefix(prefix);
     }
 
     #endregion

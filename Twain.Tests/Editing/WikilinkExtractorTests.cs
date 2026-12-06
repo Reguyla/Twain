@@ -1,9 +1,10 @@
-﻿using System;
+﻿using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using NUnit.Framework;
 using Twain.Core;
+using Twain.Core.API;
 using Twain.Core.Parse;
 
 namespace Twain.Tests.Editing;
@@ -285,6 +286,678 @@ public sealed class WikilinkExtractorTests
         interwikis.Clear();
         Assert.That(ExtractSingle("[[File:Example.jpg]]", extractor).NamespaceId, Is.EqualTo(6));
         Assert.That(ExtractSingle("[[fr:Paris]]", extractor).IsInterwiki, Is.True);
+    }
+
+    #endregion
+
+    #region Combined wikilink metadata
+
+    /// <summary>
+    /// Creates a deterministic wiki-specific metadata
+    /// snapshot for extractor integration tests.
+    /// </summary>
+    private static WikilinkMetadata CreateCombinedMetadata()
+    {
+        var namespaces = new SiteNamespaceMetadata(
+            new Dictionary<int, string>
+            {
+                [-2] = "Media:",
+                [-1] = "Special:",
+                [3] = "User talk:",
+                [4] = "Wikipedia:",
+                [6] = "Datei:",
+                [10] = "Template:",
+                [14] = "Kategorie:",
+                [126] = "MOS:"
+            },
+            new Dictionary<int, string>
+            {
+                [4] = "Project:",
+                [6] = "File:",
+                [14] = "Category:"
+            },
+            new Dictionary<int, List<string>>
+            {
+                [4] = new() { "WP" },
+                [6] = new() { "Image" },
+                [14] = new() { "Cat" }
+            });
+
+        var interwikis = new SiteInterwikiMetadata(
+            new[]
+            {
+            new SiteInterwikiEntry
+            {
+                Prefix = "commons"
+            },
+            new SiteInterwikiEntry
+            {
+                Prefix = "fr"
+            },
+            new SiteInterwikiEntry
+            {
+                Prefix = "wikt"
+            }
+            });
+
+        return new WikilinkMetadata(
+            "https://example.org/w/",
+            namespaces,
+            interwikis);
+    }
+
+    [Test]
+    public void Constructor_NullCombinedMetadata_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new WikilinkExtractor(
+                (WikilinkMetadata)null!));
+    }
+
+    [TestCase("Datei:Example.jpg", 6)]
+    [TestCase("File:Example.jpg", 6)]
+    [TestCase("Image:Example.jpg", 6)]
+    [TestCase("Wikipedia:Example", 4)]
+    [TestCase("Project:Example", 4)]
+    [TestCase("WP:Example", 4)]
+    [TestCase("Kategorie:History", 14)]
+    [TestCase("Category:History", 14)]
+    [TestCase("Cat:History", 14)]
+    [TestCase("MOS:Example", 126)]
+    [TestCase("Template:Example", 10)]
+    [TestCase("Special:RecentChanges", -1)]
+    [TestCase("Media:Example.jpg", -2)]
+    [TestCase("User talk:Example", 3)]
+    public void Extract_CombinedMetadata_RecognizesNamespace(
+        string target,
+        int expectedNamespace)
+    {
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var link = ExtractSingle(
+            $"[[{target}]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                link.TargetTitle,
+                Is.EqualTo(target));
+
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                link.NamespaceId,
+                Is.EqualTo(expectedNamespace));
+
+            Assert.That(link.IsLocal, Is.True);
+
+            Assert.That(link.IsInterwiki, Is.False);
+        });
+    }
+
+    [TestCase("file:Example.jpg", 6)]
+    [TestCase("FILE:Example.jpg", 6)]
+    [TestCase("User_talk:Example", 3)]
+    [TestCase("USER_TALK:Example", 3)]
+    [TestCase("wp:Example", 4)]
+    public void Extract_CombinedMetadata_NormalizesNamespace(
+        string target,
+        int expectedNamespace)
+    {
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var link = ExtractSingle(
+            $"[[{target}]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                link.NamespaceId,
+                Is.EqualTo(expectedNamespace));
+
+            Assert.That(
+                link.TargetTitle,
+                Is.EqualTo(target));
+        });
+    }
+
+    [TestCase("commons:Example.jpg")]
+    [TestCase("COMMONS:Example.jpg")]
+    [TestCase("fr:Paris")]
+    [TestCase("FR:Paris")]
+    [TestCase("wikt:example")]
+    public void Extract_CombinedMetadata_RecognizesInterwiki(
+        string target)
+    {
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var link = ExtractSingle(
+            $"[[{target}]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Interwiki));
+
+            Assert.That(link.IsInterwiki, Is.True);
+
+            Assert.That(link.IsLocal, Is.False);
+
+            Assert.That(link.NamespaceId, Is.Null);
+
+            Assert.That(
+                link.TargetTitle,
+                Is.EqualTo(target));
+        });
+    }
+
+    [TestCase("Star Trek: Voyager")]
+    [TestCase("Unknown:Example")]
+    [TestCase("H:EDIT")]
+    public void Extract_CombinedMetadata_UnknownPrefix_RemainsUnconfirmed(
+        string target)
+    {
+        var metadata = CreateCombinedMetadata();
+
+        var extractor = new WikilinkExtractor(metadata);
+
+        var link = ExtractSingle(
+            $"[[{target}]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                metadata.HasCompletePrefixInformation,
+                Is.False);
+
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(link.NamespaceId, Is.Null);
+
+            Assert.That(link.IsLocal, Is.False);
+
+            Assert.That(link.IsInterwiki, Is.False);
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_UnprefixedTitle_IsMainspace()
+    {
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var link = ExtractSingle(
+            "[[London]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                link.NamespaceId,
+                Is.EqualTo(Namespace.Mainspace));
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_NamespaceCollision_PrefersNamespace()
+    {
+        var source = CreateCombinedMetadata();
+
+        var interwikis = new SiteInterwikiMetadata(
+            new[]
+            {
+            new SiteInterwikiEntry
+            {
+                Prefix = "file"
+            }
+            });
+
+        var metadata = new WikilinkMetadata(
+            source.WikiUrl,
+            source.NamespaceMetadata,
+            interwikis);
+
+        var extractor = new WikilinkExtractor(metadata);
+
+        var link = ExtractSingle(
+            "[[File:Example.jpg]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                metadata.HasPrefixCollision("File"),
+                Is.True);
+
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                link.NamespaceId,
+                Is.EqualTo(Namespace.File));
+
+            Assert.That(link.IsFileEmbedding, Is.True);
+
+            Assert.That(link.IsInterwiki, Is.False);
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_MissingInterwikiInformation()
+    {
+        var source = CreateCombinedMetadata();
+
+        var metadata = new WikilinkMetadata(
+            source.WikiUrl,
+            source.NamespaceMetadata,
+            null);
+
+        var extractor = new WikilinkExtractor(metadata);
+
+        var local = ExtractSingle(
+            "[[File:Example.jpg]]",
+            extractor);
+
+        var unknown = ExtractSingle(
+            "[[commons:Example.jpg]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                local.NamespaceId,
+                Is.EqualTo(Namespace.File));
+
+            Assert.That(
+                local.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                unknown.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(unknown.NamespaceId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_MissingNamespaceInformation()
+    {
+        var source = CreateCombinedMetadata();
+
+        var metadata = new WikilinkMetadata(
+            source.WikiUrl,
+            null,
+            source.InterwikiMetadata);
+
+        var extractor = new WikilinkExtractor(metadata);
+
+        var unknown = ExtractSingle(
+            "[[File:Example.jpg]]",
+            extractor);
+
+        var interwiki = ExtractSingle(
+            "[[commons:Example.jpg]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                unknown.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(unknown.NamespaceId, Is.Null);
+
+            Assert.That(
+                interwiki.LinkKind,
+                Is.EqualTo(WikilinkKind.Interwiki));
+
+            Assert.That(interwiki.NamespaceId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_MissingAllInformation()
+    {
+        var metadata = new WikilinkMetadata(
+            "https://example.org/w/",
+            null,
+            null);
+
+        var extractor = new WikilinkExtractor(metadata);
+
+        var local = ExtractSingle(
+            "[[London]]",
+            extractor);
+
+        var unknown = ExtractSingle(
+            "[[File:Example.jpg]]",
+            extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                local.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+
+            Assert.That(
+                local.NamespaceId,
+                Is.EqualTo(Namespace.Mainspace));
+
+            Assert.That(
+                unknown.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(unknown.NamespaceId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_DifferentWikiNamespaces_AreIsolated()
+    {
+        var firstMetadata = CreateCombinedMetadata();
+
+        var secondNamespaces = new SiteNamespaceMetadata(
+            new Dictionary<int, string>
+            {
+                [100] = "Custom:"
+            },
+            new Dictionary<int, string>(),
+            new Dictionary<int, List<string>>());
+
+        var secondMetadata = new WikilinkMetadata(
+            "https://other.example.org/w/",
+            secondNamespaces,
+            null);
+
+        var firstExtractor =
+            new WikilinkExtractor(firstMetadata);
+
+        var secondExtractor =
+            new WikilinkExtractor(secondMetadata);
+
+        var firstFile = ExtractSingle(
+            "[[File:Example.jpg]]",
+            firstExtractor);
+
+        var secondFile = ExtractSingle(
+            "[[File:Example.jpg]]",
+            secondExtractor);
+
+        var firstCustom = ExtractSingle(
+            "[[Custom:Example]]",
+            firstExtractor);
+
+        var secondCustom = ExtractSingle(
+            "[[Custom:Example]]",
+            secondExtractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                firstFile.NamespaceId,
+                Is.EqualTo(Namespace.File));
+
+            Assert.That(
+                secondFile.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(
+                firstCustom.LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(
+                secondCustom.NamespaceId,
+                Is.EqualTo(100));
+
+            Assert.That(
+                secondCustom.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_DifferentWikiInterwikis_AreIsolated()
+    {
+        var firstMetadata = CreateCombinedMetadata();
+
+        var secondInterwikis = new SiteInterwikiMetadata(
+            new[]
+            {
+            new SiteInterwikiEntry
+            {
+                Prefix = "custom"
+            }
+            });
+
+        var secondMetadata = new WikilinkMetadata(
+            "https://other.example.org/w/",
+            null,
+            secondInterwikis);
+
+        var firstExtractor =
+            new WikilinkExtractor(firstMetadata);
+
+        var secondExtractor =
+            new WikilinkExtractor(secondMetadata);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                ExtractSingle(
+                    "[[commons:Example]]",
+                    firstExtractor).IsInterwiki,
+                Is.True);
+
+            Assert.That(
+                ExtractSingle(
+                    "[[commons:Example]]",
+                    secondExtractor).LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(
+                ExtractSingle(
+                    "[[custom:Example]]",
+                    firstExtractor).LinkKind,
+                Is.EqualTo(WikilinkKind.Unknown));
+
+            Assert.That(
+                ExtractSingle(
+                    "[[custom:Example]]",
+                    secondExtractor).IsInterwiki,
+                Is.True);
+        });
+    }
+
+    [TestCase("[[Datei:Example.jpg|thumb|Caption]]", true, false)]
+    [TestCase("[[:Image:Example.jpg|Photo]]", false, false)]
+    [TestCase("[[Kategorie:History]]", false, true)]
+    [TestCase("[[:Cat:History|History]]", false, false)]
+    public void Extract_CombinedMetadata_PreservesSpecialLinkBehavior(
+        string text,
+        bool expectedFileEmbedding,
+        bool expectedCategoryMembership)
+    {
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var link = ExtractSingle(text, extractor);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                link.IsFileEmbedding,
+                Is.EqualTo(expectedFileEmbedding));
+
+            Assert.That(
+                link.IsCategoryMembership,
+                Is.EqualTo(expectedCategoryMembership));
+
+            Assert.That(
+                link.LinkKind,
+                Is.EqualTo(WikilinkKind.Local));
+        });
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_PreservesNestedSourceRanges()
+    {
+        const string text =
+            "Before [[Datei:Example.jpg|thumb|" +
+            "A view of [[London]]]] and " +
+            "[[commons:Example.jpg]] after.";
+
+        var extractor = new WikilinkExtractor(
+            CreateCombinedMetadata());
+
+        var links = extractor.Extract(text);
+
+        Assert.That(links, Has.Count.EqualTo(3));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(links[0].IsFileEmbedding, Is.True);
+
+            Assert.That(links[0].HasNestedLinks, Is.True);
+
+            Assert.That(
+                links[1].TargetTitle,
+                Is.EqualTo("London"));
+
+            Assert.That(links[1].IsNested, Is.True);
+
+            Assert.That(links[2].IsInterwiki, Is.True);
+        });
+
+        foreach (var link in links)
+        {
+            AssertSourceRanges(text, link);
+        }
+    }
+
+    [Test]
+    public void Extract_CombinedMetadata_MatchesExistingConstructor()
+    {
+        var metadata = CreateCombinedMetadata();
+
+        var combinedExtractor =
+            new WikilinkExtractor(metadata);
+
+        var existingExtractor = new WikilinkExtractor(
+            metadata.NamespacePrefixes,
+            metadata.InterwikiPrefixes,
+            metadata.HasCompletePrefixInformation);
+
+        const string text =
+            "[[London]] [[WP:Example]] " +
+            "[[Datei:Example.jpg|thumb|[[Paris]]]] " +
+            "[[commons:Example]] [[Unknown:Example]]";
+
+        var combined = combinedExtractor.Extract(text);
+
+        var existing = existingExtractor.Extract(text);
+
+        Assert.That(
+            combined.Count,
+            Is.EqualTo(existing.Count));
+
+        for (int index = 0;
+             index < combined.Count;
+             index++)
+        {
+            var actual = combined[index];
+            var expected = existing[index];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    actual.OriginalText,
+                    Is.EqualTo(expected.OriginalText));
+
+                Assert.That(
+                    actual.OriginalTarget,
+                    Is.EqualTo(expected.OriginalTarget));
+
+                Assert.That(
+                    actual.TargetTitle,
+                    Is.EqualTo(expected.TargetTitle));
+
+                Assert.That(
+                    actual.DisplayText,
+                    Is.EqualTo(expected.DisplayText));
+
+                Assert.That(
+                    actual.SectionFragment,
+                    Is.EqualTo(expected.SectionFragment));
+
+                Assert.That(
+                    actual.LinkKind,
+                    Is.EqualTo(expected.LinkKind));
+
+                Assert.That(
+                    actual.NamespaceId,
+                    Is.EqualTo(expected.NamespaceId));
+
+                Assert.That(
+                    actual.StartIndex,
+                    Is.EqualTo(expected.StartIndex));
+
+                Assert.That(
+                    actual.Length,
+                    Is.EqualTo(expected.Length));
+
+                Assert.That(
+                    actual.TargetStartIndex,
+                    Is.EqualTo(expected.TargetStartIndex));
+
+                Assert.That(
+                    actual.TargetLength,
+                    Is.EqualTo(expected.TargetLength));
+
+                Assert.That(
+                    actual.NestingDepth,
+                    Is.EqualTo(expected.NestingDepth));
+
+                Assert.That(
+                    actual.HasNestedLinks,
+                    Is.EqualTo(expected.HasNestedLinks));
+
+                Assert.That(
+                    actual.IsPiped,
+                    Is.EqualTo(expected.IsPiped));
+
+                Assert.That(
+                    actual.HasLeadingColon,
+                    Is.EqualTo(expected.HasLeadingColon));
+
+                Assert.That(
+                    actual.HasSectionFragment,
+                    Is.EqualTo(expected.HasSectionFragment));
+            });
+
+            AssertSourceRanges(text, actual);
+        }
     }
 
     #endregion
