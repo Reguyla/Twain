@@ -37,6 +37,19 @@ namespace Twain.Core;
 public class SiteInfo : IXmlSerializable
 {
     /// <summary>
+    /// Identifies the current site-information cache format.
+    /// </summary>
+    /// <remarks>
+    /// Increment this value when changes to site-information
+    /// retrieval require previously cached responses to be
+    /// refreshed.
+    ///
+    /// Version 2 includes interwiki map retrieval and
+    /// independent namespace metadata snapshots.
+    /// </remarks>
+    private const int SiteInfoCacheVersion = 2;
+
+    /// <summary>
     /// API editor used to retrieve site metadata.
     /// </summary>
     private readonly IApiEdit Editor;
@@ -73,6 +86,27 @@ public class SiteInfo : IXmlSerializable
         get;
         private set;
     }
+
+    /// <summary>
+    /// Gets the most recently loaded read-only interwiki
+    /// metadata snapshot for this wiki.
+    /// </summary>
+    /// <remarks>
+    /// A null value indicates that interwiki metadata is
+    /// unavailable. An empty snapshot indicates that the
+    /// response contained an empty interwiki map.
+    /// </remarks>
+    public SiteInterwikiMetadata? InterwikiMetadata
+    {
+        get;
+        private set;
+    }
+
+    /// <summary>
+    /// Gets whether interwiki metadata has been loaded.
+    /// </summary>
+    public bool HasInterwikiMetadata =>
+        InterwikiMetadata != null;
 
     /// <summary>
     /// Maps MediaWiki magic-word identifiers to their recognized aliases.
@@ -152,17 +186,37 @@ public class SiteInfo : IXmlSerializable
     }
 
     /// <summary>
-    /// Builds the object-cache key used to store site information for a wiki.
+    /// Builds the versioned object-cache key used to store
+    /// site information for a wiki.
     /// </summary>
     /// <param name="scriptPath">
-    /// The normalized MediaWiki script path associated with the site.
+    /// The normalized MediaWiki script path associated
+    /// with the site.
     /// </param>
     /// <returns>
-    /// The cache key used for the corresponding <see cref="SiteInfo"/> instance.
+    /// The cache key for the corresponding SiteInfo instance.
     /// </returns>
     private static string Key(string scriptPath)
     {
-        return $"SiteInfo({scriptPath})@";
+        return $"SiteInfo:v{SiteInfoCacheVersion}" +
+               $"({NormalizeURL(scriptPath)})@";
+    }
+
+    /// <summary>
+    /// Builds the versioned cache key used to store raw
+    /// MediaWiki site-information responses.
+    /// </summary>
+    /// <param name="scriptPath">
+    /// The normalized MediaWiki script path.
+    /// </param>
+    /// <returns>
+    /// The cache key for the raw site-information XML.
+    /// </returns>
+    private static string RawSiteInfoCacheKey(
+        string scriptPath)
+    {
+        return $"SiteInfo:v{SiteInfoCacheVersion}:" +
+               NormalizeURL(scriptPath);
     }
 
     /// <summary>
@@ -188,6 +242,7 @@ public class SiteInfo : IXmlSerializable
             ObjectCache.Global.Get<SiteInfo>(cacheKey) as SiteInfo;
 
         if (siteInfo != null &&
+            siteInfo.NamespaceMetadata != null &&
             Namespace.VerifyNamespaces(siteInfo.Namespaces))
         {
             return siteInfo;
@@ -220,31 +275,45 @@ public class SiteInfo : IXmlSerializable
     }
 
     /// <summary>
-    /// Loads siteinfo XML from Global cache on disk if available
+    /// Loads the current version of the cached site-information
+    /// XML response when available.
     /// </summary>
-    /// <returns><c>true</c>, if loaded from cache successfully, <c>false</c> otherwise.</returns>
+    /// <returns>
+    /// <see langword="true"/> when cached site information
+    /// was available; otherwise, <see langword="false"/>.
+    /// </returns>
     private bool LoadFromCache()
     {
-        var cacheResult = ObjectCache.Global.Get<string>("SiteInfo:" + scriptPath);
+        var cacheResult =
+            ObjectCache.Global.Get<string>(
+                RawSiteInfoCacheKey(scriptPath));
 
-        // simple (string) cast of line above fails under Mono so do more verbosely
-        siteinfoOutput = (cacheResult == null ? "" : cacheResult.ToString());
+        siteinfoOutput =
+            cacheResult?.ToString() ?? string.Empty;
 
         return !string.IsNullOrEmpty(siteinfoOutput);
     }
 
     /// <summary>
-    /// Retrieves MediaWiki site-information XML from the current wiki.
+    /// Retrieves MediaWiki site-information XML from
+    /// the current wiki.
     /// </summary>
     /// <returns>
-    /// <see langword="true"/> when site information was retrieved successfully;
-    /// otherwise, <see langword="false"/>.
+    /// <see langword="true"/> when site information was
+    /// retrieved successfully; otherwise,
+    /// <see langword="false"/>.
     /// </returns>
     /// <remarks>
-    /// Successful responses are cached for later reuse. A missing response or a
-    /// MediaWiki <c>readapidenied</c> error is treated as a failed load so the
-    /// caller can handle private wikis that require authentication before API
-    /// queries are permitted.
+    /// The request includes general site information,
+    /// localized and canonical namespace names,
+    /// namespace aliases, statistics, magic words and
+    /// interwiki definitions.
+    ///
+    /// Successful responses are stored using the current
+    /// site-information cache version.
+    ///
+    /// A missing response or a MediaWiki readapidenied
+    /// error is treated as a failed load.
     /// </remarks>
     private bool LoadFromNetwork()
     {
@@ -252,7 +321,9 @@ public class SiteInfo : IXmlSerializable
             Editor.HttpGet(
                 ApiPath +
                 "?action=query&meta=siteinfo" +
-                "&siprop=general|namespaces|namespacealiases|statistics|magicwords" +
+                "&siprop=general|namespaces|" +
+                "namespacealiases|statistics|" +
+                "magicwords|interwikimap" +
                 "&format=xml");
 
         if (string.IsNullOrEmpty(siteinfoOutput) ||
@@ -264,7 +335,7 @@ public class SiteInfo : IXmlSerializable
         }
 
         ObjectCache.Global.Set(
-            "SiteInfo:" + scriptPath,
+            RawSiteInfoCacheKey(scriptPath),
             siteinfoOutput);
 
         return true;
@@ -309,6 +380,8 @@ public class SiteInfo : IXmlSerializable
         {
             return false;
         }
+
+        LoadInterwikiMetadata(query);
 
         LoadAWBTag();
 
@@ -453,6 +526,44 @@ public class SiteInfo : IXmlSerializable
         NamespaceMetadata = metadata;
 
         return true;
+    }
+
+    /// <summary>
+    /// Loads interwiki definitions from the MediaWiki
+    /// site-information response.
+    /// </summary>
+    /// <param name="query">
+    /// The MediaWiki query element containing site information.
+    /// </param>
+    /// <remarks>
+    /// Interwiki metadata is optional for legacy site
+    /// initialization. Missing or malformed interwiki
+    /// information does not prevent Twain from connecting
+    /// to the wiki.
+    ///
+    /// Consumers must treat unavailable metadata as
+    /// incomplete prefix information.
+    /// </remarks>
+    private void LoadInterwikiMetadata(
+        XmlElement query)
+    {
+        InterwikiMetadata = null;
+
+        try
+        {
+            if (SiteInterwikiParser.TryParse(
+                    query,
+                    out SiteInterwikiMetadata? metadata))
+            {
+                InterwikiMetadata = metadata;
+            }
+        }
+        catch (FormatException ex)
+        {
+            Tools.WriteDebug(
+                nameof(LoadInterwikiMetadata),
+                ex.Message);
+        }
     }
 
     /// <summary>
