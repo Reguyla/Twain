@@ -214,37 +214,99 @@ public class AsyncApiEdit
     }
 
     /// <summary>
-    /// Waits for asynchronous operation to complete
+    /// Gets the task representing the current asynchronous
+    /// operation or its legacy completion handling.
     /// </summary>
-    public void Wait()
+    /// <returns>
+    /// The current operation task, or a completed task when
+    /// no asynchronous operation is pending.
+    /// </returns>
+    /// <remarks>
+    /// Legacy completion handling takes precedence over the
+    /// underlying modern operation so that existing completion
+    /// and failure handling remains intact.
+    /// </remarks>
+    private Task GetCurrentOperationTask()
     {
-        Task modernOperation;
-
         lock (ModernSyncRoot)
         {
-            modernOperation = ActiveModernCompletion ?? ActiveModernOperation;
+            return ActiveModernCompletion
+                ?? ActiveModernOperation
+                ?? ModernEditor.WaitAsync()
+                ?? Task.CompletedTask;
         }
+    }
 
-        if (modernOperation == null)
-            return;
+    /// <summary>
+    /// Waits synchronously for the current asynchronous
+    /// operation to complete.
+    /// </summary>
+    /// <remarks>
+    /// Supports both legacy and directly invoked task-based
+    /// operations.
+    ///
+    /// Windows Forms message processing is retained for
+    /// compatibility with existing synchronous UI callers.
+    /// New asynchronous callers should use WaitAsync() or
+    /// await the original operation task directly.
+    /// </remarks>
+    public void Wait()
+    {
+        Task operation = GetCurrentOperationTask();
 
-        if (ParentControl != null && !ParentControl.InvokeRequired)
+        if (ParentControl != null &&
+            !ParentControl.InvokeRequired)
         {
-            while (!modernOperation.IsCompleted)
+            while (!operation.IsCompleted)
+            {
                 Application.DoEvents();
+            }
         }
         else
         {
             try
             {
-                modernOperation.Wait();
+                operation.Wait();
             }
             catch (AggregateException)
             {
-                // Modern operation failures are reported through the existing
-                // legacy completion/failure event path.
+                // Preserve the existing non-throwing wait behavior.
+                // Operation failures and cancellation are reported
+                // through the original operation task or legacy
+                // completion and failure events.
             }
         }
+    }
+
+    /// <summary>
+    /// Asynchronously waits for the current API operation
+    /// or its legacy completion handling to finish.
+    /// </summary>
+    /// <returns>
+    /// A task representing completion of the wait.
+    /// </returns>
+    /// <remarks>
+    /// This method does not block the calling thread or
+    /// process Windows Forms messages.
+    ///
+    /// Like Wait(), this method waits for operation completion
+    /// without propagating operation failures or cancellation.
+    ///
+    /// Callers requiring the operation result or exception
+    /// should await the original operation task directly.
+    ///
+    /// The operation is captured when this method is called.
+    /// Operations started subsequently are not included.
+    /// 
+    /// Legacy completion callbacks that have already released
+    /// their operation reservation are not included in the wait.
+    /// </remarks>
+    public async Task WaitAsync()
+    {
+        Task operation = GetCurrentOperationTask();
+
+        await operation.ConfigureAwait(
+            ConfigureAwaitOptions.SuppressThrowing);
     }
 
     #region Events

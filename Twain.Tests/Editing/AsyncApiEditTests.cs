@@ -1260,4 +1260,651 @@ public sealed class AsyncApiEditTests
     }
 
     #endregion
+
+    #region Operation waiting
+    /// <summary>
+    /// Verifies that synchronous waiting returns immediately
+    /// when no API operation is active.
+    /// </summary>
+    [Test]
+    public void Wait_WhenIdle_ReturnsImmediately()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            () => editor.Wait(),
+            Throws.Nothing);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that asynchronous waiting completes immediately
+    /// when no API operation is active.
+    /// </summary>
+    [Test]
+    public async Task WaitAsync_WhenIdle_CompletesImmediately()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task waitingTask = editor.WaitAsync();
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        await waitingTask;
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that asynchronous waiting observes an active
+    /// task-based XML or JSON API query.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WaitAsync_WhenQueryIsActive_WaitsForCompletion(
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Task waitingTask;
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            waitingTask = editor.WaitAsync();
+
+            Assert.That(
+                waitingTask.IsCompleted,
+                Is.False);
+
+            Assert.That(
+                runningQuery.IsCompleted,
+                Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await runningQuery.WaitAsync(TestTimeout);
+        }
+
+        await waitingTask.WaitAsync(TestTimeout);
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            await runningQuery,
+            Is.EqualTo("Completed query"));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that asynchronous waiting observes an active
+    /// legacy preview and its completion callback.
+    /// </summary>
+    [Test]
+    public async Task WaitAsync_WhenLegacyPreviewIsActive_WaitsForCompletion()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            PreviewResult = "<p>Completed preview</p>"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        int completionCount = 0;
+        string completedPreview = string.Empty;
+
+        editor.PreviewComplete += (_, result) =>
+        {
+            completedPreview = result;
+
+            Interlocked.Increment(ref completionCount);
+        };
+
+        editor.Preview(
+            "Sandbox",
+            "Example text");
+
+        Task waitingTask = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                waitingTask.IsCompleted,
+                Is.False);
+
+            Assert.That(
+                Volatile.Read(ref completionCount),
+                Is.Zero);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+
+            await waitingTask.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(completionCount, Is.EqualTo(1));
+
+        Assert.That(
+            completedPreview,
+            Is.EqualTo("<p>Completed preview</p>"));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that synchronous waiting observes an active
+    /// task-based XML or JSON API query.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Wait_WhenQueryIsActive_WaitsForCompletion(
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+        using ManualResetEventSlim waiterStarted = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Task waitingTask = Task.Run(() =>
+        {
+            waiterStarted.Set();
+
+            editor.Wait();
+
+            Assert.That(editor.IsActive, Is.False);
+        });
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(
+                waiterStarted.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(waitingTask.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await Task.WhenAll(
+                runningQuery,
+                waitingTask).WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            await runningQuery,
+            Is.EqualTo("Completed query"));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that waiting for a failed API query does not
+    /// propagate the operation exception through the wait.
+    /// </summary>
+    /// <remarks>
+    /// The original operation task must retain the exception
+    /// so that callers can handle the actual API failure.
+    /// </remarks>
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task Wait_WhenQueryFails_DoesNotPropagateException(
+        bool useJson,
+        bool asynchronousWait)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        InvalidOperationException expectedException = new(
+            "Simulated API query failure.");
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            throw expectedException;
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Task waitingTask = asynchronousWait
+            ? editor.WaitAsync()
+            : Task.Run(() => editor.Wait());
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(waitingTask.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await waitingTask.WaitAsync(TestTimeout);
+
+            await ((Task)runningQuery.WaitAsync(TestTimeout))
+                .ConfigureAwait(
+                    ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(runningQuery.IsFaulted, Is.True);
+
+        Assert.That(
+            runningQuery.Exception.InnerException,
+            Is.SameAs(expectedException));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that waiting for a cancelled API query
+    /// completes without propagating cancellation.
+    /// </summary>
+    /// <remarks>
+    /// The original operation task must remain cancelled.
+    /// </remarks>
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task Wait_WhenQueryIsCancelled_CompletesSuccessfully(
+        bool useJson,
+        bool asynchronousWait)
+    {
+        using CancellationTokenSource cancellation = new();
+
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson,
+            cancellation.Token);
+
+        Task waitingTask = asynchronousWait
+            ? editor.WaitAsync()
+            : Task.Run(() => editor.Wait());
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(waitingTask.IsCompleted, Is.False);
+
+            cancellation.Cancel();
+        }
+        finally
+        {
+            release.Set();
+
+            await waitingTask.WaitAsync(TestTimeout);
+
+            await ((Task)runningQuery.WaitAsync(TestTimeout))
+                .ConfigureAwait(
+                    ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(runningQuery.IsCanceled, Is.True);
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that multiple asynchronous callers can wait
+    /// for the same API operation without interfering with
+    /// each other or the underlying operation.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WaitAsync_MultipleWaiters_AllComplete(
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Task firstWaiter = editor.WaitAsync();
+        Task secondWaiter = editor.WaitAsync();
+        Task thirdWaiter = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(firstWaiter.IsCompleted, Is.False);
+            Assert.That(secondWaiter.IsCompleted, Is.False);
+            Assert.That(thirdWaiter.IsCompleted, Is.False);
+
+            Assert.That(editor.IsActive, Is.True);
+        }
+        finally
+        {
+            release.Set();
+
+            await Task.WhenAll(
+                runningQuery,
+                firstWaiter,
+                secondWaiter,
+                thirdWaiter).WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            firstWaiter.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            secondWaiter.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            thirdWaiter.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            await runningQuery,
+            Is.EqualTo("Completed query"));
+
+        Assert.That(
+            operations.QueryApiCallCount +
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that each asynchronous wait observes the
+    /// current operation rather than retaining a previously
+    /// completed operation task.
+    /// </summary>
+    [Test]
+    public async Task WaitAsync_SequentialOperations_TracksCurrentOperation()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiResult = "<api />"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        Task<string> firstQuery = ExecuteQueryAsync(
+            editor,
+            false);
+
+        await editor.WaitAsync().WaitAsync(TestTimeout);
+
+        Assert.That(
+            await firstQuery,
+            Is.EqualTo("<api />"));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        operations.QueryApiJsonHandler =
+            (apiEditor, parameters, token) =>
+            {
+                started.Set();
+
+                if (!release.Wait(TimeSpan.FromSeconds(10)))
+                {
+                    throw new TimeoutException(
+                        "The second query was not released.");
+                }
+
+                token.ThrowIfCancellationRequested();
+
+                return "{\"query\":{}}";
+            };
+
+        Task<string> secondQuery = ExecuteQueryAsync(
+            editor,
+            true);
+
+        Task waitingTask = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(
+                firstQuery.IsCompletedSuccessfully,
+                Is.True);
+
+            Assert.That(secondQuery.IsCompleted, Is.False);
+
+            Assert.That(waitingTask.IsCompleted, Is.False);
+
+            Assert.That(editor.IsActive, Is.True);
+        }
+        finally
+        {
+            release.Set();
+
+            await Task.WhenAll(
+                secondQuery,
+                waitingTask).WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            await secondQuery,
+            Is.EqualTo("{\"query\":{}}"));
+
+        Assert.That(
+            waitingTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(operations.QueryApiCallCount, Is.EqualTo(1));
+
+        Assert.That(operations.QueryApiJsonCallCount, Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+    #endregion
 }
