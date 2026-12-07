@@ -1013,10 +1013,42 @@ public class AsyncApiEdit
         get { return SynchronousEditor.Page; }
     }
 
+    /// <summary>
+    /// Resets the underlying API editor when no asynchronous
+    /// operation is active.
+    /// </summary>
+    /// <remarks>
+    /// Resetting does not cancel an active operation.
+    ///
+    /// Callers that need to cancel an operation should call
+    /// Abort(), await WaitAsync(), and then call Reset().
+    ///
+    /// Operation startup and the reset state transition are
+    /// synchronized to prevent another API operation from
+    /// starting before the underlying editor has been reset.
+    ///
+    /// State change notifications are dispatched outside the
+    /// synchronization lock to avoid callback deadlocks.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Thrown when an asynchronous API operation is active.
+    /// </exception>
     public void Reset()
     {
-        Abort();
-        SynchronousEditor.Reset();
+        lock (ModernSyncRoot)
+        {
+            if (IsActive)
+            {
+                throw new InvocationException(
+                    "Cannot reset the API editor while an operation is active.");
+            }
+
+            ModernEditor.Reset();
+
+            mState = EditState.Ready;
+        }
+
+        CallEvent(StateChanged, this);
     }
 
     public void HttpGet(string url)

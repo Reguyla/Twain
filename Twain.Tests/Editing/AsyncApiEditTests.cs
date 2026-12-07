@@ -1907,4 +1907,836 @@ public sealed class AsyncApiEditTests
         Assert.That(editor.IsActive, Is.False);
     }
     #endregion
+
+    #region Editor reset
+    /// <summary>
+    /// Verifies that an idle editor can be reset without
+    /// replacing the underlying synchronous editor.
+    /// </summary>
+    [Test]
+    public void Reset_WhenIdle_ResetsUnderlyingEditor()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int stateChangedCount = 0;
+        int abortedCount = 0;
+
+        editor.StateChanged += _ => stateChangedCount++;
+        editor.Aborted += _ => abortedCount++;
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            () => editor.Reset(),
+            Throws.Nothing);
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.ResetEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        Assert.That(stateChangedCount, Is.EqualTo(1));
+        Assert.That(abortedCount, Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that resetting an aborted editor restores
+    /// its state without raising another aborted event.
+    /// </summary>
+    [Test]
+    public void Reset_WhenAborted_RestoresReadyState()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        int abortedCount = 0;
+        int stateChangedCount = 0;
+
+        editor.Aborted += _ => abortedCount++;
+        editor.StateChanged += _ => stateChangedCount++;
+
+        editor.Abort();
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Aborted));
+
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(stateChangedCount, Is.EqualTo(1));
+
+        editor.Reset();
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(stateChangedCount, Is.EqualTo(2));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that resetting an editor during an active
+    /// task-based API query is safely rejected.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reset_WhenQueryIsActive_RejectsReset(
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int abortedCount = 0;
+        int stateChangedCount = 0;
+
+        editor.Aborted += _ => abortedCount++;
+        editor.StateChanged += _ => stateChangedCount++;
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            var originalState = editor.State;
+
+            Assert.That(
+                () => editor.Reset(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(operations.ResetCallCount, Is.Zero);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(originalState));
+
+            Assert.That(abortedCount, Is.Zero);
+            Assert.That(stateChangedCount, Is.Zero);
+
+            Assert.That(editor.IsActive, Is.True);
+            Assert.That(runningQuery.IsCompleted, Is.False);
+
+            CancellationToken operationToken = useJson
+                ? operations.QueryApiJsonCancellationToken
+                : operations.QueryApiCancellationToken;
+
+            Assert.That(
+                operationToken.IsCancellationRequested,
+                Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await runningQuery.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            await runningQuery,
+            Is.EqualTo("Completed query"));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        // Resetting must now succeed because the query
+        // has completed.
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that a reset failure is propagated without
+    /// preventing subsequent API operations.
+    /// </summary>
+    [Test]
+    public async Task Reset_WhenResetFails_PropagatesException()
+    {
+        InvalidOperationException expectedException = new(
+            "Simulated editor reset failure.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiResult = "<api />",
+            ResetHandler = _ => throw expectedException
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        editor.Abort();
+
+        int stateChangedCount = 0;
+        int abortedCount = 0;
+
+        editor.StateChanged += _ => stateChangedCount++;
+        editor.Aborted += _ => abortedCount++;
+
+        var actualException =
+            Assert.Throws<InvalidOperationException>(
+                () => editor.Reset());
+
+        Assert.That(
+            actualException,
+            Is.SameAs(expectedException));
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.ResetEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Aborted));
+
+        Assert.That(stateChangedCount, Is.Zero);
+        Assert.That(abortedCount, Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        // Remove the simulated failure and verify that
+        // another reset can complete successfully.
+        operations.ResetHandler = null;
+
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(2));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        // Verify that the operation gate was released.
+        string result = await ExecuteQueryAsync(
+            editor,
+            false).WaitAsync(TestTimeout);
+
+        Assert.That(result, Is.EqualTo("<api />"));
+
+        Assert.That(operations.QueryApiCallCount, Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that resetting during an active legacy
+    /// preview operation is safely rejected.
+    /// </summary>
+    [Test]
+    public async Task Reset_WhenLegacyPreviewIsActive_RejectsReset()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            PreviewResult = "<p>Completed preview</p>"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int abortedCount = 0;
+        int completionCount = 0;
+
+        editor.Aborted += _ =>
+            Interlocked.Increment(ref abortedCount);
+
+        editor.PreviewComplete += (_, _) =>
+            Interlocked.Increment(ref completionCount);
+
+        editor.Preview(
+            "Sandbox",
+            "Example text");
+
+        Task completion = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(AsyncApiEdit.EditState.Working));
+
+            Assert.That(
+                () => editor.Reset(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(operations.ResetCallCount, Is.Zero);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(AsyncApiEdit.EditState.Working));
+
+            Assert.That(
+                operations.PreviewCancellationToken
+                    .IsCancellationRequested,
+                Is.False);
+
+            Assert.That(abortedCount, Is.Zero);
+            Assert.That(completionCount, Is.Zero);
+            Assert.That(completion.IsCompleted, Is.False);
+            Assert.That(editor.IsActive, Is.True);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+
+            await completion.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(completionCount, Is.EqualTo(1));
+        Assert.That(abortedCount, Is.Zero);
+        Assert.That(editor.IsActive, Is.False);
+
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that resetting during an active Watch or
+    /// Unwatch operation is safely rejected.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reset_WhenWatchOperationIsActive_RejectsReset(
+        bool unwatch)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        void HandleWatchOperation(
+            ApiEdit apiEditor,
+            string title,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked watch operation was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+        }
+
+        operations.WatchHandler = HandleWatchOperation;
+        operations.UnwatchHandler = HandleWatchOperation;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int abortedCount = 0;
+        int stateChangedCount = 0;
+
+        editor.Aborted += _ => abortedCount++;
+        editor.StateChanged += _ => stateChangedCount++;
+
+        Task runningOperation = unwatch
+            ? editor.UnwatchArticleAsync("Sandbox")
+            : editor.WatchArticleAsync("Sandbox");
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            var originalState = editor.State;
+
+            Assert.That(
+                () => editor.Reset(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(operations.ResetCallCount, Is.Zero);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(originalState));
+
+            CancellationToken operationToken = unwatch
+                ? operations.UnwatchCancellationToken
+                : operations.WatchCancellationToken;
+
+            Assert.That(
+                operationToken.IsCancellationRequested,
+                Is.False);
+
+            Assert.That(abortedCount, Is.Zero);
+            Assert.That(stateChangedCount, Is.Zero);
+
+            Assert.That(editor.IsActive, Is.True);
+            Assert.That(runningOperation.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await runningOperation.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            runningOperation.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            operations.WatchCallCount,
+            Is.EqualTo(unwatch ? 0 : 1));
+
+        Assert.That(
+            operations.UnwatchCallCount,
+            Is.EqualTo(unwatch ? 1 : 0));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
+
+    /// <summary>
+    /// Verifies that an editor can be safely reset after
+    /// a task-based API query has been cancelled.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reset_AfterQueryCancellation_Succeeds(
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Task completion = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            editor.Abort();
+
+            // Cancellation has been requested, but the
+            // underlying operation has not yet completed.
+            Assert.That(
+                () => editor.Reset(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(operations.ResetCallCount, Is.Zero);
+        }
+        finally
+        {
+            release.Set();
+
+            await completion.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(runningQuery.IsCanceled, Is.True);
+        Assert.That(editor.IsActive, Is.False);
+
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.ResetEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        // Verify that another operation can start after
+        // cancellation and resetting.
+        operations.QueryApiHandler = null;
+        operations.QueryApiJsonHandler = null;
+
+        operations.QueryApiResult = "<api />";
+        operations.QueryApiJsonResult = "{\"query\":{}}";
+
+        string result = await ExecuteQueryAsync(
+            editor,
+            useJson).WaitAsync(TestTimeout);
+
+        Assert.That(
+            result,
+            Is.EqualTo(
+                useJson ? "{\"query\":{}}" : "<api />"));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that an editor can be safely reset after
+    /// a task-based API query has failed.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reset_AfterQueryFailure_Succeeds(
+        bool useJson)
+    {
+        InvalidOperationException expectedException = new(
+            "Simulated API query failure.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiHandler = (_, _, _) =>
+                throw expectedException,
+
+            QueryApiJsonHandler = (_, _, _) =>
+                throw expectedException
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Task<string> failedQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        await Assert.ThatAsync(
+            async () => await failedQuery.WaitAsync(TestTimeout),
+            Throws.TypeOf<InvalidOperationException>());
+
+        Assert.That(failedQuery.IsFaulted, Is.True);
+
+        Assert.That(
+            failedQuery.Exception.InnerException,
+            Is.SameAs(expectedException));
+
+        await editor.WaitAsync().WaitAsync(TestTimeout);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(operations.ResetCallCount, Is.Zero);
+
+        editor.Reset();
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.ResetEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        // Remove the simulated failure and verify that
+        // subsequent operations remain usable.
+        operations.QueryApiHandler = null;
+        operations.QueryApiJsonHandler = null;
+
+        operations.QueryApiResult = "<api />";
+        operations.QueryApiJsonResult = "{\"query\":{}}";
+
+        string result = await ExecuteQueryAsync(
+            editor,
+            useJson).WaitAsync(TestTimeout);
+
+        Assert.That(
+            result,
+            Is.EqualTo(
+                useJson ? "{\"query\":{}}" : "<api />"));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that a task-based API query cannot begin
+    /// executing while the underlying editor is being reset.
+    /// </summary>
+    /// <remarks>
+    /// Reset and operation startup must be synchronized
+    /// so that the underlying editor is never accessed by
+    /// both operations simultaneously.
+    /// </remarks>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reset_WhenQueryStartsConcurrently_PreventsOverlap(
+        bool useJson)
+    {
+        using ManualResetEventSlim resetStarted = new(false);
+        using ManualResetEventSlim releaseReset = new(false);
+        using ManualResetEventSlim queryAttempted = new(false);
+        using ManualResetEventSlim queryStarted = new(false);
+
+        int resetFinished = 0;
+        int overlapCount = 0;
+
+        FakeApiEditModernOperations operations = new();
+
+        operations.ResetHandler = _ =>
+        {
+            resetStarted.Set();
+
+            if (!releaseReset.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked reset was not released.");
+            }
+
+            Volatile.Write(ref resetFinished, 1);
+        };
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            if (Volatile.Read(ref resetFinished) == 0)
+            {
+                Interlocked.Increment(ref overlapCount);
+            }
+
+            queryStarted.Set();
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Task resetTask = Task.Run(() => editor.Reset());
+
+        Task<string> queryTask = null;
+
+        try
+        {
+            Assert.That(
+                resetStarted.Wait(TestTimeout),
+                Is.True,
+                "The reset operation did not start.");
+
+            queryTask = Task.Run(async () =>
+            {
+                queryAttempted.Set();
+
+                return await ExecuteQueryAsync(
+                    editor,
+                    useJson);
+            });
+
+            Assert.That(
+                queryAttempted.Wait(TestTimeout),
+                Is.True,
+                "The query startup attempt did not begin.");
+
+            Assert.That(
+                resetTask.IsCompleted,
+                Is.False);
+
+            Assert.That(
+                queryTask.IsCompleted,
+                Is.False);
+
+            Assert.That(
+                queryStarted.IsSet,
+                Is.False);
+
+            Assert.That(
+                Volatile.Read(ref overlapCount),
+                Is.Zero);
+        }
+        finally
+        {
+            releaseReset.Set();
+
+            if (queryTask != null)
+            {
+                await Task.WhenAll(
+                    resetTask,
+                    queryTask).WaitAsync(TestTimeout);
+            }
+            else
+            {
+                await resetTask.WaitAsync(TestTimeout);
+            }
+        }
+
+        Assert.That(
+            resetTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            queryTask.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            await queryTask,
+            Is.EqualTo("Completed query"));
+
+        Assert.That(
+            queryStarted.IsSet,
+            Is.True);
+
+        Assert.That(
+            Volatile.Read(ref resetFinished),
+            Is.EqualTo(1));
+
+        Assert.That(overlapCount, Is.Zero);
+
+        Assert.That(operations.ResetCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.QueryApiCallCount +
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            operations.ResetEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+    #endregion
 }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Twain.Core.API;
@@ -585,10 +586,38 @@ internal sealed class FakeApiEditModernOperations
             "RefreshUserInfo was not configured for this test.");
     }
 
+    /// <summary>
+    /// Gets the number of times the reset operation was invoked.
+    /// </summary>
+    public int ResetCallCount { get; private set; }
+
+    /// <summary>
+    /// Gets the underlying editor supplied to the reset operation.
+    /// </summary>
+    public ApiEdit ResetEditor { get; private set; }
+
+    /// <summary>
+    /// Gets or sets optional behavior for the reset operation.
+    /// </summary>
+    /// <remarks>
+    /// Allows tests to simulate reset failures and control
+    /// reset completion during concurrency testing.
+    /// </remarks>
+    public Action<ApiEdit> ResetHandler { get; set; }
+
+    /// <summary>
+    /// Records a reset operation and invokes any configured
+    /// reset behavior.
+    /// </summary>
+    /// <param name="editor">
+    /// The underlying API editor being reset.
+    /// </param>
     public void Reset(ApiEdit editor)
     {
-        throw new NotSupportedException(
-            "Reset was not configured for this test.");
+        ResetCallCount++;
+        ResetEditor = editor;
+
+        ResetHandler?.Invoke(editor);
     }
 
     public ApiEdit Clone(ApiEdit editor)
