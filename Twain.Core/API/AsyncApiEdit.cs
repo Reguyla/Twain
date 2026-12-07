@@ -377,6 +377,74 @@ public class AsyncApiEdit
         }
     }
 
+    /// <summary>
+    /// Starts a task-based API operation while synchronizing
+    /// operation startup with the legacy asynchronous wrapper.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operationFactory">
+    /// Factory used to start the modern API operation.
+    /// </param>
+    /// <returns>
+    /// The task representing the active API operation.
+    /// </returns>
+    /// <remarks>
+    /// The synchronization lock is held only during operation
+    /// startup, not while the operation is executing.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    private Task<TResult> StartDirectModernOperation<TResult>(
+        Func<Task<TResult>> operationFactory)
+    {
+        ArgumentNullException.ThrowIfNull(operationFactory);
+
+        lock (ModernSyncRoot)
+        {
+            if (IsActive)
+            {
+                throw new InvocationException(
+                    "An asynchronous call is already being performed.");
+            }
+
+            return operationFactory();
+        }
+    }
+
+    /// <summary>
+    /// Starts a task-based API operation that does not return
+    /// a result while synchronizing operation startup with
+    /// the legacy asynchronous wrapper.
+    /// </summary>
+    /// <param name="operationFactory">
+    /// Factory used to start the modern API operation.
+    /// </param>
+    /// <returns>
+    /// The task representing the active API operation.
+    /// </returns>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    private Task StartDirectModernOperation(
+        Func<Task> operationFactory)
+    {
+        ArgumentNullException.ThrowIfNull(operationFactory);
+
+        lock (ModernSyncRoot)
+        {
+            if (IsActive)
+            {
+                throw new InvocationException(
+                    "An asynchronous call is already being performed.");
+            }
+
+            return operationFactory();
+        }
+    }
+
     private delegate Task ModernActionFactory(
         CancellationToken cancellationToken);
 
@@ -452,12 +520,15 @@ public class AsyncApiEdit
         long saveOperationGeneration = 0;
 
         // Reserve the operation before starting the API request.
+        // Reject both tracked legacy operations and operations
+        // started directly through the task-based editor.
         lock (ModernSyncRoot)
         {
             if ((ActiveModernOperation != null &&
                  !ActiveModernOperation.IsCompleted) ||
                 (ActiveModernCompletion != null &&
-                 !ActiveModernCompletion.IsCompleted))
+                 !ActiveModernCompletion.IsCompleted) ||
+                ModernEditor.IsActive)
             {
                 cancellation.Dispose();
 
@@ -996,19 +1067,14 @@ public class AsyncApiEdit
         string contentModel = "wikitext",
         CancellationToken cancellationToken = default)
     {
-        if (IsModernOperationActive)
-        {
-            throw new InvocationException(
-                "An asynchronous call is already being performed.");
-        }
-
-        return ModernEditor.SaveAsync(
-            pageText,
-            summary,
-            minor,
-            watch,
-            contentModel,
-            cancellationToken);
+        return StartDirectModernOperation(
+            () => ModernEditor.SaveAsync(
+                pageText,
+                summary,
+                minor,
+                watch,
+                contentModel,
+                cancellationToken));
     }
 
     public void Watch(string title)
@@ -1045,15 +1111,10 @@ public class AsyncApiEdit
         string title,
         CancellationToken cancellationToken = default)
     {
-        if (IsActive)
-        {
-            throw new InvocationException(
-                "An asynchronous call is already being performed.");
-        }
-
-        return ModernEditor.WatchAsync(
-            title,
-            cancellationToken);
+        return StartDirectModernOperation(
+            () => ModernEditor.WatchAsync(
+                title,
+                cancellationToken));
     }
 
     /// <summary>
@@ -1066,15 +1127,10 @@ public class AsyncApiEdit
         string title,
         CancellationToken cancellationToken = default)
     {
-        if (IsActive)
-        {
-            throw new InvocationException(
-                "An asynchronous call is already being performed.");
-        }
-
-        return ModernEditor.UnwatchAsync(
-            title,
-            cancellationToken);
+        return StartDirectModernOperation(
+            () => ModernEditor.UnwatchAsync(
+                title,
+                cancellationToken));
     }
 
     public void Delete(string title, string reason)
@@ -1216,15 +1272,10 @@ public class AsyncApiEdit
         ArgumentException.ThrowIfNullOrWhiteSpace(
             queryParameters);
 
-        if (IsActive)
-        {
-            throw new InvocationException(
-                "An asynchronous call is already being performed.");
-        }
-
-        return ModernEditor.QueryApiAsync(
-            queryParameters,
-            cancellationToken);
+        return StartDirectModernOperation(
+            () => ModernEditor.QueryApiAsync(
+                queryParameters,
+                cancellationToken));
     }
 
     /// <summary>
@@ -1266,15 +1317,10 @@ public class AsyncApiEdit
         ArgumentException.ThrowIfNullOrWhiteSpace(
             queryParameters);
 
-        if (IsActive)
-        {
-            throw new InvocationException(
-                "An asynchronous call is already being performed.");
-        }
-
-        return ModernEditor.QueryApiJsonAsync(
-            queryParameters,
-            cancellationToken);
+        return StartDirectModernOperation(
+            () => ModernEditor.QueryApiJsonAsync(
+                queryParameters,
+                cancellationToken));
     }
 
     public void ParseApi(string queryParameters)

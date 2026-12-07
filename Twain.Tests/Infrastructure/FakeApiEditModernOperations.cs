@@ -77,6 +77,20 @@ internal sealed class FakeApiEditModernOperations
 
     public CancellationToken UnwatchCancellationToken { get; private set; }
 
+    /// <summary>
+    /// Optional controlled implementation of a watch operation.
+    /// </summary>
+    public Action<ApiEdit, string, CancellationToken>
+        WatchHandler
+    { get; set; }
+
+    /// <summary>
+    /// Optional controlled implementation of an unwatch operation.
+    /// </summary>
+    public Action<ApiEdit, string, CancellationToken>
+        UnwatchHandler
+    { get; set; }
+
     public string HttpGetResult { get; set; }
 
     public int HttpGetCallCount { get; private set; }
@@ -304,6 +318,11 @@ internal sealed class FakeApiEditModernOperations
         WatchEditor = editor;
         WatchTitle = title;
         WatchCancellationToken = cancellationToken;
+
+        WatchHandler?.Invoke(
+            editor,
+            title,
+            cancellationToken);
     }
 
     /// <summary>
@@ -323,6 +342,11 @@ internal sealed class FakeApiEditModernOperations
         UnwatchEditor = editor;
         UnwatchTitle = title;
         UnwatchCancellationToken = cancellationToken;
+
+        UnwatchHandler?.Invoke(
+            editor,
+            title,
+            cancellationToken);
     }
 
     /// <summary>

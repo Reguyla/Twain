@@ -420,6 +420,669 @@ public sealed class AsyncApiEditTests
             Is.EqualTo(AsyncApiEdit.EditState.Ready));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ActiveQuery_RejectsLegacyPreview(
+    bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new()
+        {
+            PreviewResult = "<p>Unexpected preview</p>"
+        };
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int legacyFailureCount = 0;
+        int legacyExceptionCount = 0;
+
+        editor.OperationFailed +=
+            (_, _, _) => legacyFailureCount++;
+
+        editor.ExceptionCaught +=
+            (_, _) => legacyExceptionCount++;
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True,
+                "The query did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+
+            var originalState = editor.State;
+
+            Assert.That(
+                () => editor.Preview(
+                    "Sandbox",
+                    "Example text"),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                operations.PreviewCallCount,
+                Is.Zero);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(originalState));
+
+            Assert.That(legacyFailureCount, Is.Zero);
+            Assert.That(legacyExceptionCount, Is.Zero);
+
+            Assert.That(editor.IsActive, Is.True);
+            Assert.That(runningQuery.IsCompleted, Is.False);
+
+            CancellationToken operationToken = useJson
+                ? operations.QueryApiJsonCancellationToken
+                : operations.QueryApiCancellationToken;
+
+            Assert.That(
+                operationToken.IsCancellationRequested,
+                Is.False);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.That(
+            await runningQuery.WaitAsync(TestTimeout),
+            Is.EqualTo("Completed query"));
+
+        Assert.That(editor.IsActive, Is.False);
+        Assert.That(legacyFailureCount, Is.Zero);
+        Assert.That(legacyExceptionCount, Is.Zero);
+    }
+
+    /// <summary>
+    /// Verifies that direct task-based operations cannot
+    /// interfere with an active XML or JSON API query.
+    /// </summary>
+    [TestCase(false, "Save")]
+    [TestCase(false, "Watch")]
+    [TestCase(false, "Unwatch")]
+    [TestCase(true, "Save")]
+    [TestCase(true, "Watch")]
+    [TestCase(true, "Unwatch")]
+    public async Task ActiveQuery_RejectsOtherDirectOperations(
+        bool useJson,
+        string operation)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Task<string> runningQuery = ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True,
+                "The query did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+
+            var originalState = editor.State;
+
+            Action startOperation = () =>
+            {
+                switch (operation)
+                {
+                    case "Save":
+                        editor.SaveArticleAsync(
+                            "Example text",
+                            "Example summary",
+                            false,
+                            default);
+                        break;
+
+                    case "Watch":
+                        editor.WatchArticleAsync("Sandbox");
+                        break;
+
+                    case "Unwatch":
+                        editor.UnwatchArticleAsync("Sandbox");
+                        break;
+
+                    default:
+                        throw new ArgumentOutOfRangeException(
+                            nameof(operation));
+                }
+            };
+
+            Assert.That(
+                startOperation,
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                operations.WatchCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.UnwatchCallCount,
+                Is.Zero);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(originalState));
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(runningQuery.IsCompleted, Is.False);
+
+            CancellationToken operationToken = useJson
+                ? operations.QueryApiJsonCancellationToken
+                : operations.QueryApiCancellationToken;
+
+            Assert.That(
+                operationToken.IsCancellationRequested,
+                Is.False);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.That(
+            await runningQuery.WaitAsync(TestTimeout),
+            Is.EqualTo("Completed query"));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that competing XML and JSON queries cannot
+    /// both start against the same synchronous editor.
+    /// </summary>
+    [Test]
+    public async Task SimultaneousQueries_OnlyOneOperationStarts()
+    {
+        using Barrier startupBarrier = new(2);
+        using ManualResetEventSlim release = new(false);
+        using CountdownEvent startupAttempts = new(2);
+
+        FakeApiEditModernOperations operations = new();
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        int acceptedCount = 0;
+        int rejectedCount = 0;
+
+        async Task AttemptQueryAsync(bool useJson)
+        {
+            Task<string> queryTask = null;
+
+            try
+            {
+                if (!startupBarrier.SignalAndWait(TestTimeout))
+                {
+                    throw new TimeoutException(
+                        "The competing query did not reach startup.");
+                }
+
+                queryTask = ExecuteQueryAsync(
+                    editor,
+                    useJson);
+
+                Interlocked.Increment(ref acceptedCount);
+            }
+            catch (InvocationException)
+            {
+                Interlocked.Increment(ref rejectedCount);
+            }
+            finally
+            {
+                startupAttempts.Signal();
+            }
+
+            if (queryTask != null)
+            {
+                Assert.That(
+                    await queryTask.WaitAsync(
+                        TimeSpan.FromSeconds(10)),
+                    Is.EqualTo("Completed query"));
+            }
+        }
+
+        Task xmlAttempt = Task.Run(
+            () => AttemptQueryAsync(false));
+
+        Task jsonAttempt = Task.Run(
+            () => AttemptQueryAsync(true));
+
+        try
+        {
+            Assert.That(
+                startupAttempts.Wait(TestTimeout),
+                Is.True,
+                "Both startup attempts did not finish.");
+
+            Assert.That(
+                Volatile.Read(ref acceptedCount),
+                Is.EqualTo(1));
+
+            Assert.That(
+                Volatile.Read(ref rejectedCount),
+                Is.EqualTo(1));
+
+            Assert.That(editor.IsActive, Is.True);
+        }
+        finally
+        {
+            release.Set();
+
+            await Task.WhenAll(
+                xmlAttempt,
+                jsonAttempt).WaitAsync(
+                    TimeSpan.FromSeconds(15));
+        }
+
+        Assert.That(
+            operations.QueryApiCallCount +
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that active watch and unwatch operations
+    /// prevent competing XML and JSON API queries.
+    /// </summary>
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task ActiveWatchOperation_RejectsQuery(
+        bool unwatch,
+        bool useJson)
+    {
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+
+        FakeApiEditModernOperations operations = new();
+
+        void HandleWatchOperation(
+            ApiEdit apiEditor,
+            string title,
+            CancellationToken token)
+        {
+            started.Set();
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked watch operation was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+        }
+
+        operations.WatchHandler = HandleWatchOperation;
+        operations.UnwatchHandler = HandleWatchOperation;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Task runningOperation = unwatch
+            ? editor.UnwatchArticleAsync("Sandbox")
+            : editor.WatchArticleAsync("Sandbox");
+
+        try
+        {
+            Assert.That(
+                started.Wait(TestTimeout),
+                Is.True,
+                "The watch operation did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+
+            var originalState = editor.State;
+
+            Action startQuery = () =>
+            {
+                ExecuteQueryAsync(editor, useJson);
+            };
+
+            Assert.That(
+                startQuery,
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                operations.QueryApiCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.QueryApiJsonCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.WatchCallCount,
+                Is.EqualTo(unwatch ? 0 : 1));
+
+            Assert.That(
+                operations.UnwatchCallCount,
+                Is.EqualTo(unwatch ? 1 : 0));
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(originalState));
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                runningOperation.IsCompleted,
+                Is.False);
+
+            CancellationToken operationToken = unwatch
+                ? operations.UnwatchCancellationToken
+                : operations.WatchCancellationToken;
+
+            Assert.That(
+                operationToken.IsCancellationRequested,
+                Is.False);
+        }
+        finally
+        {
+            release.Set();
+
+            await runningOperation.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            runningOperation.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that a legacy preview and a task-based API
+    /// query cannot both start against the same editor.
+    /// </summary>
+    /// <remarks>
+    /// Either operation may win the startup race. The test
+    /// verifies that exactly one operation is accepted and
+    /// that the rejected operation does not interfere with
+    /// the accepted operation.
+    /// </remarks>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SimultaneousLegacyAndDirectStartup_OnlyOneStarts(
+        bool useJson)
+    {
+        using Barrier startupBarrier = new(2);
+        using ManualResetEventSlim release = new(false);
+        using CountdownEvent startupAttempts = new(2);
+
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            PreviewResult = "<p>Completed preview</p>"
+        };
+
+        string HandleQuery(
+            ApiEdit apiEditor,
+            string parameters,
+            CancellationToken token)
+        {
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException(
+                    "The blocked query was not released.");
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return "Completed query";
+        }
+
+        operations.QueryApiHandler = HandleQuery;
+        operations.QueryApiJsonHandler = HandleQuery;
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int acceptedCount = 0;
+        int rejectedCount = 0;
+        int legacyFailureCount = 0;
+        int legacyExceptionCount = 0;
+
+        editor.OperationFailed +=
+            (_, _, _) =>
+                Interlocked.Increment(ref legacyFailureCount);
+
+        editor.ExceptionCaught +=
+            (_, _) =>
+                Interlocked.Increment(ref legacyExceptionCount);
+
+        async Task AttemptQueryAsync()
+        {
+            Task<string> queryTask = null;
+
+            try
+            {
+                if (!startupBarrier.SignalAndWait(TestTimeout))
+                {
+                    throw new TimeoutException(
+                        "The query did not reach startup.");
+                }
+
+                queryTask = ExecuteQueryAsync(
+                    editor,
+                    useJson);
+
+                Interlocked.Increment(ref acceptedCount);
+            }
+            catch (InvocationException)
+            {
+                Interlocked.Increment(ref rejectedCount);
+            }
+            finally
+            {
+                startupAttempts.Signal();
+            }
+
+            if (queryTask != null)
+            {
+                Assert.That(
+                    await queryTask.WaitAsync(
+                        TimeSpan.FromSeconds(10)),
+                    Is.EqualTo("Completed query"));
+            }
+        }
+
+        void AttemptLegacyPreview()
+        {
+            bool accepted = false;
+
+            try
+            {
+                if (!startupBarrier.SignalAndWait(TestTimeout))
+                {
+                    throw new TimeoutException(
+                        "The preview did not reach startup.");
+                }
+
+                editor.Preview(
+                    "Sandbox",
+                    "Example text");
+
+                accepted = true;
+
+                Interlocked.Increment(ref acceptedCount);
+            }
+            catch (InvocationException)
+            {
+                Interlocked.Increment(ref rejectedCount);
+            }
+            finally
+            {
+                startupAttempts.Signal();
+            }
+
+            if (accepted)
+            {
+                editor.Wait();
+            }
+        }
+
+        Task queryAttempt = Task.Run(AttemptQueryAsync);
+
+        Task previewAttempt = Task.Run(AttemptLegacyPreview);
+
+        try
+        {
+            Assert.That(
+                startupAttempts.Wait(TestTimeout),
+                Is.True,
+                "Both startup attempts did not finish.");
+
+            Assert.That(
+                Volatile.Read(ref acceptedCount),
+                Is.EqualTo(1));
+
+            Assert.That(
+                Volatile.Read(ref rejectedCount),
+                Is.EqualTo(1));
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                editor.SynchronousEditor,
+                Is.SameAs(originalEditor));
+
+            Assert.That(
+                Volatile.Read(ref legacyFailureCount),
+                Is.Zero);
+
+            Assert.That(
+                Volatile.Read(ref legacyExceptionCount),
+                Is.Zero);
+        }
+        finally
+        {
+            release.Set();
+
+            operations.AllowPreviewToComplete.Set();
+
+            await Task.WhenAll(
+                queryAttempt,
+                previewAttempt).WaitAsync(
+                    TimeSpan.FromSeconds(15));
+        }
+
+        Assert.That(
+            operations.PreviewCallCount +
+            operations.QueryApiCallCount +
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(legacyFailureCount, Is.Zero);
+        Assert.That(legacyExceptionCount, Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+    }
     #endregion
 
     #region Failure handling
