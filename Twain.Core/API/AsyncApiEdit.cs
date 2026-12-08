@@ -82,21 +82,6 @@ public class AsyncApiEdit
     /// is not invalidated by Abort().
     /// </summary>
     private long _saveOperationGeneration;
-
-    /// <summary>
-    /// Gets the identifier assigned to the most recently started Save operation.
-    /// </summary>
-    public long LastSaveOperationId
-    {
-        get
-        {
-            lock (ModernSyncRoot)
-            {
-                return _saveOperationGeneration;
-            }
-        }
-    }
-
     public AsyncApiEdit(string url)
         : this(url, null)
     {
@@ -354,9 +339,6 @@ public class AsyncApiEdit
             case "Open":
                 if (OpenComplete != null)
                     OpenComplete(this, (PageInfo)result);
-                break;
-            case "Save":
-                if (SaveComplete != null) SaveComplete(this, (SaveInfo)result);
                 break;
             case "Preview":
                 if (PreviewComplete != null) PreviewComplete(this, (string)result);
@@ -1047,31 +1029,6 @@ public class AsyncApiEdit
                     resolveRedirects,
                     cancellationToken);
             });
-    }
-
-    /// <summary>
-    /// Starts a Save operation and returns its operation identifier.
-    /// </summary>
-    /// <returns>
-    /// The assigned Save operation ID, or zero if initialization failed.
-    /// </returns>
-    public long SaveWithId(
-        string pageText,
-        string summary,
-        bool minor,
-        WatchOptions watch,
-        string contentModel = "wikitext")
-    {
-        return InvokeModernFunction<SaveInfo>(
-            "Save",
-            cancellationToken =>
-                ModernEditor.SaveAsync(
-                    pageText,
-                    summary,
-                    minor,
-                    watch,
-                    contentModel,
-                    cancellationToken));
     }
 
     /// <summary>
