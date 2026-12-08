@@ -25,3 +25,4 @@ using System.Runtime.Versioning;
 [assembly: Guid("fcfb55e1-bab5-4501-878a-03d20087c842")]
 [assembly: CLSCompliant(true)]
 [assembly: InternalsVisibleTo("Twain.Tests")]
+[assembly: InternalsVisibleTo("Twain.IntegrationTests")]

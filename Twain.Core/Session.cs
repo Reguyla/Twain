@@ -20,8 +20,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Authentication;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Windows.Forms;
 using Twain.Core.API;
+using Twain.Core.Editing;
 using Twain.Core.Parse;
 using Twain.Core.Versioning;
 
@@ -125,6 +127,96 @@ public class Session
     }
 
     /// <summary>
+    /// Performs read-only wikilink analysis using the currently
+    /// active wiki session and its authenticated API editor.
+    /// </summary>
+    /// <param name="articleText">
+    /// The original article wikitext to analyze.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel wikilink extraction, destination
+    /// resolution and result construction.
+    /// </param>
+    /// <returns>
+    /// The article wikilink analysis associated with the
+    /// supplied article text.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// The supplied article text is null.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The active editor or matching wiki metadata is unavailable,
+    /// or the active editor changes during analysis.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The analysis operation was cancelled.
+    /// </exception>
+    /// <remarks>
+    /// Uses the existing authenticated API editor rather than
+    /// creating a separate editor or authentication session.
+    ///
+    /// Wiki-specific namespace and interwiki metadata are used
+    /// to classify wikilink occurrences before destination
+    /// resolution.
+    ///
+    /// This method does not modify article content, open another
+    /// page, apply redirect bypassing or generate edit summaries.
+    ///
+    /// API failures and cancellation are propagated to the caller.
+    ///
+    /// Analysis results refer to the supplied article text.
+    /// Callers must verify that the article and editing context
+    /// remain current before applying changes or displaying results.
+    /// </remarks>
+    public async Task<ArticleWikilinkAnalysis> AnalyzeWikilinksAsync(
+        string articleText,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(articleText);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        AsyncApiEdit editor = Editor ??
+            throw new InvalidOperationException(
+                "No active API editor is available for wikilink analysis.");
+
+        WikilinkMetadata metadata = CreateWikilinkMetadata() ??
+            throw new InvalidOperationException(
+                "Matching wiki metadata is unavailable for wikilink analysis.");
+
+        if (!ReferenceEquals(Editor, editor) ||
+            !metadata.MatchesWiki(editor.URL))
+        {
+            throw new InvalidOperationException(
+                "The active wiki editor changed before wikilink analysis.");
+        }
+
+        WikilinkExtractor extractor = new(metadata);
+
+        RedirectResolver resolver = new(editor.QueryApiJsonAsync);
+
+        ArticleWikilinkAnalyzer analyzer = new(
+            extractor,
+            resolver);
+
+        ArticleWikilinkAnalysis analysis =
+            await analyzer.AnalyzeAsync(
+                articleText,
+                cancellationToken).ConfigureAwait(false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!ReferenceEquals(Editor, editor) ||
+            !metadata.MatchesWiki(editor.URL))
+        {
+            throw new InvalidOperationException(
+                "The active wiki editor changed during wikilink analysis.");
+        }
+
+        return analysis;
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the API editor is currently performing
     /// an asynchronous operation.
     /// </summary>
@@ -184,6 +276,36 @@ public class Session
 
         _parentControl = parentControl;
         UpdateProject(true);
+    }
+
+    /// <summary>
+    /// Initializes an editing session using an existing
+    /// API editor and optional site information.
+    /// </summary>
+    /// <param name="editor">
+    /// The API editor associated with the session.
+    /// </param>
+    /// <param name="site">
+    /// Site information associated with the editor,
+    /// or null when site information is unavailable.
+    /// </param>
+    /// <remarks>
+    /// Allows controlled session initialization without
+    /// loading global project configuration, performing
+    /// network requests or displaying user interface dialogs.
+    ///
+    /// Intended for testing session-level functionality
+    /// independently of the normal project initialization
+    /// and legacy event subscription lifecycle.
+    /// </remarks>
+    internal Session(
+        AsyncApiEdit editor,
+        SiteInfo? site)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+
+        Editor = editor;
+        Site = site;
     }
 
     /// <summary>

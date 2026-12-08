@@ -159,6 +159,66 @@ public class SiteInfo : IXmlSerializable
     }
 
     /// <summary>
+    /// Initializes site information using an existing API editor
+    /// and preconstructed metadata snapshots.
+    /// </summary>
+    /// <param name="editor">
+    /// The API editor associated with the wiki.
+    /// </param>
+    /// <param name="namespaceMetadata">
+    /// The namespace metadata snapshot, or null when namespace
+    /// information is unavailable.
+    /// </param>
+    /// <param name="interwikiMetadata">
+    /// The interwiki metadata snapshot, or null when interwiki
+    /// information is unavailable.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// The supplied API editor is null.
+    /// </exception>
+    /// <remarks>
+    /// Initializes the wiki identity and supplied metadata without
+    /// accessing the network or global object cache.
+    ///
+    /// The legacy mutable namespace collections are populated
+    /// independently of the immutable metadata snapshots.
+    ///
+    /// Intended for controlled testing of metadata-dependent
+    /// functionality without requiring complete site initialization.
+    ///
+    /// General site information, magic words and edit-tag
+    /// availability are not loaded by this constructor.
+    /// </remarks>
+    internal SiteInfo(
+        IApiEdit editor,
+        SiteNamespaceMetadata? namespaceMetadata,
+        SiteInterwikiMetadata? interwikiMetadata)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+
+        Editor = editor;
+        ScriptPath = editor.URL;
+        uri = new Uri(ScriptPath);
+
+        NamespaceMetadata = namespaceMetadata;
+        InterwikiMetadata = interwikiMetadata;
+
+        if (namespaceMetadata != null)
+        {
+            foreach (var entry in namespaceMetadata.Namespaces)
+            {
+                namespaces[entry.Key] = entry.Value;
+            }
+
+            foreach (var entry in namespaceMetadata.NamespaceAliases)
+            {
+                namespaceAliases[entry.Key] =
+                    new List<string>(entry.Value);
+            }
+        }
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SiteInfo"/> class and loads
     /// metadata for the wiki associated with the supplied API editor.
     /// </summary>
