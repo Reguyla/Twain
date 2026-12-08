@@ -1761,6 +1761,13 @@ public class AsyncApiEdit
     /// Preserves legacy operation tracking while supporting
     /// operations started directly through the task-based editor.
     /// </summary>
+    /// <remarks>
+    /// Cancellation is asynchronous. This method does not
+    /// wait for the active operation to finish.
+    ///
+    /// Cancellation requests made during legacy cross-thread
+    /// callbacks are ignored to avoid deadlocks.
+    /// </remarks>
     public void Abort()
     {
         if (InCrossThreadCall)
@@ -1768,6 +1775,48 @@ public class AsyncApiEdit
             return; // Avoid deadlocking during a cross-thread callback.
         }
 
+        // Handle operations started through the legacy wrapper.
+        if (TryCancelTrackedModernOperation())
+        {
+            return;
+        }
+
+        // Handle operations started directly through the task-based
+        // editor, including Save, Watch, Unwatch, and API queries.
+        if (ModernEditor.CancelCurrentOperation())
+        {
+            return;
+        }
+
+        // No operation is currently active.
+        NotifyIdleAbort();
+    }
+
+    /// <summary>
+    /// Requests cancellation of an operation started through
+    /// the legacy asynchronous API wrapper.
+    /// </summary>
+    /// <returns>
+    /// True when a tracked operation exists and the cancellation
+    /// request has been handled; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    /// Operation tracking information is captured while holding
+    /// the shared synchronization lock.
+    ///
+    /// Cancellation is requested outside the synchronization
+    /// lock to avoid potential callback deadlocks.
+    ///
+    /// The operation generation is not invalidated because
+    /// the completion handler must still update the legacy
+    /// editor's state to Aborted and release its reservation.
+    ///
+    /// A tracked operation may already be undergoing completion
+    /// handling and no longer have an associated cancellation
+    /// source. In that case, this method still returns true.
+    /// </remarks>
+    private bool TryCancelTrackedModernOperation()
+    {
         CancellationTokenSource modernCancellation;
         bool hasTrackedOperation;
 
@@ -1782,37 +1831,39 @@ public class AsyncApiEdit
             modernCancellation = ActiveModernCancellation;
         }
 
-        // Cancel operations started through InvokeModernFunction().
-        // Do not invalidate their generation: the completion handler
-        // must still update the legacy editor's state to Aborted.
-        if (hasTrackedOperation)
+        if (!hasTrackedOperation)
         {
-            if (modernCancellation != null)
+            return false;
+        }
+
+        if (modernCancellation != null)
+        {
+            try
             {
-                try
-                {
-                    modernCancellation.Cancel();
-                }
-                catch (ObjectDisposedException)
-                {
-                    // The operation finished while cancellation was requested.
-                }
+                modernCancellation.Cancel();
             }
-
-            // Cancellation is asynchronous. The operation's completion
-            // handler will update its state and release its reservation.
-            // Do not block the calling thread while waiting for it.
-            return;
+            catch (ObjectDisposedException)
+            {
+                // The operation finished while cancellation was requested.
+            }
         }
 
-        // Handle operations started directly through the task-based
-        // editor, including Save, Watch, Unwatch, and API queries.
-        if (ModernEditor.CancelCurrentOperation())
-        {
-            return;
-        }
+        // Cancellation is asynchronous. The operation's completion
+        // handler will update its state and release its reservation.
+        // Do not block the calling thread while waiting for it.
+        return true;
+    }
 
-        // No operation is currently active.
+    /// <summary>
+    /// Reports an abort request when no asynchronous API
+    /// operation has been identified as active.
+    /// </summary>
+    /// <remarks>
+    /// Preserves the legacy notification order by raising
+    /// the Aborted event before updating the editor state.
+    /// </remarks>
+    private void NotifyIdleAbort()
+    {
         if (Aborted != null)
         {
             Aborted(this);
