@@ -543,24 +543,109 @@ public class AsyncApiEdit
     }
 
 
+    /// <summary>
+    /// Starts and coordinates a legacy asynchronous API operation
+    /// using the modern task-based editor.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operation">
+    /// The name of the API operation.
+    /// </param>
+    /// <param name="operationFactory">
+    /// Factory used to start the modern API operation.
+    /// </param>
+    /// <returns>
+    /// The assigned Save operation identifier, or zero for
+    /// non-Save operations or unsuccessful initialization.
+    /// </returns>
     private long InvokeModernFunction<TResult>(
         string operation,
         ModernOperationFactory<TResult> operationFactory)
     {
-        if (operationFactory == null)
-            throw new ArgumentNullException(nameof(operationFactory));
+        ArgumentNullException.ThrowIfNull(operationFactory);
 
         CancellationTokenSource cancellation = new();
 
         TaskCompletionSource<bool> completion = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
-        long operationGeneration;
-        long saveOperationGeneration = 0;
+        var (operationGeneration, saveOperationGeneration) =
+            ReserveModernOperation(
+                operation,
+                cancellation,
+                completion.Task);
 
-        // Reserve the operation before starting the API request.
-        // Reject both tracked legacy operations and operations
-        // started directly through the task-based editor.
+        Task<TResult> task;
+
+        try
+        {
+            task = StartModernOperation(
+                operationFactory,
+                cancellation.Token);
+        }
+        catch (Exception ex)
+        {
+            HandleModernStartupFailure(
+                operation,
+                ex,
+                cancellation,
+                operationGeneration,
+                completion);
+
+            return 0;
+        }
+
+        TrackModernOperation(
+            task,
+            cancellation,
+            operationGeneration);
+
+        RegisterModernCompletion(
+            operation,
+            task,
+            cancellation,
+            operationGeneration,
+            saveOperationGeneration,
+            completion);
+
+        return saveOperationGeneration;
+    }
+
+    /// <summary>
+    /// Reserves the asynchronous editor for a new legacy
+    /// API operation.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the API operation.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="completionTask">
+    /// The task representing legacy completion handling.
+    /// </param>
+    /// <returns>
+    /// The assigned operation generation and Save operation
+    /// generation identifiers.
+    /// </returns>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    /// <remarks>
+    /// Rejects both tracked legacy operations and operations
+    /// started directly through the task-based editor.
+    ///
+    /// The operation reservation and generation assignments
+    /// are synchronized using the shared operation lock.
+    /// </remarks>
+    private (long OperationGeneration, long SaveOperationGeneration)
+        ReserveModernOperation(
+            string operation,
+            CancellationTokenSource cancellation,
+            Task completionTask)
+    {
         lock (ModernSyncRoot)
         {
             if ((ActiveModernOperation != null &&
@@ -575,7 +660,8 @@ public class AsyncApiEdit
                     "An asynchronous call is already being performed");
             }
 
-            operationGeneration = ++_operationGeneration;
+            long operationGeneration = ++_operationGeneration;
+            long saveOperationGeneration = 0;
 
             if (operation == "Save")
             {
@@ -584,65 +670,200 @@ public class AsyncApiEdit
 
             ActiveModernCancellation = cancellation;
             ActiveModernOperation = null;
-            ActiveModernCompletion = completion.Task;
+            ActiveModernCompletion = completionTask;
+
+            return (
+                operationGeneration,
+                saveOperationGeneration);
         }
+    }
 
-        Task<TResult> task;
+    /// <summary>
+    /// Transitions the legacy editor to the Working state
+    /// and starts the supplied modern API operation.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operationFactory">
+    /// Factory used to start the modern API operation.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the operation.
+    /// </param>
+    /// <returns>
+    /// The task representing the started API operation.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The operation factory did not return a task.
+    /// </exception>
+    private Task<TResult> StartModernOperation<TResult>(
+        ModernOperationFactory<TResult> operationFactory,
+        CancellationToken cancellationToken)
+    {
+        State = EditState.Working;
 
-        try
+        Task<TResult> task = operationFactory(cancellationToken);
+
+        if (task == null)
         {
-            State = EditState.Working;
-
-            task = operationFactory(cancellation.Token);
-
-            if (task == null)
-            {
-                throw new InvalidOperationException(
-                    "Modern operation did not return a task.");
-            }
-        }
-        catch (Exception ex)
-        {
-            lock (ModernSyncRoot)
-            {
-                if (operationGeneration == _operationGeneration &&
-                    ReferenceEquals(ActiveModernCancellation, cancellation))
-                {
-                    ActiveModernCancellation = null;
-                    ActiveModernOperation = null;
-                }
-            }
-
-            try
-            {
-                SynchronousEditor.Reset();
-                State = EditState.Failed;
-                // Allow failure handlers to start another operation.
-                ReleaseModernCompletion(completion.Task);
-                CallModernFailure(operation, ex);
-            }
-            finally
-            {
-                ReleaseModernCompletion(completion.Task);
-                completion.TrySetResult(true);
-                cancellation.Dispose();
-            }
-
-            return 0;
+            throw new InvalidOperationException(
+                "Modern operation did not return a task.");
         }
 
+        return task;
+    }
+
+    /// <summary>
+    /// Handles an exception encountered while starting
+    /// a modern API operation.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the failed API operation.
+    /// </param>
+    /// <param name="exception">
+    /// The exception encountered during operation startup.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="operationGeneration">
+    /// The generation identifier assigned to the operation.
+    /// </param>
+    /// <param name="completion">
+    /// The completion source representing legacy operation
+    /// completion handling.
+    /// </param>
+    /// <remarks>
+    /// Clears the failed operation's tracking information,
+    /// resets the underlying editor and reports the failure.
+    ///
+    /// The operation reservation is released before invoking
+    /// failure handlers so that those handlers may start
+    /// another API operation.
+    ///
+    /// Completion and cancellation resources are cleaned up
+    /// even if failure handling throws an exception.
+    /// </remarks>
+    private void HandleModernStartupFailure(
+        string operation,
+        Exception exception,
+        CancellationTokenSource cancellation,
+        long operationGeneration,
+        TaskCompletionSource<bool> completion)
+    {
         lock (ModernSyncRoot)
         {
             if (operationGeneration == _operationGeneration &&
-                ReferenceEquals(ActiveModernCancellation, cancellation))
+                ReferenceEquals(
+                    ActiveModernCancellation,
+                    cancellation))
             {
-                ActiveModernOperation = task;
+                ActiveModernCancellation = null;
+                ActiveModernOperation = null;
             }
         }
 
-        // Signal completion only after the legacy completion handler
-        // has processed the API result.
-        task.ContinueWith(
+        try
+        {
+            SynchronousEditor.Reset();
+
+            State = EditState.Failed;
+
+            // Allow failure handlers to start another operation.
+            ReleaseModernCompletion(completion.Task);
+
+            CallModernFailure(operation, exception);
+        }
+        finally
+        {
+            ReleaseModernCompletion(completion.Task);
+
+            completion.TrySetResult(true);
+
+            cancellation.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Registers the task representing the active modern
+    /// API operation.
+    /// </summary>
+    /// <param name="operationTask">
+    /// The task representing the started API operation.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="operationGeneration">
+    /// The generation identifier assigned to the operation.
+    /// </param>
+    /// <remarks>
+    /// Registers the task only when the operation still owns
+    /// the current reservation.
+    ///
+    /// This prevents an older operation from overwriting
+    /// the tracking information of a newer operation.
+    /// </remarks>
+    private void TrackModernOperation(
+        Task operationTask,
+        CancellationTokenSource cancellation,
+        long operationGeneration)
+    {
+        lock (ModernSyncRoot)
+        {
+            if (operationGeneration == _operationGeneration &&
+                ReferenceEquals(
+                    ActiveModernCancellation,
+                    cancellation))
+            {
+                ActiveModernOperation = operationTask;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers completion handling for a modern API operation.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operation">
+    /// The name of the API operation.
+    /// </param>
+    /// <param name="operationTask">
+    /// The task representing the active API operation.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="operationGeneration">
+    /// The generation identifier assigned to the operation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    /// <param name="completion">
+    /// The completion source representing legacy operation
+    /// completion handling.
+    /// </param>
+    /// <remarks>
+    /// Signals completion only after the legacy completion
+    /// handler has processed the API result.
+    ///
+    /// The operation reservation is released even if
+    /// completion handling throws an exception.
+    /// </remarks>
+    private void RegisterModernCompletion<TResult>(
+        string operation,
+        Task<TResult> operationTask,
+        CancellationTokenSource cancellation,
+        long operationGeneration,
+        long saveOperationGeneration,
+        TaskCompletionSource<bool> completion)
+    {
+        operationTask.ContinueWith(
             delegate (Task<TResult> completedTask)
             {
                 try
@@ -658,16 +879,14 @@ public class AsyncApiEdit
                 finally
                 {
                     ReleaseModernCompletion(completion.Task);
+
                     completion.TrySetResult(true);
                 }
             },
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
-
-        return saveOperationGeneration;
     }
-
 
     private void CompleteModernOperation<TResult>(
         string operation,
