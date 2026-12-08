@@ -152,11 +152,6 @@ public class AsyncApiEdit
         State = EditState.Ready;
     }
 
-    public AsyncApiEdit Clone()
-    {
-        return new AsyncApiEdit((ApiEdit)SynchronousEditor.Clone(), ParentControl);
-    }
-
     /// <summary>
     /// Provides access to the underlying ApiEdit
     /// </summary>
@@ -976,16 +971,6 @@ public class AsyncApiEdit
         get { return SynchronousEditor.URL; }
     }
 
-    public string ApiURL
-    {
-        get { return SynchronousEditor.ApiURL; }
-    }
-
-    public bool PHP5
-    {
-        get { return SynchronousEditor.PHP5; }
-    }
-
     public int Maxlag
     {
         get { return SynchronousEditor.Maxlag; }
@@ -996,16 +981,6 @@ public class AsyncApiEdit
     {
         get { return SynchronousEditor.NewMessageThrows; }
         set { SynchronousEditor.NewMessageThrows = value; }
-    }
-
-    public string Action
-    {
-        get { return SynchronousEditor.Action; }
-    }
-
-    public string HtmlHeaders
-    {
-        get { return SynchronousEditor.HtmlHeaders; }
     }
 
     public PageInfo Page
@@ -1051,31 +1026,6 @@ public class AsyncApiEdit
         CallEvent(StateChanged, this);
     }
 
-    public void HttpGet(string url)
-    {
-        InvokeModernFunction<string>(
-            "HttpGet",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.HttpGetAsync(
-                    url,
-                    cancellationToken);
-            });
-    }
-
-    public void Login(string username, string password)
-    {
-        InvokeModernAction(
-            "Login",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.LoginAsync(
-                    username,
-                    password,
-                    cancellationToken);
-            });
-    }
-
     public void Logout()
     {
         InvokeModernAction(
@@ -1095,22 +1045,6 @@ public class AsyncApiEdit
                 return ModernEditor.OpenAsync(
                     title,
                     resolveRedirects,
-                    cancellationToken);
-            });
-    }
-
-    public void Save(string pageText, string summary, bool minor, WatchOptions watch, string contentModel = "wikitext")
-    {
-        InvokeModernFunction<SaveInfo>(
-            "Save",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.SaveAsync(
-                    pageText,
-                    summary,
-                    minor,
-                    watch,
-                    contentModel,
                     cancellationToken);
             });
     }
@@ -1171,30 +1105,6 @@ public class AsyncApiEdit
                 cancellationToken));
     }
 
-    public void Watch(string title)
-    {
-        InvokeModernAction(
-            "Watch",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.WatchAsync(
-                    title,
-                    cancellationToken);
-            });
-    }
-
-    public void Unwatch(string title)
-    {
-        InvokeModernAction(
-            "Unwatch",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.UnwatchAsync(
-                    title,
-                    cancellationToken);
-            });
-    }
-
     /// <summary>
     /// Adds the specified article to the user's watchlist asynchronously.
     /// Returns when the wiki operation completes.
@@ -1225,11 +1135,6 @@ public class AsyncApiEdit
             () => ModernEditor.UnwatchAsync(
                 title,
                 cancellationToken));
-    }
-
-    public void Delete(string title, string reason)
-    {
-        Delete(title, reason, false);
     }
 
     public void Delete(string title, string reason, bool watch)
@@ -1265,32 +1170,6 @@ public class AsyncApiEdit
             });
     }
 
-    public void Protect(string title, string reason, TimeSpan expiry, string edit, string move, bool cascade,
-        bool watch)
-    {
-        Protect(title, reason, expiry.ToString(), edit, move, cascade, watch);
-    }
-
-    public void Protect(string title, string reason, string expiry, string edit, string move)
-    {
-        Protect(title, reason, expiry, edit, move, false, false);
-    }
-
-    public void Protect(string title, string reason, TimeSpan expiry, string edit, string move)
-    {
-        Protect(title, reason, expiry.ToString(), edit, move, false, false);
-    }
-
-    public void Move(string title, string newTitle, string reason)
-    {
-        Move(title, newTitle, reason, true, false, false);
-    }
-
-    public void Move(string title, string newTitle, string reason, bool moveTalk, bool noRedirect)
-    {
-        Move(title, newTitle, reason, moveTalk, noRedirect, false);
-    }
-
     public void Move(string title, string newTitle, string reason, bool moveTalk, bool noRedirect, bool watch)
     {
         InvokeModernAction(
@@ -1317,18 +1196,6 @@ public class AsyncApiEdit
                 return ModernEditor.PreviewAsync(
                     title,
                     text,
-                    cancellationToken);
-            });
-    }
-
-    public void QueryApi(string queryParameters)
-    {
-        InvokeModernAction(
-            "QueryApi",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.QueryApiAsync(
-                    queryParameters,
                     cancellationToken);
             });
     }
@@ -1417,44 +1284,6 @@ public class AsyncApiEdit
                 cancellationToken));
     }
 
-    public void ParseApi(string queryParameters)
-    {
-        InvokeModernFunction<string>(
-            "ParseApi",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.ParseApiAsync(
-                    queryParameters,
-                    cancellationToken);
-            });
-    }
-
-    public void Rollback(string title, string user)
-    {
-        InvokeModernAction(
-            "Rollback",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.RollbackAsync(
-                    title,
-                    user,
-                    cancellationToken);
-            });
-    }
-
-    public void ExpandTemplates(string title, string text)
-    {
-        InvokeModernFunction<string>(
-            "ExpandTemplates",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.ExpandTemplatesAsync(
-                    title,
-                    text,
-                    cancellationToken);
-            });
-    }
-
     /// <summary>
     /// Requests cancellation of the active API operation.
     /// Preserves legacy operation tracking while supporting
@@ -1529,14 +1358,5 @@ public class AsyncApiEdit
         get { return SynchronousEditor.User; }
     }
 
-    public void RefreshUserInfo()
-    {
-        InvokeModernAction(
-            "RefreshUserInfo",
-            delegate (CancellationToken cancellationToken)
-            {
-                return ModernEditor.RefreshUserInfoAsync(cancellationToken);
-            });
-    }
     #endregion
 }
