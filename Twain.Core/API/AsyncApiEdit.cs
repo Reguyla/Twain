@@ -888,6 +888,32 @@ public class AsyncApiEdit
             TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Coordinates completion of a modern API operation
+    /// initiated through the legacy asynchronous wrapper.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operation">
+    /// The name of the completed API operation.
+    /// </param>
+    /// <param name="completedTask">
+    /// The completed API operation task.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="operationGeneration">
+    /// The generation identifier assigned to the operation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    /// <param name="completionTask">
+    /// The task representing legacy completion handling.
+    /// </param>
     private void CompleteModernOperation<TResult>(
         string operation,
         Task<TResult> completedTask,
@@ -900,34 +926,15 @@ public class AsyncApiEdit
 
         try
         {
-            lock (ModernSyncRoot)
-            {
-                isCurrentOperation =
-                    operationGeneration == _operationGeneration;
-            }
+            isCurrentOperation =
+                IsCurrentModernOperation(operationGeneration);
 
-            bool cancelled =
-                completedTask.IsCanceled ||
-                (operation != "Save" &&
-                 (cancellation.IsCancellationRequested ||
-                  !isCurrentOperation));
-            Exception failure = null;
-            TResult result = default(TResult);
-
-            if (!cancelled)
-            {
-                if (completedTask.IsFaulted)
-                {
-                    failure = GetModernTaskException(completedTask.Exception);
-
-                    if (failure is OperationCanceledException)
-                        cancelled = true;
-                }
-                else
-                {
-                    result = completedTask.Result;
-                }
-            }
+            var (cancelled, failure, result) =
+                GetModernOperationOutcome(
+                    operation,
+                    completedTask,
+                    cancellation,
+                    isCurrentOperation);
 
             ClearModernOperation(completedTask, cancellation);
 
@@ -938,157 +945,446 @@ public class AsyncApiEdit
 
             if (cancelled)
             {
-                if (isCurrentOperation)
-                {
-                    State = EditState.Aborted;
-
-                    if (Aborted != null)
-                    {
-                        CallEvent(Aborted, this);
-                    }
-                }
-
-                if (operation == "Save")
-                {
-                    try
-                    {
-                        CallEvent(
-                            SaveFailedWithId,
-                            this,
-                            new OperationCanceledException(
-                                "The Save operation was cancelled."),
-                            saveOperationGeneration);
-                    }
-                    catch (Exception callbackException)
-                    {
-                        Tools.WriteDebug(
-                            "ApiEdit",
-                            "Save cancellation callback failed: " +
-                            callbackException.Message);
-                    }
-                }
+                HandleModernCancellation(
+                    operation,
+                    isCurrentOperation,
+                    saveOperationGeneration);
 
                 return;
             }
 
             if (failure != null)
             {
-                if (isCurrentOperation)
-                {
-                    SynchronousEditor.Reset();
-                    State = EditState.Failed;
-                }
+                HandleModernFailure(
+                    operation,
+                    failure,
+                    isCurrentOperation,
+                    saveOperationGeneration);
 
-                if (operation == "Save")
-                {
-                    try
-                    {
-                        CallEvent(
-                            SaveFailedWithId,
-                            this,
-                            failure,
-                            saveOperationGeneration);
-                    }
-                    catch (Exception callbackException)
-                    {
-                        Tools.WriteDebug(
-                            "ApiEdit",
-                            "Save failure callback failed: " +
-                            callbackException.Message);
-                    }
-                }
-
-                CallModernFailure(operation, failure);
                 return;
             }
 
-            if (isCurrentOperation)
-            {
-                State = EditState.Ready;
-                // Open/Save/Preview completion callbacks may start the next
-                // operation. Other operations (including Move) keep their
-                // reservation until all failure/success processing finishes.
-            }
-
-            if (isCurrentOperation &&
-                (operation == "Open" || operation == "Save" ||
-                 operation == "Preview"))
-            {
-                ReleaseModernCompletion(completionTask);
-            }
-
-            if (operation == "Save" &&
-                result is SaveInfo saveInfo)
-            {
-                try
-                {
-                    CallEvent(
-                        SaveCompletedWithId,
-                        this,
-                        saveInfo,
-                        saveOperationGeneration);
-                }
-                catch (Exception callbackException)
-                {
-                    Tools.WriteDebug(
-                        "ApiEdit",
-                        "Save completion callback failed: " +
-                        callbackException.Message);
-                }
-            }
-
-            // No state changes past this point; the callback may launch another operation.
-            try
-            {
-                CallEvent(
-                    new OperationEndedInternal(OnOperationComplete),
-                    operation,
-                    result);
-            }
-            catch (Exception callbackException)
-            {
-                Tools.WriteDebug(
-                    "ApiEdit",
-                    "Operation completion callback failed: " +
-                    callbackException.Message);
-            }
+            HandleModernSuccess(
+                operation,
+                result,
+                isCurrentOperation,
+                saveOperationGeneration,
+                completionTask);
         }
         catch (Exception ex)
         {
-            ClearModernOperation(completedTask, cancellation);
+            HandleModernCompletionException(
+                operation,
+                ex,
+                completedTask,
+                cancellation,
+                isCurrentOperation,
+                saveOperationGeneration);
+        }
+    }
 
-            if (isCurrentOperation)
+    /// <summary>
+    /// Determines whether the supplied operation generation
+    /// represents the current asynchronous operation.
+    /// </summary>
+    /// <param name="operationGeneration">
+    /// The generation identifier assigned to the operation.
+    /// </param>
+    /// <returns>
+    /// True when the operation generation matches the current
+    /// generation; otherwise, false.
+    /// </returns>
+    private bool IsCurrentModernOperation(
+        long operationGeneration)
+    {
+        lock (ModernSyncRoot)
+        {
+            return operationGeneration == _operationGeneration;
+        }
+    }
+
+    /// <summary>
+    /// Determines the outcome of a completed modern
+    /// API operation.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operation">
+    /// The name of the completed API operation.
+    /// </param>
+    /// <param name="completedTask">
+    /// The completed API operation task.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="isCurrentOperation">
+    /// Whether the operation represents the current generation.
+    /// </param>
+    /// <returns>
+    /// The cancellation status, operation failure and
+    /// operation result.
+    /// </returns>
+    /// <remarks>
+    /// Legacy Save operations retain their special cancellation
+    /// handling because a Save may have completed on the wiki
+    /// before cancellation was requested.
+    /// </remarks>
+    private static (
+        bool Cancelled,
+        Exception Failure,
+        TResult Result)
+        GetModernOperationOutcome<TResult>(
+            string operation,
+            Task<TResult> completedTask,
+            CancellationTokenSource cancellation,
+            bool isCurrentOperation)
+    {
+        bool cancelled =
+            completedTask.IsCanceled ||
+            (operation != "Save" &&
+             (cancellation.IsCancellationRequested ||
+              !isCurrentOperation));
+
+        Exception failure = null;
+        TResult result = default(TResult);
+
+        if (!cancelled)
+        {
+            if (completedTask.IsFaulted)
             {
-                try
-                {
-                    SynchronousEditor.Reset();
-                }
-                catch
-                {
-                }
+                failure = GetModernTaskException(
+                    completedTask.Exception);
 
-                State = EditState.Failed;
+                if (failure is OperationCanceledException)
+                {
+                    cancelled = true;
+                }
             }
-            if (operation == "Save")
+            else
             {
-                try
-                {
-                    CallEvent(
-                        SaveFailedWithId,
-                        this,
-                        ex,
-                        saveOperationGeneration);
-                }
-                catch (Exception callbackException)
-                {
-                    Tools.WriteDebug(
-                        "ApiEdit",
-                        "Save failure callback failed: " +
-                        callbackException.Message);
-                }
+                result = completedTask.Result;
+            }
+        }
+
+        return (cancelled, failure, result);
+    }
+
+    /// <summary>
+    /// Handles cancellation of a completed modern
+    /// API operation.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the cancelled API operation.
+    /// </param>
+    /// <param name="isCurrentOperation">
+    /// Whether the operation represents the current generation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    private void HandleModernCancellation(
+        string operation,
+        bool isCurrentOperation,
+        long saveOperationGeneration)
+    {
+        if (isCurrentOperation)
+        {
+            State = EditState.Aborted;
+
+            if (Aborted != null)
+            {
+                CallEvent(Aborted, this);
+            }
+        }
+
+        if (operation == "Save")
+        {
+            NotifyLegacySaveFailure(
+                new OperationCanceledException(
+                    "The Save operation was cancelled."),
+                saveOperationGeneration,
+                "Save cancellation callback failed: ");
+        }
+    }
+
+    /// <summary>
+    /// Handles a failed modern API operation.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the failed API operation.
+    /// </param>
+    /// <param name="failure">
+    /// The exception representing the operation failure.
+    /// </param>
+    /// <param name="isCurrentOperation">
+    /// Whether the operation represents the current generation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    /// <remarks>
+    /// Resets the underlying editor and updates its state
+    /// when the failed operation is still current.
+    ///
+    /// Legacy Save failure notifications are preserved.
+    /// </remarks>
+    private void HandleModernFailure(
+        string operation,
+        Exception failure,
+        bool isCurrentOperation,
+        long saveOperationGeneration)
+    {
+        if (isCurrentOperation)
+        {
+            SynchronousEditor.Reset();
+
+            State = EditState.Failed;
+        }
+
+        if (operation == "Save")
+        {
+            NotifyLegacySaveFailure(
+                failure,
+                saveOperationGeneration,
+                "Save failure callback failed: ");
+        }
+
+        CallModernFailure(operation, failure);
+    }
+
+    /// <summary>
+    /// Handles successful completion of a modern
+    /// API operation.
+    /// </summary>
+    /// <typeparam name="TResult">
+    /// The result returned by the API operation.
+    /// </typeparam>
+    /// <param name="operation">
+    /// The name of the completed API operation.
+    /// </param>
+    /// <param name="result">
+    /// The result returned by the operation.
+    /// </param>
+    /// <param name="isCurrentOperation">
+    /// Whether the operation represents the current generation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    /// <param name="completionTask">
+    /// The task representing legacy completion handling.
+    /// </param>
+    /// <remarks>
+    /// Open, Save and Preview completion callbacks may start
+    /// another API operation.
+    ///
+    /// Other operations retain their reservation until
+    /// completion processing finishes.
+    /// </remarks>
+    private void HandleModernSuccess<TResult>(
+        string operation,
+        TResult result,
+        bool isCurrentOperation,
+        long saveOperationGeneration,
+        Task completionTask)
+    {
+        if (isCurrentOperation)
+        {
+            State = EditState.Ready;
+        }
+
+        // Open, Save and Preview completion callbacks may
+        // start the next operation. Other operations retain
+        // their reservation until completion processing finishes.
+        if (isCurrentOperation &&
+            (operation == "Open" ||
+             operation == "Save" ||
+             operation == "Preview"))
+        {
+            ReleaseModernCompletion(completionTask);
+        }
+
+        if (operation == "Save" &&
+            result is SaveInfo saveInfo)
+        {
+            NotifyLegacySaveSuccess(
+                saveInfo,
+                saveOperationGeneration);
+        }
+
+        // No state changes past this point; the callback
+        // may launch another operation.
+        NotifyModernOperationComplete(operation, result);
+    }
+
+    /// <summary>
+    /// Handles an unexpected exception encountered while
+    /// processing completion of a modern API operation.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the API operation.
+    /// </param>
+    /// <param name="exception">
+    /// The exception encountered during completion processing.
+    /// </param>
+    /// <param name="completedTask">
+    /// The completed API operation task.
+    /// </param>
+    /// <param name="cancellation">
+    /// The cancellation source assigned to the operation.
+    /// </param>
+    /// <param name="isCurrentOperation">
+    /// Whether the operation represents the current generation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The Save operation identifier, or zero for
+    /// non-Save operations.
+    /// </param>
+    /// <remarks>
+    /// Attempts to recover the underlying editor without
+    /// allowing a secondary reset failure to replace the
+    /// original completion exception.
+    /// </remarks>
+    private void HandleModernCompletionException(
+        string operation,
+        Exception exception,
+        Task completedTask,
+        CancellationTokenSource cancellation,
+        bool isCurrentOperation,
+        long saveOperationGeneration)
+    {
+        ClearModernOperation(completedTask, cancellation);
+
+        if (isCurrentOperation)
+        {
+            try
+            {
+                SynchronousEditor.Reset();
+            }
+            catch
+            {
+                // Preserve the original completion exception
+                // if resetting the editor also fails.
             }
 
-            CallModernFailure(operation, ex);
+            State = EditState.Failed;
+        }
+
+        if (operation == "Save")
+        {
+            NotifyLegacySaveFailure(
+                exception,
+                saveOperationGeneration,
+                "Save failure callback failed: ");
+        }
+
+        CallModernFailure(operation, exception);
+    }
+
+    /// <summary>
+    /// Notifies subscribers of a failed or cancelled
+    /// legacy Save operation.
+    /// </summary>
+    /// <param name="exception">
+    /// The exception representing the Save failure
+    /// or cancellation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The identifier assigned to the Save operation.
+    /// </param>
+    /// <param name="callbackFailureMessage">
+    /// The diagnostic message prefix used if a notification
+    /// callback throws an exception.
+    /// </param>
+    private void NotifyLegacySaveFailure(
+        Exception exception,
+        long saveOperationGeneration,
+        string callbackFailureMessage)
+    {
+        try
+        {
+            CallEvent(
+                SaveFailedWithId,
+                this,
+                exception,
+                saveOperationGeneration);
+        }
+        catch (Exception callbackException)
+        {
+            Tools.WriteDebug(
+                "ApiEdit",
+                callbackFailureMessage +
+                callbackException.Message);
+        }
+    }
+
+    /// <summary>
+    /// Notifies subscribers of a successfully completed
+    /// legacy Save operation.
+    /// </summary>
+    /// <param name="saveInfo">
+    /// Information returned by the completed Save operation.
+    /// </param>
+    /// <param name="saveOperationGeneration">
+    /// The identifier assigned to the Save operation.
+    /// </param>
+    private void NotifyLegacySaveSuccess(
+        SaveInfo saveInfo,
+        long saveOperationGeneration)
+    {
+        try
+        {
+            CallEvent(
+                SaveCompletedWithId,
+                this,
+                saveInfo,
+                saveOperationGeneration);
+        }
+        catch (Exception callbackException)
+        {
+            Tools.WriteDebug(
+                "ApiEdit",
+                "Save completion callback failed: " +
+                callbackException.Message);
+        }
+    }
+
+    /// <summary>
+    /// Notifies subscribers that an asynchronous API
+    /// operation has completed successfully.
+    /// </summary>
+    /// <param name="operation">
+    /// The name of the completed API operation.
+    /// </param>
+    /// <param name="result">
+    /// The result returned by the operation.
+    /// </param>
+    /// <remarks>
+    /// Exceptions raised by completion callbacks are logged
+    /// without changing the completed operation's state.
+    /// </remarks>
+    private void NotifyModernOperationComplete(
+        string operation,
+        object result)
+    {
+        try
+        {
+            CallEvent(
+                new OperationEndedInternal(OnOperationComplete),
+                operation,
+                result);
+        }
+        catch (Exception callbackException)
+        {
+            Tools.WriteDebug(
+                "ApiEdit",
+                "Operation completion callback failed: " +
+                callbackException.Message);
         }
     }
 
