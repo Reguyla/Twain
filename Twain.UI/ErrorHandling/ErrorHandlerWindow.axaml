@@ -36,7 +36,7 @@
         <TextBlock
             Grid.Row="2"
             TextWrapping="Wrap"
-            Text="Twain is constantly being improved. If you are able to, please visit our GitHub page to file a new issue for any bugs, enhancements, or suggestions." />
+            Text="Twain is constantly being improved. If you would like to report this problem, select Report a bug below. You can review the report before submitting it through GitHub or email." />
 
         <!-- Issue heading -->
         <Grid
@@ -68,7 +68,7 @@
         <!-- Commands -->
         <Grid
             Grid.Row="5"
-            ColumnDefinitions="Auto,*,Auto"
+            ColumnDefinitions="Auto,Auto,*,Auto"
             ColumnSpacing="{DynamicResource TwainSpacingSmall}">
 
             <Button
@@ -78,7 +78,13 @@
                 Click="CopyButton_Click" />
 
             <Button
-                Grid.Column="2"
+                Grid.Column="1"
+                Classes="twain-command-button"
+                Content="Report a bug"
+                Click="ReportBugButton_Click" />
+
+            <Button
+                Grid.Column="3"
                 Classes="twain-primary-button"
                 Content="Continue working"
                 Click="CloseButton_Click" />

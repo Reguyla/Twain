@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Twain.Core;
+using Twain.UI.Reporting;
 
 namespace Twain.UI.ErrorHandling;
 
@@ -49,5 +50,21 @@ public partial class ErrorHandlerWindow : Window
         RoutedEventArgs e)
     {
         Close();
+    }
+
+    /// <summary>
+    /// Opens the bug reporting window with the
+    /// current exception information prepopulated.
+    /// </summary>
+    private async void ReportBugButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        var reportWindow = new IssueReportWindow(
+            SubjectTextBox.Text ?? string.Empty,
+            ErrorTextBox.Text ?? string.Empty,
+            DetailsTextBox.Text ?? string.Empty);
+
+        await reportWindow.ShowDialog(this);
     }
 }

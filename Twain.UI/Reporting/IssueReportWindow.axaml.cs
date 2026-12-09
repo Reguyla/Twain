@@ -48,6 +48,21 @@ public partial class IssueReportWindow : Window
     }
 
     /// <summary>
+    /// Initializes a bug report using information
+    /// captured by the application error handler.
+    /// </summary>
+    public IssueReportWindow(
+        string subject,
+        string summary,
+        string details)
+        : this(IssueReportType.Bug)
+    {
+        ReportTitleText.Text = subject;
+        SummaryText.Text = summary;
+        AdditionalNotesText.Text = details;
+    }
+
+    /// <summary>
     /// Configures the window for the selected report type.
     /// </summary>
     private void ApplyReportType()
