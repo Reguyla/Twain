@@ -1083,9 +1083,296 @@ public sealed class AsyncApiEditTests
             editor.State,
             Is.EqualTo(AsyncApiEdit.EditState.Ready));
     }
+
+    /// <summary>
+    /// Verifies that intentionally cancelling a legacy preview
+    /// reports an aborted operation rather than an API failure.
+    /// </summary>
+    /// <remarks>
+    /// The editor must remain usable after cancellation without
+    /// requiring an explicit reset.
+    /// </remarks>
+    [Test]
+    public async Task LegacyPreview_WhenCancellationRequested_AbortsAndAllowsRecovery()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            ThrowWhenCancellationRequested = true,
+            PreviewResult = "<p>Recovered preview</p>"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int abortedCount = 0;
+        int failureCount = 0;
+        int exceptionCount = 0;
+        int completionCount = 0;
+
+        string completedPreview = null;
+
+        editor.Aborted += _ =>
+            Interlocked.Increment(ref abortedCount);
+
+        editor.OperationFailed += (_, _, _) =>
+            Interlocked.Increment(ref failureCount);
+
+        editor.ExceptionCaught += (_, _) =>
+            Interlocked.Increment(ref exceptionCount);
+
+        editor.PreviewComplete += (_, result) =>
+        {
+            completedPreview = result;
+
+            Interlocked.Increment(ref completionCount);
+        };
+
+        editor.Preview(
+            "Sandbox",
+            "Text being previewed");
+
+        Task completion = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            editor.Abort();
+
+            Assert.That(
+                operations.PreviewCancellationToken
+                    .IsCancellationRequested,
+                Is.True);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+
+            await completion.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            completion.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Aborted));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(failureCount, Is.Zero);
+        Assert.That(exceptionCount, Is.Zero);
+        Assert.That(completionCount, Is.Zero);
+
+        Assert.That(
+            operations.PreviewCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        // Verify that cancellation does not affect the next
+        // operation or require an explicit editor reset.
+        operations.BlockPreview = false;
+
+        editor.Preview(
+            "Sandbox",
+            "Text for recovery testing");
+
+        await editor.WaitAsync().WaitAsync(TestTimeout);
+
+        Assert.That(
+            operations.PreviewCancellationToken
+                .IsCancellationRequested,
+            Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            operations.PreviewCallCount,
+            Is.EqualTo(2));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            completedPreview,
+            Is.EqualTo("<p>Recovered preview</p>"));
+
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(failureCount, Is.Zero);
+        Assert.That(exceptionCount, Is.Zero);
+        Assert.That(completionCount, Is.EqualTo(1));
+    }
     #endregion
 
     #region Failure handling
+
+    /// <summary>
+    /// Verifies that unexpected cancellation exceptions are
+    /// reported as operation failures rather than intentional
+    /// cancellation of a legacy preview.
+    /// </summary>
+    /// <remarks>
+    /// An HTTP timeout may produce a TaskCanceledException
+    /// without cancellation having been requested by the user.
+    /// The compatibility wrapper must preserve that failure.
+    /// </remarks>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LegacyPreview_WhenUnexpectedCancellationOccurs_ReportsFailure(
+        bool useTaskCanceledException)
+    {
+        Exception expectedException = useTaskCanceledException
+            ? new TaskCanceledException("Simulated HTTP timeout.")
+            : new OperationCanceledException("Unexpected cancellation.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            PreviewException = expectedException
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        int abortedCount = 0;
+        int failureCount = 0;
+        int exceptionCount = 0;
+        int completionCount = 0;
+
+        string reportedOperation = null;
+        Exception reportedFailure = null;
+        Exception reportedException = null;
+
+        editor.Aborted += _ =>
+            Interlocked.Increment(ref abortedCount);
+
+        editor.OperationFailed += (_, operation, exception) =>
+        {
+            reportedOperation = operation;
+            reportedFailure = exception;
+
+            Interlocked.Increment(ref failureCount);
+        };
+
+        editor.ExceptionCaught += (_, exception) =>
+        {
+            reportedException = exception;
+
+            Interlocked.Increment(ref exceptionCount);
+        };
+
+        editor.PreviewComplete += (_, _) =>
+            Interlocked.Increment(ref completionCount);
+
+        editor.Preview(
+            "Sandbox",
+            "Text that triggers unexpected cancellation");
+
+        Task completion = editor.WaitAsync();
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(TestTimeout),
+                Is.True);
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                operations.PreviewCancellationToken
+                    .IsCancellationRequested,
+                Is.False);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+
+            await completion.WaitAsync(TestTimeout);
+        }
+
+        Assert.That(
+            completion.IsCompletedSuccessfully,
+            Is.True);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Failed));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(abortedCount, Is.Zero);
+        Assert.That(failureCount, Is.EqualTo(1));
+        Assert.That(exceptionCount, Is.EqualTo(1));
+        Assert.That(completionCount, Is.Zero);
+
+        Assert.That(
+            reportedOperation,
+            Is.EqualTo("Preview"));
+
+        Assert.That(
+            reportedFailure,
+            Is.SameAs(expectedException));
+
+        Assert.That(
+            reportedException,
+            Is.SameAs(expectedException));
+
+        Assert.That(
+            operations.PreviewCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        // Remove the simulated failure and verify that another
+        // operation can complete using the same editor.
+        operations.PreviewException = null;
+        operations.BlockPreview = false;
+        operations.PreviewResult = "<p>Recovered preview</p>";
+
+        editor.Preview(
+            "Sandbox",
+            "Text for recovery testing");
+
+        await editor.WaitAsync().WaitAsync(TestTimeout);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEdit.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            operations.PreviewCallCount,
+            Is.EqualTo(2));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(abortedCount, Is.Zero);
+        Assert.That(failureCount, Is.EqualTo(1));
+        Assert.That(exceptionCount, Is.EqualTo(1));
+        Assert.That(completionCount, Is.EqualTo(1));
+    }
 
     [TestCase(false)]
     [TestCase(true)]

@@ -398,6 +398,11 @@ public partial class WorkspaceViewModel : ObservableObject
     /// </summary>
     private bool _isCoreProcessing;
 
+    /// <summary>
+    /// Controls cancellation of the active Core article-processing
+    /// operation, including normal processing, Reparse, and Preparse.
+    /// </summary>
+    private CancellationTokenSource? _coreProcessingCancellation;
     private readonly HideText _removeText =
     new(false, true, true);
 
@@ -587,6 +592,9 @@ public partial class WorkspaceViewModel : ObservableObject
             return;
         }
 
+        using CancellationTokenSource cancellation = new();
+
+        _coreProcessingCancellation = cancellation;
         _isCoreProcessing = true;
 
         try
@@ -619,11 +627,19 @@ public partial class WorkspaceViewModel : ObservableObject
                     options,
                     Session,
                     dependencies,
-                    callbacks);
+                    callbacks,
+                    cancellation.Token);
 
             // Processing may have been aborted by a callback.
             if (!Options.IsProcessing ||
                 !ReferenceEquals(CurrentArticle, article))
+            {
+                return;
+            }
+
+            // Cancelled processing must not update the editor.
+            if (result.WasCancelled ||
+                cancellation.IsCancellationRequested)
             {
                 return;
             }
@@ -645,6 +661,7 @@ public partial class WorkspaceViewModel : ObservableObject
         }
         finally
         {
+            _coreProcessingCancellation = null;
             _isCoreProcessing = false;
         }
     }
@@ -2055,16 +2072,22 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Stops the active article-processing workflow.
+    /// Stops the active article-processing workflow and requests
+    /// cancellation of any active Core processing operation.
     /// </summary>
     [RelayCommand]
     private void StopProcessing()
     {
         if (!Options.IsProcessing &&
-            !Options.IsProcessingActive)
+            !Options.IsProcessingActive &&
+            !_isCoreProcessing)
         {
             return;
         }
+
+        // Request cancellation without disposing the source.
+        // The active processing operation owns its lifetime.
+        _coreProcessingCancellation?.Cancel();
 
         _autoSaveCancellation?.Cancel();
         _autoSaveCancellation?.Dispose();
@@ -2660,6 +2683,14 @@ public partial class WorkspaceViewModel : ObservableObject
             return;
         }
 
+        // Cancellation is neither a processing failure nor an article skip.
+        // Preserve the current article and do not advance the article list.
+        if (result.WasCancelled)
+        {
+            StopProcessing();
+            return;
+        }
+
         if (IsPreparseRunning)
         {
             HandlePreparseProcessingResult(result);
@@ -2764,6 +2795,9 @@ public partial class WorkspaceViewModel : ObservableObject
     /// </summary>
     private async Task<ArticleProcessingResult> ProcessOpenedArticleAsync()
     {
+        using CancellationTokenSource cancellation = new();
+
+        _coreProcessingCancellation = cancellation;
         _isCoreProcessing = true;
 
         try
@@ -2785,10 +2819,12 @@ public partial class WorkspaceViewModel : ObservableObject
                 options,
                 Session,
                 dependencies,
-                callbacks);
+                callbacks,
+                cancellation.Token);
         }
         finally
         {
+            _coreProcessingCancellation = null;
             _isCoreProcessing = false;
         }
     }

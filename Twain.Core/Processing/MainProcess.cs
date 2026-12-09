@@ -1,4 +1,5 @@
-﻿using Twain.Core.Disambiguation;
+﻿using System.Threading;
+using Twain.Core.Disambiguation;
 using Twain.Core.Parse;
 using Twain.Core.Plugin;
 
@@ -552,13 +553,26 @@ public sealed class MainProcess
     /// <summary>
     /// Processes an article asynchronously and returns its processing outcome.
     /// </summary>
+    /// <param name="article">The article to process.</param>
+    /// <param name="mainProcess">
+    /// Whether processing is part of the normal save workflow.
+    /// </param>
+    /// <param name="options">The captured processing options.</param>
+    /// <param name="session">The active wiki session.</param>
+    /// <param name="dependencies">The configured processing dependencies.</param>
+    /// <param name="callbacks">The application-owned processing callbacks.</param>
+    /// <param name="cancellationToken">
+    /// The token used to request cancellation of article processing.
+    /// </param>
+    /// <returns>The result of the article-processing operation.</returns>
     public Task<ArticleProcessingResult> ProcessPageWithResultAsync(
         Article article,
         bool mainProcess,
         MainProcessOptions options,
         Session session,
         MainProcessDependencies dependencies,
-        MainProcessCallbacks callbacks)
+        MainProcessCallbacks callbacks,
+        CancellationToken cancellationToken = default)
     {
         return ProcessPageInternalAsync(
             article,
@@ -566,19 +580,33 @@ public sealed class MainProcess
             options,
             session,
             dependencies,
-            callbacks);
+            callbacks,
+            cancellationToken);
     }
 
     /// <summary>
     /// Executes the article-processing pipeline and captures its result.
     /// </summary>
+    /// <param name="article">The article to process.</param>
+    /// <param name="mainProcess">
+    /// Whether processing is part of the normal save workflow.
+    /// </param>
+    /// <param name="options">The captured processing options.</param>
+    /// <param name="session">The active wiki session.</param>
+    /// <param name="dependencies">The configured processing dependencies.</param>
+    /// <param name="callbacks">The application-owned processing callbacks.</param>
+    /// <param name="cancellationToken">
+    /// The token used to request cancellation of article processing.
+    /// </param>
+    /// <returns>The result of the article-processing operation.</returns>
     private async Task<ArticleProcessingResult> ProcessPageInternalAsync(
         Article article,
         bool mainProcess,
         MainProcessOptions options,
         Session session,
         MainProcessDependencies dependencies,
-        MainProcessCallbacks callbacks)
+        MainProcessCallbacks callbacks,
+        CancellationToken cancellationToken)
     {
         Variables.Profiler.Start(
             "ProcessPage(\"" + article.Name + "\")");
@@ -587,6 +615,8 @@ public sealed class MainProcess
         // The existing processing stages remain in their original order.
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!ApplyInitialProcessing(
                     article,
                     options,
@@ -594,13 +624,21 @@ public sealed class MainProcess
                     dependencies.NoParse,
                     out bool process))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!callbacks.RunExtensionProcessing(article))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             ApplyWholeArticleUnicodify(
                 article,
@@ -608,6 +646,8 @@ public sealed class MainProcess
                 options,
                 dependencies.Skip,
                 dependencies.RemoveText);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (!ApplyFindAndReplace(
                     article,
@@ -618,17 +658,25 @@ public sealed class MainProcess
                     dependencies.ReplaceSpecial,
                     false))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (!ApplyCategorisationChanges(
                     article,
                     options))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
 
             Variables.Profiler.Profile("Categories");
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (process)
             {
@@ -642,6 +690,8 @@ public sealed class MainProcess
                         "LoadTemplateRedirects");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+
                 if (article.CanDoGeneralFixes &&
                     options.GeneralFixesEnabled &&
                     !_datedTemplatesLoaded)
@@ -651,6 +701,8 @@ public sealed class MainProcess
                     Variables.Profiler.Profile(
                         "LoadDatedTemplates");
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
 
                 if (article.CanDoGeneralFixes &&
                     options.GeneralFixesEnabled &&
@@ -662,6 +714,8 @@ public sealed class MainProcess
                         "LoadRenameTemplateParameters");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+
                 if (options.GeneralFixesEnabled &&
                     article.NameSpaceKey == Namespace.UserTalk &&
                     !_userTalkWarningsLoaded)
@@ -672,6 +726,8 @@ public sealed class MainProcess
                         "loadUserTalkWarnings");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+
                 if (!ApplyGeneralFixProcessing(
                         article,
                         mainProcess,
@@ -681,9 +737,13 @@ public sealed class MainProcess
                         _userTalkTemplatesRegex,
                         session))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     return CreateInterruptedResult(article);
                 }
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             List<TypoStat>? typoStats = null;
 
@@ -697,10 +757,14 @@ public sealed class MainProcess
                         dependencies.NoRetf);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             callbacks.ApplyRegexTypoProcessing(
                 article,
                 mainProcess,
                 typoStats);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             // Find and replace after general fixes.
             // Do not apply skip checks when reparsing.
@@ -713,8 +777,12 @@ public sealed class MainProcess
                     dependencies.ReplaceSpecial,
                     true))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             ApplyAppendOrPrependText(
                 article,
@@ -722,14 +790,20 @@ public sealed class MainProcess
 
             Variables.Profiler.Profile("Append Text");
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!ApplyImageChanges(
                     article,
                     options))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 return CreateInterruptedResult(article);
             }
 
             Variables.Profiler.Profile("Files");
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             DisambiguationProcessingOutcome disambiguationOutcome =
                 await DisambiguationProcessor.ApplyDisambiguationAsync(
@@ -737,21 +811,19 @@ public sealed class MainProcess
                     options,
                     callbacks);
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (disambiguationOutcome ==
                 DisambiguationProcessingOutcome.Aborted)
             {
                 callbacks.AbortProcessing();
 
-                return new ArticleProcessingResult
-                {
-                    Outcome = ArticleProcessingOutcome.Failed,
-                    HasTextChanges = !article.NoArticleTextChanged,
-                    WasSkipped = article.SkipArticle,
-                    Completed = false
-                };
+                return CreateCancelledResult(article);
             }
 
             Variables.Profiler.Profile("Disambiguate");
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             // Processing reached the end of the pipeline.
             if (mainProcess && !article.SkipArticle)
@@ -764,6 +836,8 @@ public sealed class MainProcess
                     article.TwainSkip(skipReason);
                 }
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             bool hasChanges = !article.NoArticleTextChanged;
             bool wasSkipped = article.SkipArticle;
@@ -779,6 +853,11 @@ public sealed class MainProcess
                 WasSkipped = wasSkipped,
                 Completed = true
             };
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return CreateCancelledResult(article);
         }
         catch (Exception ex)
         {
@@ -820,6 +899,34 @@ public sealed class MainProcess
 
             HasTextChanges = hasTextChanges,
             WasSkipped = wasSkipped,
+            Completed = false
+        };
+    }
+
+    /// <summary>
+    /// Creates a result when article processing is cancelled before
+    /// reaching the normal end of the pipeline.
+    /// </summary>
+    /// <param name="article">
+    /// The article being processed when cancellation occurred.
+    /// </param>
+    /// <returns>
+    /// A cancelled processing result containing the article's current
+    /// text-change and skip state.
+    /// </returns>
+    /// <remarks>
+    /// Cancellation does not indicate a processing failure or successful
+    /// completion. Changes made before cancellation may still exist in
+    /// the article and must not be treated as ready to save.
+    /// </remarks>
+    private static ArticleProcessingResult CreateCancelledResult(
+        Article article)
+    {
+        return new ArticleProcessingResult
+        {
+            Outcome = ArticleProcessingOutcome.Cancelled,
+            HasTextChanges = !article.NoArticleTextChanged,
+            WasSkipped = article.SkipArticle,
             Completed = false
         };
     }

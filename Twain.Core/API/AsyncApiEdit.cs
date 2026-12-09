@@ -1057,9 +1057,15 @@ public class AsyncApiEdit
                 failure = GetModernTaskException(
                     completedTask.Exception);
 
-                if (failure is OperationCanceledException)
+                // Treat cancellation exceptions as intentional cancellation
+                // only when cancellation was requested for this operation.
+                // Unexpected cancellations, including HTTP timeouts,
+                // must remain operation failures.
+                if (failure is OperationCanceledException &&
+                    cancellation.IsCancellationRequested)
                 {
                     cancelled = true;
+                    failure = null;
                 }
             }
             else

@@ -26,6 +26,12 @@ public sealed record ArticleProcessingResult
     public bool Completed { get; init; }
 
     /// <summary>
+    /// Whether processing was cancelled before normal completion.
+    /// </summary>
+    public bool WasCancelled =>
+        Outcome == ArticleProcessingOutcome.Cancelled;
+
+    /// <summary>
     /// The reason for skipping, when available.
     /// </summary>
     public string? SkipReason { get; init; }

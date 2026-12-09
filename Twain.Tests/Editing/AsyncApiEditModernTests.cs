@@ -728,6 +728,226 @@ public class AsyncApiEditModernTests
             Is.EqualTo(AsyncApiEditModern.EditState.Aborted));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PreviewAsync_WhenUnexpectedCancellationOccurs_SetsFailedState(
+    bool useTaskCanceledException)
+    {
+        Exception expectedException = useTaskCanceledException
+            ? new TaskCanceledException("Controlled HTTP timeout.")
+            : new OperationCanceledException("Unexpected cancellation.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            PreviewExceptionFactory = _ => expectedException
+        };
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        int abortedCount = 0;
+        int operationFailedCount = 0;
+        string reportedOperationName = null;
+        Exception reportedException = null;
+
+        editor.Aborted += (_, _) => abortedCount++;
+
+        editor.OperationFailed += (_, e) =>
+        {
+            operationFailedCount++;
+            reportedOperationName = e.OperationName;
+            reportedException = e.Exception;
+        };
+
+        Task<string> previewTask = editor.PreviewAsync(
+            "Sandbox",
+            "Text that triggers unexpected cancellation");
+
+        // Wait for both state changes and the terminal notification.
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected completion callbacks were not posted.");
+
+        Assert.That(previewTask.IsCompleted, Is.True);
+        Assert.That(previewTask.IsFaulted, Is.True);
+        Assert.That(previewTask.IsCanceled, Is.False);
+
+        Action waitForPreview = () =>
+        {
+            previewTask.GetAwaiter().GetResult();
+        };
+
+        Assert.That(
+            waitForPreview,
+            Throws.TypeOf(expectedException.GetType()));
+
+        callbackContext.RunAll();
+
+        Assert.That(abortedCount, Is.Zero);
+        Assert.That(operationFailedCount, Is.EqualTo(1));
+        Assert.That(reportedOperationName, Is.EqualTo("Preview"));
+        Assert.That(reportedException, Is.SameAs(expectedException));
+
+        Assert.That(operations.PreviewCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        // Verify that the editor can perform another operation
+        // without requiring a reset after the failure.
+        operations.PreviewExceptionFactory = null;
+        operations.PreviewResult = "<p>Recovered preview</p>";
+
+        Task<string> recoveryTask = editor.PreviewAsync(
+            "Sandbox",
+            "Text for recovery testing");
+
+        Assert.That(
+            recoveryTask.Wait(TimeSpan.FromSeconds(5)),
+            Is.True,
+            "The recovery operation did not complete.");
+
+        Assert.That(
+            recoveryTask.GetAwaiter().GetResult(),
+            Is.EqualTo("<p>Recovered preview</p>"));
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                5,
+                TimeSpan.FromSeconds(5)),
+            Is.True);
+
+        callbackContext.RunAll();
+
+        Assert.That(operations.PreviewCallCount, Is.EqualTo(2));
+        Assert.That(abortedCount, Is.Zero);
+        Assert.That(operationFailedCount, Is.EqualTo(1));
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [Test]
+    public void PreviewAsync_AfterRequestedCancellation_AllowsAnotherOperation()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            BlockPreview = true,
+            ThrowWhenCancellationRequested = true,
+            PreviewResult = "<p>Recovered preview</p>"
+        };
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        int abortedCount = 0;
+        int operationFailedCount = 0;
+
+        editor.Aborted += (_, _) => abortedCount++;
+        editor.OperationFailed += (_, _) => operationFailedCount++;
+
+        Task<string> previewTask = editor.PreviewAsync(
+            "Sandbox",
+            "Text being previewed");
+
+        try
+        {
+            Assert.That(
+                operations.PreviewStarted.Wait(
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The preview operation did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+            Assert.That(editor.CancelCurrentOperation(), Is.True);
+        }
+        finally
+        {
+            operations.AllowPreviewToComplete.Set();
+        }
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Cancellation callbacks were not posted.");
+
+        Assert.That(previewTask.IsCanceled, Is.True);
+        Assert.That(previewTask.IsFaulted, Is.False);
+
+        Action waitForPreview = () =>
+        {
+            previewTask.GetAwaiter().GetResult();
+        };
+
+        Assert.That(
+            waitForPreview,
+            Throws.InstanceOf<OperationCanceledException>());
+
+        callbackContext.RunAll();
+
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(operationFailedCount, Is.Zero);
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Aborted));
+
+        // Start another operation using the same editor.
+        // The previous cancellation must not affect the new token.
+        operations.BlockPreview = false;
+
+        Task<string> recoveryTask = editor.PreviewAsync(
+            "Sandbox",
+            "Text for recovery testing");
+
+        Assert.That(
+            recoveryTask.Wait(TimeSpan.FromSeconds(5)),
+            Is.True,
+            "The recovery operation did not complete.");
+
+        Assert.That(
+            recoveryTask.GetAwaiter().GetResult(),
+            Is.EqualTo("<p>Recovered preview</p>"));
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                5,
+                TimeSpan.FromSeconds(5)),
+            Is.True);
+
+        callbackContext.RunAll();
+
+        Assert.That(
+            operations.PreviewCancellationToken.IsCancellationRequested,
+            Is.False);
+
+        Assert.That(operations.PreviewCallCount, Is.EqualTo(2));
+        Assert.That(abortedCount, Is.EqualTo(1));
+        Assert.That(operationFailedCount, Is.Zero);
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
     [Test]
     public void WatchAsync_CallsInjectedOperationsAdapter()
     {

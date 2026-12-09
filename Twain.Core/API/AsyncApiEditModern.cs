@@ -991,20 +991,9 @@ public class AsyncApiEditModern
                    // begins. This prevents a canceled operation from being started.
                    linkedCancellation.Token.ThrowIfCancellationRequested();
 
-                   TResult result;
-
-                   try
-                   {
-                       result = operation(linkedCancellation.Token);
-                   }
-                   catch (OperationCanceledException)
-                       when (linkedCancellation.IsCancellationRequested)
-                   {
-                       // Cancellation was explicitly requested for this operation.
-                       // Let the task complete as canceled rather than treating it
-                       // as an ordinary API failure.
-                       throw;
-                   }
+                   // Execute the operation using its scoped cancellation token.
+                   // CompleteOperation handles cancellation and failure classification.
+                   TResult result = operation(linkedCancellation.Token);
 
                    // Do not check cancellation again here.
                    //
@@ -1075,10 +1064,15 @@ public class AsyncApiEditModern
                 // Unwrap the worker exception into the most useful failure object.
                 failure = GetOperationException(worker.Exception);
 
-                // If the underlying failure was really cancellation, treat it as
-                // cancellation instead of a normal fault.
-                if (failure is OperationCanceledException)
+                // Treat an OperationCanceledException as intentional cancellation
+                // only when cancellation was requested for this operation.
+                // Unexpected cancellations, including HTTP timeouts, remain failures.
+                if (failure is OperationCanceledException &&
+                    linkedCancellation.IsCancellationRequested)
+                {
                     cancelled = true;
+                    failure = null;
+                }
             }
             else
             {
