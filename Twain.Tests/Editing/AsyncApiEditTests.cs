@@ -1,6 +1,7 @@
 ﻿
 using NUnit.Framework;
 using Twain.Core.API;
+using Twain.Core.API.Captcha;
 using Twain.Tests.Infrastructure;
 
 namespace Twain.Tests.Editing;
@@ -3026,4 +3027,282 @@ public sealed class AsyncApiEditTests
         Assert.That(editor.IsActive, Is.False);
     }
     #endregion
+
+    #region CAPTCHA handling
+
+
+    /// <summary>
+    /// Creates a representative CAPTCHA challenge without
+    /// contacting a live MediaWiki installation.
+    /// </summary>
+    private static CaptchaChallenge CreateCaptchaChallenge()
+    {
+        return new CaptchaChallenge(
+            new Dictionary<string, string>
+            {
+                ["type"] = "hcaptcha",
+                ["mime"] = "application/javascript",
+                ["key"] = "example-site-key",
+                ["error"] = "missing-token"
+            });
+    }
+
+
+    /// <summary>
+    /// Verifies that a CAPTCHA rejection preserves the original
+    /// exception and structured challenge for the awaiting caller.
+    /// </summary>
+    [Test]
+    public async Task SaveArticleAsync_WhenCaptchaRequired_PreservesExceptionAndChallenge()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        CaptchaChallenge challenge = CreateCaptchaChallenge();
+
+        CaptchaException expectedException = new(
+            editor.SynchronousEditor,
+            challenge);
+
+        operations.SaveExceptionFactory =
+            _ => expectedException;
+
+        var saveTask = editor.SaveArticleAsync(
+            "Example article text",
+            "Example edit summary",
+            false,
+            default);
+
+        await Assert.ThatAsync(
+            async () => await saveTask.WaitAsync(TestTimeout),
+            Throws.TypeOf<CaptchaException>()
+                .And.SameAs(expectedException));
+
+        Assert.That(saveTask.IsFaulted, Is.True);
+        Assert.That(saveTask.IsCanceled, Is.False);
+
+        Assert.That(
+            expectedException.Challenge,
+            Is.SameAs(challenge));
+
+        Assert.That(
+            operations.SaveCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that a task-based CAPTCHA rejection does not
+    /// invoke legacy failure or cancellation event handlers.
+    /// </summary>
+    [Test]
+    public async Task SaveArticleAsync_WhenCaptchaRequired_DoesNotRaiseLegacyExceptionCaught()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = apiEditor =>
+                new CaptchaException(
+                    apiEditor,
+                    CreateCaptchaChallenge())
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        int failureCount = 0;
+        int exceptionCount = 0;
+        int abortedCount = 0;
+
+        editor.OperationFailed += (_, _, _) =>
+            Interlocked.Increment(ref failureCount);
+
+        editor.ExceptionCaught += (_, _) =>
+            Interlocked.Increment(ref exceptionCount);
+
+        editor.Aborted += _ =>
+            Interlocked.Increment(ref abortedCount);
+
+        await Assert.ThatAsync(
+            async () => await editor.SaveArticleAsync(
+                "Example article text",
+                "Example edit summary",
+                false,
+                default).WaitAsync(TestTimeout),
+            Throws.TypeOf<CaptchaException>());
+
+        Assert.That(failureCount, Is.Zero);
+        Assert.That(exceptionCount, Is.Zero);
+        Assert.That(abortedCount, Is.Zero);
+
+        Assert.That(
+            operations.SaveCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that a CAPTCHA-rejected edit is not reported
+    /// as a successfully completed save.
+    /// </summary>
+    [Test]
+    public async Task SaveArticleAsync_WhenCaptchaRequired_DoesNotRaiseSaveComplete()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = apiEditor =>
+                new CaptchaException(
+                    apiEditor,
+                    CreateCaptchaChallenge())
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        int completionCount = 0;
+
+        editor.SaveComplete += (_, _) =>
+            Interlocked.Increment(ref completionCount);
+
+        await Assert.ThatAsync(
+            async () => await editor.SaveArticleAsync(
+                "Example article text",
+                "Example edit summary",
+                false,
+                default).WaitAsync(TestTimeout),
+            Throws.TypeOf<CaptchaException>());
+
+        Assert.That(completionCount, Is.Zero);
+
+        Assert.That(
+            operations.SaveCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that CAPTCHA rejection does not replace the
+    /// existing synchronous editor or invoke the adapter reset.
+    /// </summary>
+    [Test]
+    public async Task SaveArticleAsync_WhenCaptchaRequired_PreservesExistingEditor()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = apiEditor =>
+                new CaptchaException(
+                    apiEditor,
+                    CreateCaptchaChallenge())
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        var originalState = editor.State;
+
+        await Assert.ThatAsync(
+            async () => await editor.SaveArticleAsync(
+                "Example article text",
+                "Example edit summary",
+                false,
+                default).WaitAsync(TestTimeout),
+            Throws.TypeOf<CaptchaException>());
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            operations.SaveEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            operations.ResetCallCount,
+            Is.Zero);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(originalState));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that a CAPTCHA rejection does not prevent
+    /// subsequent API operations using the same editor.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SaveArticleAsync_AfterCaptchaRequired_AllowsAnotherOperation(
+        bool useJson)
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = apiEditor =>
+                new CaptchaException(
+                    apiEditor,
+                    CreateCaptchaChallenge()),
+
+            QueryApiResult = "<api />",
+            QueryApiJsonResult = "{}"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        await Assert.ThatAsync(
+            async () => await editor.SaveArticleAsync(
+                "Example article text",
+                "Example edit summary",
+                false,
+                default).WaitAsync(TestTimeout),
+            Throws.TypeOf<CaptchaException>());
+
+        Assert.That(editor.IsActive, Is.False);
+
+        // Verify that another API operation can complete
+        // without resetting or replacing the editor.
+        string result = await ExecuteQueryAsync(
+            editor,
+            useJson).WaitAsync(TestTimeout);
+
+        Assert.That(
+            result,
+            Is.EqualTo(useJson ? "{}" : "<api />"));
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            useJson
+                ? operations.QueryApiJsonEditor
+                : operations.QueryApiEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            operations.SaveCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(
+            operations.QueryApiCallCount,
+            Is.EqualTo(useJson ? 0 : 1));
+
+        Assert.That(
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(useJson ? 1 : 0));
+
+        Assert.That(
+            operations.ResetCallCount,
+            Is.Zero);
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    #endregion
+
+
 }

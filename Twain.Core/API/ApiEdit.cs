@@ -212,7 +212,7 @@ public class ApiEdit : IApiEdit
     /// <summary>
     /// Gets information about the page currently loaded for an API operation.
     /// </summary>
-    public PageInfo Page { get; private set; }
+    public PageInfo Page { get; internal set; }
 
     /// <summary>
     /// Gets the HTTP response headers captured from the most recent request.

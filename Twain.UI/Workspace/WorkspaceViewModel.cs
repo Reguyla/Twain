@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.Alerts;
 using Twain.Core.API;
+using Twain.Core.API.Captcha;
 using Twain.Core.Background;
 using Twain.Core.CustomModules;
 using Twain.Core.Disambiguation;
@@ -449,6 +450,20 @@ public partial class WorkspaceViewModel : ObservableObject
     private Article? _pendingSaveArticle;
 
     /// <summary>
+    /// Preserves the submitted edit while CAPTCHA verification
+    /// is required by the active wiki.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCaptchaPending))]
+    private CaptchaPendingEdit? _pendingCaptchaEdit;
+
+    /// <summary>
+    /// Indicates whether the current edit requires CAPTCHA
+    /// verification before it can be submitted again.
+    /// </summary>
+    public bool IsCaptchaPending => PendingCaptchaEdit is not null;
+
+    /// <summary>
     /// Identifies the Save operation associated with the pending article.
     /// </summary>
     private long _pendingSaveOperationId;
@@ -587,7 +602,8 @@ public partial class WorkspaceViewModel : ObservableObject
             Options.IsProcessingActive ||
             Session.IsBusy ||
             Session.Editor.IsActive ||
-            _pendingSaveArticle is not null)
+            _pendingSaveArticle is not null ||
+            IsCaptchaPending)
         {
             return;
         }
@@ -671,7 +687,8 @@ public partial class WorkspaceViewModel : ObservableObject
     /// </summary>
     public WorkspaceViewModel(
         Session session,
-        UserPrefs preferences)
+        UserPrefs preferences,
+        bool enableStatisticsTimer = true)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preferences);
@@ -724,7 +741,10 @@ public partial class WorkspaceViewModel : ObservableObject
         InitializeProcessing();
         InitializeEditor(document);
         InitializeWorkspaceOptions();
-        InitializeStatisticsTimer();
+        if (enableStatisticsTimer)
+        {
+            InitializeStatisticsTimer();
+        }
         ConfigureWorkspacePanes();
     }
 
@@ -1309,7 +1329,7 @@ public partial class WorkspaceViewModel : ObservableObject
     /// <summary>
     /// Begins processing the selected article or the next Preparse article.
     /// </summary>
-    private void StartProcessing()
+    internal void StartProcessing()
     {
         if (!CanBeginProcessing())
         {
@@ -1332,6 +1352,11 @@ public partial class WorkspaceViewModel : ObservableObject
     /// </summary>
     private bool CanBeginProcessing()
     {
+        if (IsCaptchaPending)
+        {
+            return false;
+        }
+
         // Prevent processing until regex typo rules are ready.
         if (!IsRegexTypoProcessingReady)
         {
@@ -1886,16 +1911,19 @@ public partial class WorkspaceViewModel : ObservableObject
     {
         // Preparse must never submit edits.
         // Do not save while the Core processing pipeline is active.
+
         if (_isCoreProcessing ||
             Options.PreParseMode ||
             IsPreparseRunning ||
             !Options.IsProcessing ||
             CurrentArticle is null ||
             Session.Editor.IsActive ||
-            _pendingSaveArticle is not null)
+            _pendingSaveArticle is not null ||
+            IsCaptchaPending)
         {
             return;
         }
+
 
         if (!string.Equals(
                 CurrentArticle.Name,
@@ -1933,14 +1961,19 @@ public partial class WorkspaceViewModel : ObservableObject
             // Apply attribution to the final submitted summary.
             finalSummary = AppendUsingTwainSummary(finalSummary);
 
+            bool minor = Options.MinorEdit;
+            const WatchOptions watch = WatchOptions.NoChange;
+            const string contentModel = "wikitext";
+
             try
             {
                 SaveInfo saveInfo =
                     await Session.Editor.SaveArticleAsync(
                         articleText,
                         finalSummary,
-                        Options.MinorEdit,
-                        WatchOptions.NoChange);
+                        minor,
+                        watch,
+                        contentModel);
 
                 // A confirmed API success must be recorded,
                 // even if processing was stopped meanwhile.
@@ -1958,6 +1991,36 @@ public partial class WorkspaceViewModel : ObservableObject
 
                 return;
             }
+
+            catch (CaptchaException ex)
+            {
+                // Do not initiate verification if processing was
+                // stopped or the active article changed.
+                if (!Options.IsProcessing ||
+                    !ReferenceEquals(CurrentArticle, savingArticle))
+                {
+                    return;
+                }
+
+                CaptchaChallenge challenge =
+                    ex.Challenge ??
+                    new CaptchaChallenge(
+                        new Dictionary<string, string>());
+
+                PendingCaptchaEdit = new CaptchaPendingEdit(
+                    savingArticle.Name,
+                    articleText,
+                    finalSummary,
+                    minor,
+                    watch,
+                    contentModel,
+                    challenge);
+
+                SuspendProcessingForCaptcha();
+
+                return;
+            }
+
             catch (SpamlistException ex)
             {
                 // Stop may have been pressed during the save.
@@ -2072,12 +2135,43 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Suspends automated article processing while retaining
+    /// the current article and its pending CAPTCHA challenge.
+    /// </summary>
+    private void SuspendProcessingForCaptcha()
+    {
+        // Cancel any delayed automatic save.
+        _autoSaveCancellation?.Cancel();
+        _autoSaveCancellation?.Dispose();
+        _autoSaveCancellation = null;
+
+        // Prevent the nudge timer from restarting processing
+        // or skipping the current article.
+        _nudgeCancellation?.Cancel();
+        _nudgeCancellation?.Dispose();
+        _nudgeCancellation = null;
+
+        Options.IsProcessingActive = false;
+
+        ProcessingStatusMessage =
+            "CAPTCHA verification required. Processing paused.";
+    }
+
+    /// <summary>
     /// Stops the active article-processing workflow and requests
     /// cancellation of any active Core processing operation.
     /// </summary>
     [RelayCommand]
     private void StopProcessing()
     {
+        if (IsCaptchaPending)
+        {
+            PendingCaptchaEdit = null;
+
+            ProcessingStatusMessage =
+                "CAPTCHA verification cancelled. Edit not saved.";
+        }
+
         if (!Options.IsProcessing &&
             !Options.IsProcessingActive &&
             !_isCoreProcessing)
@@ -2256,11 +2350,12 @@ public partial class WorkspaceViewModel : ObservableObject
     /// <summary>
     /// Handles expiration of the nudge timer for the current article.
     /// </summary>
-    private async void ProcessNudge()
+    internal async void ProcessNudge()
     {
         if (!Options.IsProcessing ||
             !BotSettings.AutoSaveEnabled ||
-            !BotSettings.NudgeEnabled)
+            !BotSettings.NudgeEnabled ||
+            IsCaptchaPending)
         {
             return;
         }
@@ -2290,17 +2385,18 @@ public partial class WorkspaceViewModel : ObservableObject
             elapsed += TimeSpan.FromMilliseconds(50);
         }
 
+        // Processing may have been stopped or suspended
+        // for CAPTCHA verification while waiting.
+        if (!Options.IsProcessing || IsCaptchaPending)
+        {
+            return;
+        }
+
         if (Session.IsBusy)
         {
             // The previous operation did not terminate cleanly.
             // Stop processing rather than risk overlapping API requests.
             StopProcessing();
-            return;
-        }
-
-        // Stop may have been pressed while waiting.
-        if (!Options.IsProcessing)
-        {
             return;
         }
 
@@ -2321,7 +2417,8 @@ public partial class WorkspaceViewModel : ObservableObject
             !Options.IsProcessing ||
             CurrentArticle is null ||
             _pendingSaveArticle is not null ||
-            Session.Editor.IsActive)
+            Session.Editor.IsActive ||
+            IsCaptchaPending)
         {
             return;
         }
@@ -2719,7 +2816,7 @@ public partial class WorkspaceViewModel : ObservableObject
     /// Initializes the newly opened article and resets
     /// state associated with the previous article.
     /// </summary>
-    private void InitializeOpenedArticle(PageInfo page)
+    internal void InitializeOpenedArticle(PageInfo page)
     {
         _nudgeCancellation?.Cancel();
         _nudgeCancellation?.Dispose();
