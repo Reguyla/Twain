@@ -1,235 +1,337 @@
-﻿
-using System;
-using System.Xml;
+﻿using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Twain.Core.API.Captcha;
 
 namespace Twain.Tests.API.Captcha;
 
+/// <summary>
+/// Verifies CAPTCHA response construction, validation,
+/// immutability and protection of sensitive verification data.
+/// </summary>
 [TestFixture]
-public class CaptchaResponseTests
+[Category("Captcha")]
+public sealed class CaptchaResponseTests
 {
-    private static XmlElement CreateActionElement(string xml)
-    {
-        XmlDocument document = new();
-        document.LoadXml(xml);
+    #region Test helpers
 
-        return document.DocumentElement!;
+    private static CaptchaChallenge CreateChallenge(
+        string type = "hcaptcha")
+    {
+        return new CaptchaChallenge(
+            new Dictionary<string, string>
+            {
+                ["type"] = type,
+                ["id"] = "example-challenge-id"
+            });
+    }
+
+    #endregion
+
+    #region Response construction
+
+    [Test]
+    public void Constructor_PreservesAssociatedChallenge()
+    {
+        CaptchaChallenge challenge = CreateChallenge();
+
+        CaptchaResponse response = new(
+            challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaword"] = "example-response"
+            });
+
+        Assert.That(
+            response.Challenge,
+            Is.SameAs(challenge));
+    }
+
+    [TestCase("captchaid", "example-id")]
+    [TestCase("captchaword", "example-answer")]
+    [TestCase("wgConfirmEditForceShowCaptcha", "1")]
+    public void Constructor_PreservesSupportedParameter(
+        string parameterName,
+        string parameterValue)
+    {
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            new Dictionary<string, string>
+            {
+                [parameterName] = parameterValue
+            });
+
+        Assert.That(
+            response.Parameters[parameterName],
+            Is.EqualTo(parameterValue));
     }
 
     [Test]
-    public void ParseXml_HCaptcha_PreservesChallengeParameters()
+    public void Constructor_PreservesMultipleParameters()
     {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha
-                    type="hcaptcha"
-                    mime="application/javascript"
-                    key="example-site-key"
-                    error="missing-token" />
-            </edit>
-            """);
-
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Not.Null);
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "example-id",
+                ["captchaword"] = "example-answer"
+            });
 
         Assert.Multiple(() =>
         {
-            Assert.That(challenge.Type,
-                Is.EqualTo("hcaptcha"));
+            Assert.That(
+                response.Parameters.Count,
+                Is.EqualTo(2));
 
-            Assert.That(challenge.MimeType,
-                Is.EqualTo("application/javascript"));
+            Assert.That(
+                response.Parameters["captchaid"],
+                Is.EqualTo("example-id"));
 
-            Assert.That(challenge.GetParameter("key"),
-                Is.EqualTo("example-site-key"));
-
-            Assert.That(challenge.Error,
-                Is.EqualTo("missing-token"));
-
-            Assert.That(challenge.Parameters.Count,
-                Is.EqualTo(4));
+            Assert.That(
+                response.Parameters["captchaword"],
+                Is.EqualTo("example-answer"));
         });
     }
 
     [Test]
-    public void ParseXml_ImageCaptcha_PreservesChallengeParameters()
+    public void Constructor_PreservesExactParameterValue()
     {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha
-                    type="image"
-                    mime="image/png"
-                    id="12345"
-                    url="/captcha/example.png" />
-            </edit>
-            """);
+        const string answer = " Example Answer ";
 
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            new Dictionary<string, string>
+            {
+                ["captchaword"] = answer
+            });
 
-        Assert.That(challenge, Is.Not.Null);
+        Assert.That(
+            response.Parameters["captchaword"],
+            Is.EqualTo(answer));
+    }
+
+    #endregion
+
+    #region Immutability
+
+    [Test]
+    public void Constructor_CopiesOriginalParameters()
+    {
+        Dictionary<string, string> parameters = new()
+        {
+            ["captchaid"] = "original-id",
+            ["captchaword"] = "original-answer"
+        };
+
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            parameters);
+
+        parameters["captchaid"] = "modified-id";
+        parameters["captchaword"] = "modified-answer";
+        parameters.Clear();
 
         Assert.Multiple(() =>
         {
-            Assert.That(challenge.Type,
-                Is.EqualTo("image"));
+            Assert.That(
+                response.Parameters.Count,
+                Is.EqualTo(2));
 
-            Assert.That(challenge.MimeType,
-                Is.EqualTo("image/png"));
+            Assert.That(
+                response.Parameters["captchaid"],
+                Is.EqualTo("original-id"));
 
-            Assert.That(challenge.Id,
-                Is.EqualTo("12345"));
-
-            Assert.That(challenge.GetParameter("url"),
-                Is.EqualTo("/captcha/example.png"));
+            Assert.That(
+                response.Parameters["captchaword"],
+                Is.EqualTo("original-answer"));
         });
     }
 
     [Test]
-    public void ParseXml_QuestionCaptcha_PreservesQuestion()
+    public void Parameters_CannotBeModified()
     {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha
-                    type="question"
-                    mime="text/plain"
-                    id="12345"
-                    question="What is two plus two?" />
-            </edit>
-            """);
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            new Dictionary<string, string>
+            {
+                ["captchaword"] = "original-answer"
+            });
 
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
+        IDictionary<string, string> parameters =
+            (IDictionary<string, string>)response.Parameters;
 
-        Assert.That(challenge, Is.Not.Null);
+        Assert.That(
+            () => parameters["captchaword"] = "modified-answer",
+            Throws.TypeOf<NotSupportedException>());
+
+        Assert.That(
+            response.Parameters["captchaword"],
+            Is.EqualTo("original-answer"));
+    }
+
+    #endregion
+
+    #region Parameter validation
+
+    [Test]
+    public void Constructor_WhenChallengeIsNull_Throws()
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                null,
+                new Dictionary<string, string>
+                {
+                    ["captchaword"] = "example-answer"
+                }),
+            Throws.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
+    public void Constructor_WhenParametersAreNull_Throws()
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                null),
+            Throws.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
+    public void Constructor_WhenParametersAreEmpty_Throws()
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                new Dictionary<string, string>()),
+            Throws.TypeOf<ArgumentException>());
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("   ")]
+    public void Constructor_WhenParameterNameIsEmpty_Throws(
+        string parameterName)
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                new Dictionary<string, string>
+                {
+                    [parameterName] = "example-value"
+                }),
+            Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void Constructor_WhenParameterValueIsNull_Throws()
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                new Dictionary<string, string>
+                {
+                    ["captchaword"] = null
+                }),
+            Throws.TypeOf<ArgumentException>());
+    }
+
+    #endregion
+
+    #region Unsupported parameter protection
+
+    /// <summary>
+    /// Verifies that CAPTCHA responses cannot supply unrelated
+    /// API parameters or overwrite the original edit request.
+    /// </summary>
+    [TestCase("action")]
+    [TestCase("title")]
+    [TestCase("text")]
+    [TestCase("summary")]
+    [TestCase("token")]
+    [TestCase("basetimestamp")]
+    [TestCase("starttimestamp")]
+    [TestCase("contentmodel")]
+    [TestCase("watchlist")]
+    [TestCase("minor")]
+    [TestCase("bot")]
+    [TestCase("unknownparameter")]
+    public void Constructor_WhenParameterIsUnsupported_Throws(
+        string parameterName)
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                new Dictionary<string, string>
+                {
+                    [parameterName] = "example-value"
+                }),
+            Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void Constructor_WhenMixedParametersContainUnsupportedParameter_Throws()
+    {
+        Assert.That(
+            () => new CaptchaResponse(
+                CreateChallenge(),
+                new Dictionary<string, string>
+                {
+                    ["captchaid"] = "example-id",
+                    ["captchaword"] = "example-answer",
+                    ["text"] = "unexpected article text"
+                }),
+            Throws.TypeOf<ArgumentException>());
+    }
+
+    #endregion
+
+    #region Sensitive information protection
+
+    [Test]
+    public void ToString_DoesNotExposeVerificationData()
+    {
+        CaptchaResponse response = new(
+            CreateChallenge(),
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "sensitive-challenge-id",
+                ["captchaword"] = "sensitive-verification-answer"
+            });
+
+        string result = response.ToString();
 
         Assert.Multiple(() =>
         {
-            Assert.That(challenge.Type,
-                Is.EqualTo("question"));
+            Assert.That(
+                result,
+                Is.EqualTo("CAPTCHA response"));
 
-            Assert.That(challenge.Id,
-                Is.EqualTo("12345"));
+            Assert.That(
+                result,
+                Does.Not.Contain("sensitive-challenge-id"));
 
-            Assert.That(challenge.GetParameter("question"),
-                Is.EqualTo("What is two plus two?"));
+            Assert.That(
+                result,
+                Does.Not.Contain("sensitive-verification-answer"));
         });
     }
 
     [Test]
-    public void ParseXml_UnknownProvider_PreservesCustomParameters()
+    public void Constructor_WhenParameterIsRejected_DoesNotExposeValue()
     {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha
-                    type="custom-provider"
-                    custom-field="custom-value" />
-            </edit>
-            """);
+        ArgumentException exception =
+            Assert.Throws<ArgumentException>(
+                () => new CaptchaResponse(
+                    CreateChallenge(),
+                    new Dictionary<string, string>
+                    {
+                        ["unsupported"] = "sensitive-value"
+                    }));
 
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Not.Null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(challenge.Type,
-                Is.EqualTo("custom-provider"));
-
-            Assert.That(challenge.GetParameter("custom-field"),
-                Is.EqualTo("custom-value"));
-        });
+        Assert.That(
+            exception.Message,
+            Does.Not.Contain("sensitive-value"));
     }
 
-    [Test]
-    public void ParseXml_EmptyCaptcha_ReturnsEmptyChallenge()
-    {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha />
-            </edit>
-            """);
-
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Not.Null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(challenge.Type, Is.Empty);
-            Assert.That(challenge.Id, Is.Empty);
-            Assert.That(challenge.Error, Is.Empty);
-            Assert.That(challenge.Parameters, Is.Empty);
-        });
-    }
-
-    [Test]
-    public void ParseXml_FailedVerification_PreservesError()
-    {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure">
-                <captcha
-                    type="hcaptcha"
-                    error="invalid-token" />
-            </edit>
-            """);
-
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Not.Null);
-
-        Assert.That(challenge.Error,
-            Is.EqualTo("invalid-token"));
-    }
-
-    [Test]
-    public void ParseXml_SuccessfulEdit_ReturnsNull()
-    {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit
-                result="Success"
-                pageid="12345"
-                title="Example"
-                newrevid="67890" />
-            """);
-
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Null);
-    }
-
-    [Test]
-    public void ParseXml_FailedEditWithoutCaptcha_ReturnsNull()
-    {
-        XmlElement actionElement = CreateActionElement(
-            """
-            <edit result="Failure" />
-            """);
-
-        CaptchaChallenge challenge =
-            CaptchaResponseParser.ParseXml(actionElement);
-
-        Assert.That(challenge, Is.Null);
-    }
-
-    [Test]
-    public void ParseXml_NullActionElement_ThrowsArgumentNullException()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            CaptchaResponseParser.ParseXml(null!));
-    }
+    #endregion
 }
