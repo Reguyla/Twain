@@ -17,6 +17,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 using System.Threading;
 using System.Xml;
+using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
 
@@ -342,14 +343,47 @@ public class TranslationPageEditException : ApiErrorException
 }
 
 /// <summary>
-/// Thrown when server requests to solve a captcha.
-/// Note: we currently don't support captchas in any way other than stopping and reporting.
+/// Thrown when a MediaWiki server requires CAPTCHA verification
+/// before completing an API operation.
 /// </summary>
+/// <remarks>
+/// The exception may contain structured challenge information
+/// that can be used to initiate human verification.
+/// </remarks>
 public class CaptchaException : ApiException
 {
+    /// <summary>
+    /// Gets the CAPTCHA challenge returned by the server,
+    /// or null when challenge information is unavailable.
+    /// </summary>
+    public CaptchaChallenge Challenge { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether structured CAPTCHA
+    /// challenge information is available.
+    /// </summary>
+    public bool HasChallenge => Challenge != null;
+
+    /// <summary>
+    /// Initializes a CAPTCHA exception without challenge information.
+    /// </summary>
     public CaptchaException(ApiEdit editor)
         : base(editor, "Captcha required")
     {
+    }
+
+    /// <summary>
+    /// Initializes a CAPTCHA exception with the challenge
+    /// information returned by the server.
+    /// </summary>
+    public CaptchaException(
+        ApiEdit editor,
+        CaptchaChallenge challenge)
+        : this(editor)
+    {
+        ArgumentNullException.ThrowIfNull(challenge);
+
+        Challenge = challenge;
     }
 }
 

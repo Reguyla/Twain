@@ -19,6 +19,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Xml;
+using Twain.Core.API.Captcha;
 using Twain.Core.Controls;
 using Twain.Core.Versioning;
 
@@ -4372,19 +4373,25 @@ public class ApiEdit : IApiEdit
     }
 
     /// <summary>
-    /// Throws when MediaWiki requires a CAPTCHA before completing the action.
+    /// Throws when MediaWiki requires a CAPTCHA before completing
+    /// the requested API action.
     /// </summary>
     /// <param name="actionElement">
-    /// The action-specific API response element.
+    /// The XML element containing the API action response.
     /// </param>
     /// <exception cref="CaptchaException">
     /// Thrown when the API response contains a CAPTCHA challenge.
+    /// The exception includes the challenge parameters returned
+    /// by the server.
     /// </exception>
     private void ThrowIfCaptchaRequired(
         XmlElement actionElement)
     {
-        if (actionElement.GetElementsByTagName("captcha").Count > 0)
-            throw new CaptchaException(this);
+        CaptchaChallenge challenge =
+            CaptchaResponseParser.ParseXml(actionElement);
+
+        if (challenge != null)
+            throw new CaptchaException(this, challenge);
     }
 
     /// <summary>
