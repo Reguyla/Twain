@@ -58,6 +58,27 @@ internal sealed class FakeApiEditModernOperations
     // its operation token through the adapter boundary.
     public CancellationToken PreviewCancellationToken { get; private set; }
 
+    /// <summary>
+    /// Optional factory for controlled save exceptions.
+    /// </summary>
+    public Func<ApiEdit, Exception> SaveExceptionFactory { get; set; }
+
+    public int SaveCallCount { get; private set; }
+
+    public ApiEdit SaveEditor { get; private set; }
+
+    public string SavePageText { get; private set; }
+
+    public string SaveSummary { get; private set; }
+
+    public bool SaveMinor { get; private set; }
+
+    public WatchOptions SaveWatch { get; private set; }
+
+    public string SaveContentModel { get; private set; }
+
+    public CancellationToken SaveCancellationToken { get; private set; }
+
     public int WatchCallCount { get; private set; }
 
     public ApiEdit WatchEditor { get; private set; }
@@ -259,6 +280,7 @@ internal sealed class FakeApiEditModernOperations
         return PreviewResult;
     }
 
+
     public SaveInfo Save(
         ApiEdit editor,
         string pageText,
@@ -268,9 +290,27 @@ internal sealed class FakeApiEditModernOperations
         string contentModel,
         CancellationToken cancellationToken)
     {
+        SaveCallCount++;
+        SaveEditor = editor;
+        SavePageText = pageText;
+        SaveSummary = summary;
+        SaveMinor = minor;
+        SaveWatch = watch;
+        SaveContentModel = contentModel;
+        SaveCancellationToken = cancellationToken;
+
+        if (SaveExceptionFactory != null)
+        {
+            Exception exception = SaveExceptionFactory(editor);
+
+            if (exception != null)
+                throw exception;
+        }
+
         throw new NotSupportedException(
             "Save was not configured for this test.");
     }
+
 
     public void Login(
         ApiEdit editor,

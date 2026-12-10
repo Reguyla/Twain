@@ -1,5 +1,6 @@
 ﻿using NUnit.Framework;
 using Twain.Core.API;
+using Twain.Core.API.Captcha;
 using Twain.Tests.Infrastructure;
 
 namespace Twain.Tests.Editing;
@@ -1772,4 +1773,323 @@ public class AsyncApiEditModernTests
             public object State { get; private set; }
         }
     }
+
+
+    [Test]
+    public void SaveAsync_WhenCaptchaRequired_PreservesExceptionAndChallenge()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "hcaptcha",
+                ["mime"] = "application/javascript",
+                ["key"] = "example-site-key",
+                ["error"] = "missing-token"
+            });
+
+        FakeApiEditModernOperations operations = new();
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        CaptchaException expectedException = new(
+            editor.SynchronousEditor,
+            challenge);
+
+        operations.SaveExceptionFactory = _ => expectedException;
+
+        const string pageText = "Controlled article text";
+        const string summary = "Controlled edit summary";
+
+        WatchOptions watch = default;
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            pageText,
+            summary,
+            true,
+            watch,
+            "wikitext",
+            CancellationToken.None);
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected save failure callbacks were not posted.");
+
+        CaptchaException actualException =
+            Assert.Throws<CaptchaException>(() =>
+            {
+                saveTask.GetAwaiter().GetResult();
+            });
+
+        callbackContext.RunAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actualException,
+                Is.SameAs(expectedException));
+
+            Assert.That(actualException.HasChallenge,
+                Is.True);
+
+            Assert.That(actualException.Challenge,
+                Is.SameAs(challenge));
+
+            Assert.That(actualException.Challenge.Type,
+                Is.EqualTo("hcaptcha"));
+
+            Assert.That(actualException.Challenge.GetParameter("key"),
+                Is.EqualTo("example-site-key"));
+
+            Assert.That(actualException.Challenge.Error,
+                Is.EqualTo("missing-token"));
+
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(operations.SaveEditor,
+                Is.SameAs(editor.SynchronousEditor));
+
+            Assert.That(operations.SavePageText,
+                Is.EqualTo(pageText));
+
+            Assert.That(operations.SaveSummary,
+                Is.EqualTo(summary));
+
+            Assert.That(operations.SaveMinor,
+                Is.True);
+
+            Assert.That(operations.SaveWatch,
+                Is.EqualTo(watch));
+
+            Assert.That(operations.SaveContentModel,
+                Is.EqualTo("wikitext"));
+
+            Assert.That(operations.SaveCancellationToken.CanBeCanceled,
+                Is.True);
+
+            Assert.That(saveTask.IsFaulted,
+                Is.True);
+
+            Assert.That(saveTask.IsCanceled,
+                Is.False);
+
+            Assert.That(editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
+
+    [Test]
+    public void SaveAsync_WhenCaptchaRequired_RaisesOperationFailedWithoutAborted()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "image",
+                ["id"] = "12345",
+                ["url"] = "/captcha/example.png"
+            });
+
+        FakeApiEditModernOperations operations = new();
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        CaptchaException expectedException = new(
+            editor.SynchronousEditor,
+            challenge);
+
+        operations.SaveExceptionFactory = _ => expectedException;
+
+        int operationFailedCount = 0;
+        int abortedCount = 0;
+        int loggedOffCount = 0;
+        int maxlagCount = 0;
+
+        string reportedOperationName = null;
+        Exception reportedException = null;
+
+        editor.OperationFailed += (_, e) =>
+        {
+            operationFailedCount++;
+            reportedOperationName = e.OperationName;
+            reportedException = e.Exception;
+        };
+
+        editor.Aborted += (_, _) => abortedCount++;
+        editor.LoggedOff += (_, _) => loggedOffCount++;
+        editor.MaxlagExceeded += (_, _) => maxlagCount++;
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            "Controlled article text",
+            "Controlled edit summary",
+            false,
+            default);
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected CAPTCHA failure callbacks were not posted.");
+
+        Assert.Throws<CaptchaException>(() =>
+        {
+            saveTask.GetAwaiter().GetResult();
+        });
+
+        // Notifications should remain queued until the
+        // supplied synchronization context processes them.
+        Assert.That(operationFailedCount, Is.Zero);
+
+        callbackContext.RunAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(operationFailedCount,
+                Is.EqualTo(1));
+
+            Assert.That(reportedOperationName,
+                Is.EqualTo("Save"));
+
+            Assert.That(reportedException,
+                Is.SameAs(expectedException));
+
+            Assert.That(abortedCount, Is.Zero);
+            Assert.That(loggedOffCount, Is.Zero);
+            Assert.That(maxlagCount, Is.Zero);
+
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
+
+    [Test]
+    public void SaveAsync_AfterCaptchaRequired_AllowsAnotherOperation()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "hcaptcha",
+                ["error"] = "missing-token"
+            });
+
+        FakeApiEditModernOperations operations = new()
+        {
+            PreviewResult = "<p>Recovered preview</p>"
+        };
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        CaptchaException expectedException = new(
+            editor.SynchronousEditor,
+            challenge);
+
+        operations.SaveExceptionFactory = _ => expectedException;
+
+        int operationFailedCount = 0;
+        int abortedCount = 0;
+
+        editor.OperationFailed += (_, _) =>
+            operationFailedCount++;
+
+        editor.Aborted += (_, _) =>
+            abortedCount++;
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            "Controlled article text",
+            "Controlled edit summary",
+            false,
+            default);
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected CAPTCHA failure callbacks were not posted.");
+
+        Assert.Throws<CaptchaException>(() =>
+        {
+            saveTask.GetAwaiter().GetResult();
+        });
+
+        callbackContext.RunAll();
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+        Assert.That(operations.SaveCallCount, Is.EqualTo(1));
+
+        // Verify that another operation can begin without
+        // resetting the editor after the CAPTCHA failure.
+        Task<string> previewTask = editor.PreviewAsync(
+            "Sandbox",
+            "Text for recovery testing");
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                5,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected recovery callbacks were not posted.");
+
+        string result = previewTask.GetAwaiter().GetResult();
+
+        callbackContext.RunAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result,
+                Is.EqualTo("<p>Recovered preview</p>"));
+
+            Assert.That(operations.PreviewCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(operations.ResetCallCount,
+                Is.Zero);
+
+            Assert.That(operationFailedCount,
+                Is.EqualTo(1));
+
+            Assert.That(abortedCount,
+                Is.Zero);
+
+            Assert.That(editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
 }
