@@ -2154,6 +2154,37 @@ public class ApiEdit : IApiEdit
         WatchOptions watch,
         string contentModel = "wikitext")
     {
+        return Save(
+            pageText,
+            summary,
+            minor,
+            watch,
+            contentModel,
+            null);
+    }
+
+    /// <summary>
+    /// Saves a page with optional CAPTCHA verification parameters.
+    /// </summary>
+    /// <param name="pageText">The complete page text.</param>
+    /// <param name="summary">The edit summary.</param>
+    /// <param name="minor">Whether the edit is minor.</param>
+    /// <param name="watch">The watchlist behavior.</param>
+    /// <param name="contentModel">The page content model.</param>
+    /// <param name="captchaResponse">
+    /// Optional CAPTCHA verification response.
+    /// </param>
+    /// <returns>
+    /// Information returned after a successful save.
+    /// </returns>
+    public SaveInfo Save(
+        string pageText,
+        string summary,
+        bool minor,
+        WatchOptions watch,
+        string contentModel,
+        CaptchaResponse captchaResponse)
+    {
         if (string.IsNullOrEmpty(pageText) && !Page.Exists)
         {
             throw new ArgumentException(
@@ -2186,17 +2217,74 @@ public class ApiEdit : IApiEdit
                 summary,
                 contentModel);
 
+        ApplyCaptchaResponse(post, captchaResponse);
+
         string result = HttpPost(
             get,
             post,
             ActionOptions.All);
 
-        XmlDocument xml =
-            CheckForErrors(result, "edit");
+        XmlDocument xml = CheckForErrors(result, "edit");
 
         Reset();
 
         return new SaveInfo(xml);
+    }
+
+    /// <summary>
+    /// Adds CAPTCHA verification parameters to an existing
+    /// edit request without replacing any existing parameters.
+    /// </summary>
+    /// <param name="post">
+    /// The POST parameters for the edit request.
+    /// </param>
+    /// <param name="captchaResponse">
+    /// The optional CAPTCHA verification response.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when the POST parameter collection is null.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when a CAPTCHA parameter conflicts with an
+    /// existing request parameter.
+    /// </exception>
+    internal static void ApplyCaptchaResponse(
+        Dictionary<string, string> post,
+        CaptchaResponse captchaResponse)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+
+        if (captchaResponse is null)
+        {
+            return;
+        }
+
+        // Validate all parameters before modifying the request.
+        foreach (KeyValuePair<string, string> parameter
+            in captchaResponse.Parameters)
+        {
+            foreach (string existingParameter in post.Keys)
+            {
+                if (string.Equals(
+                    existingParameter,
+                    parameter.Key,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        "A CAPTCHA response parameter conflicts " +
+                        "with an existing edit request parameter.");
+                }
+            }
+        }
+
+        // Append verification parameters only after validation.
+        foreach (KeyValuePair<string, string> parameter
+            in captchaResponse.Parameters)
+        {
+            post.Add(
+                parameter.Key,
+                parameter.Value);
+        }
     }
 
     /// <summary>
