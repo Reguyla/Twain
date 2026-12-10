@@ -379,7 +379,7 @@ public partial class PreferencesWindow : UserControl
         GeneralPrefs general =
            preferences.General;
 
-        FollowRedirectsCheckBox.IsChecked = 
+        FollowRedirectsCheckBox.IsChecked =
             general.FollowRedirects;
 
         BypassWikilinkRedirectsCheckBox.IsChecked =

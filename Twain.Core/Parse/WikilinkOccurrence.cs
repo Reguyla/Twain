@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.Parse;
+﻿namespace Twain.Core.Parse;
 
 /// <summary>
 /// Identifies the type of destination referenced by a wikilink.

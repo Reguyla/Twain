@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Twain.Core.API;
+﻿namespace Twain.Core.API;
 
 /// <summary>
 /// Represents the destination status of a page title

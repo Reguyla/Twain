@@ -1,5 +1,4 @@
-﻿using System;
-using Twain.Core.API;
+﻿using Twain.Core.API;
 using Twain.Core.Parse;
 
 namespace Twain.Core.Editing;

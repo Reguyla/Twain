@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-
-namespace Twain.Core.Editing;
+﻿namespace Twain.Core.Editing;
 
 /// <summary>
 /// Represents the complete wikilink analysis of an article.

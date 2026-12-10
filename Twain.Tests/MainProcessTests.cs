@@ -1,8 +1,4 @@
 ﻿using NUnit.Framework;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.Parse;

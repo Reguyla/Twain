@@ -1,8 +1,4 @@
-﻿using NUnit.Framework;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using Twain.Core.API;
+﻿using Twain.Core.API;
 
 namespace Twain.Tests.Infrastructure;
 

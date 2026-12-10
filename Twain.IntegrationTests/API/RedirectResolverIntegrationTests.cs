@@ -513,4 +513,4 @@ public sealed class RedirectResolverIntegrationTests
     }
 
     #endregion
-    }
+}

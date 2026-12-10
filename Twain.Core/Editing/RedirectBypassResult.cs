@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
-namespace Twain.Core.Editing;
+﻿namespace Twain.Core.Editing;
 
 /// <summary>
 /// Represents the complete result of bypassing redirected

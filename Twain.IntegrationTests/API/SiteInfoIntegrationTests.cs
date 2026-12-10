@@ -1,7 +1,4 @@
-﻿using NUnit.Framework;
-using System;
-using System.Linq;
-using Twain.Core;
+﻿using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.Parse;
 
