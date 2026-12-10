@@ -568,7 +568,7 @@ public class ApiEdit : IApiEdit
     /// A new dictionary containing the original parameter names and either the
     /// original value or a redacted placeholder for sensitive values.
     /// </returns>
-    private static Dictionary<string, string> CreateSafeDiagnosticCopy(
+    internal static Dictionary<string, string> CreateSafeDiagnosticCopy(
         IDictionary<string, string> parameters)
     {
         Dictionary<string, string> safeCopy = new(StringComparer.OrdinalIgnoreCase);
@@ -593,19 +593,15 @@ public class ApiEdit : IApiEdit
     // =====================================================
 
     /// <summary>
-    /// Determines whether a request parameter name is likely to contain a
-    /// password, login credential, edit token, CSRF token, or similar secret.
-    ///
-    /// This checks for the words <c>password</c> and <c>token</c> anywhere in
-    /// the parameter name so that MediaWiki-specific names such as
-    /// <c>lgpassword</c>, <c>lgtoken</c>, and <c>logintoken</c> are also redacted.
+    /// Determines whether a request parameter name is likely
+    /// to contain sensitive authentication or verification data.
     /// </summary>
     /// <param name="parameterName">
     /// The request parameter name to inspect.
     /// </param>
     /// <returns>
-    /// <c>true</c> when the parameter value should be removed from diagnostics;
-    /// otherwise, <c>false</c>.
+    /// True when the parameter value should be removed
+    /// from diagnostics; otherwise, false.
     /// </returns>
     private static bool IsSensitiveParameter(string parameterName)
     {
@@ -617,9 +613,11 @@ public class ApiEdit : IApiEdit
                    StringComparison.OrdinalIgnoreCase) >= 0
             || parameterName.IndexOf(
                    "token",
+                   StringComparison.OrdinalIgnoreCase) >= 0
+            || parameterName.IndexOf(
+                   "captcha",
                    StringComparison.OrdinalIgnoreCase) >= 0;
     }
-
 
     /// <summary>
     /// Sends an HTTP POST request to the API and returns the response body.
