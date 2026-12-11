@@ -15,6 +15,7 @@ Important:
 */
 
 using System.Threading;
+using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
 
@@ -393,6 +394,43 @@ public class AsyncApiEditModern
         string contentModel,
         CancellationToken cancellationToken)
     {
+        return SaveAsync(
+            pageText,
+            summary,
+            minor,
+            watch,
+            contentModel,
+            null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves the current page asynchronously with optional
+    /// CAPTCHA verification parameters.
+    /// </summary>
+    /// <param name="pageText">The article text to save.</param>
+    /// <param name="summary">The edit summary.</param>
+    /// <param name="minor">Whether this is a minor edit.</param>
+    /// <param name="watch">The watchlist behavior.</param>
+    /// <param name="contentModel">The page content model.</param>
+    /// <param name="captchaResponse">
+    /// Optional CAPTCHA verification response.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the save operation.
+    /// </param>
+    /// <returns>
+    /// Information returned after a successful save.
+    /// </returns>
+    public Task<SaveInfo> SaveAsync(
+        string pageText,
+        string summary,
+        bool minor,
+        WatchOptions watch,
+        string contentModel,
+        CaptchaResponse captchaResponse,
+        CancellationToken cancellationToken)
+    {
         return RunOperation<SaveInfo>(
             "Save",
             delegate (CancellationToken token)
@@ -404,6 +442,7 @@ public class AsyncApiEditModern
                     minor,
                     watch,
                     contentModel,
+                    captchaResponse,
                     token);
             },
             cancellationToken);

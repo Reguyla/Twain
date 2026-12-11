@@ -1,6 +1,7 @@
 ﻿using System.Threading;
 
 namespace Twain.Core.API;
+using Twain.Core.API.Captcha;
 
 /// <summary>
 /// Defines the ApiEdit work performed by AsyncApiEditModern.
@@ -31,6 +32,7 @@ internal interface IAsyncApiEditModernOperations
         bool minor,
         WatchOptions watch,
         string contentModel,
+        CaptchaResponse captchaResponse,
         CancellationToken cancellationToken);
 
     void Login(
@@ -178,6 +180,7 @@ internal sealed class ApiEditModernOperations
         bool minor,
         WatchOptions watch,
         string contentModel,
+        CaptchaResponse captchaResponse,
         CancellationToken cancellationToken)
     {
         return ExecuteWithCancellation(
@@ -190,7 +193,8 @@ internal sealed class ApiEditModernOperations
                     summary,
                     minor,
                     watch,
-                    contentModel);
+                    contentModel,
+                    captchaResponse);
             });
     }
 

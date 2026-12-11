@@ -1,4 +1,5 @@
 ﻿using Twain.Core.API;
+using Twain.Core.API.Captcha;
 
 namespace Twain.Tests.Infrastructure;
 
@@ -76,6 +77,11 @@ internal sealed class FakeApiEditModernOperations
     public WatchOptions SaveWatch { get; private set; }
 
     public string SaveContentModel { get; private set; }
+
+    /// <summary>
+    /// Gets the CAPTCHA verification response supplied to the save operation.
+    /// </summary>
+    public CaptchaResponse SaveCaptchaResponse { get; private set; }
 
     public CancellationToken SaveCancellationToken { get; private set; }
 
@@ -280,7 +286,6 @@ internal sealed class FakeApiEditModernOperations
         return PreviewResult;
     }
 
-
     public SaveInfo Save(
         ApiEdit editor,
         string pageText,
@@ -288,6 +293,7 @@ internal sealed class FakeApiEditModernOperations
         bool minor,
         WatchOptions watch,
         string contentModel,
+        CaptchaResponse captchaResponse,
         CancellationToken cancellationToken)
     {
         SaveCallCount++;
@@ -297,6 +303,7 @@ internal sealed class FakeApiEditModernOperations
         SaveMinor = minor;
         SaveWatch = watch;
         SaveContentModel = contentModel;
+        SaveCaptchaResponse = captchaResponse;
         SaveCancellationToken = cancellationToken;
 
         if (SaveExceptionFactory != null)
@@ -310,7 +317,6 @@ internal sealed class FakeApiEditModernOperations
         throw new NotSupportedException(
             "Save was not configured for this test.");
     }
-
 
     public void Login(
         ApiEdit editor,

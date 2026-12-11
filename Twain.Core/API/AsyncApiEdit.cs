@@ -17,6 +17,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 using System.Threading;
 using System.Windows.Forms;
+using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
 
@@ -1573,6 +1574,47 @@ public class AsyncApiEdit
         string contentModel = "wikitext",
         CancellationToken cancellationToken = default)
     {
+        return SaveArticleAsync(
+            pageText,
+            summary,
+            minor,
+            watch,
+            contentModel,
+            null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves the current article asynchronously with optional
+    /// CAPTCHA verification parameters.
+    /// </summary>
+    /// <param name="pageText">The article text to save.</param>
+    /// <param name="summary">The edit summary.</param>
+    /// <param name="minor">Whether this is a minor edit.</param>
+    /// <param name="watch">The watchlist behavior.</param>
+    /// <param name="contentModel">The article content model.</param>
+    /// <param name="captchaResponse">
+    /// Optional CAPTCHA verification response.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Information about the completed Save operation.
+    /// </returns>
+    /// <remarks>
+    /// Reuses the existing authenticated editor and asynchronous
+    /// operation infrastructure. Save failures are returned to
+    /// the awaiting caller without invoking the legacy operation
+    /// failure handler.
+    /// </remarks>
+    public Task<SaveInfo> SaveArticleAsync(
+        string pageText,
+        string summary,
+        bool minor,
+        WatchOptions watch,
+        string contentModel,
+        CaptchaResponse captchaResponse,
+        CancellationToken cancellationToken)
+    {
         return StartDirectModernOperation(
             () => ModernEditor.SaveAsync(
                 pageText,
@@ -1580,6 +1622,7 @@ public class AsyncApiEdit
                 minor,
                 watch,
                 contentModel,
+                captchaResponse,
                 cancellationToken));
     }
 

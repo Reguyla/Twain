@@ -1870,6 +1870,9 @@ public class AsyncApiEditModernTests
             Assert.That(operations.SaveContentModel,
                 Is.EqualTo("wikitext"));
 
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.Null);
+
             Assert.That(operations.SaveCancellationToken.CanBeCanceled,
                 Is.True);
 
@@ -1973,6 +1976,12 @@ public class AsyncApiEditModernTests
 
             Assert.That(operations.SaveCallCount,
                 Is.EqualTo(1));
+
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.Null);
+
+            Assert.That(operations.SaveContentModel,
+                Is.EqualTo("wikitext"));
 
             Assert.That(editor.State,
                 Is.EqualTo(AsyncApiEditModern.EditState.Failed));
@@ -2086,6 +2095,360 @@ public class AsyncApiEditModernTests
 
             Assert.That(editor.State,
                 Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveAsync_WithCaptchaResponse_ForwardsResponseAndEditParameters()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "example-challenge-id"
+            });
+
+        CaptchaResponse response = new(
+            challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "example-challenge-id",
+                ["captchaword"] = "Example answer"
+            });
+
+        InvalidOperationException expectedException =
+            new("Controlled save failure.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = _ => expectedException
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        const string pageText = "Controlled article text";
+        const string summary = "Controlled edit summary";
+        const string contentModel = "wikitext";
+
+        WatchOptions watch = WatchOptions.NoChange;
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            pageText,
+            summary,
+            true,
+            watch,
+            contentModel,
+            response,
+            CancellationToken.None);
+
+        InvalidOperationException actualException =
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                saveTask.GetAwaiter().GetResult();
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actualException,
+                Is.SameAs(expectedException));
+
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(operations.SaveEditor,
+                Is.SameAs(editor.SynchronousEditor));
+
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.SameAs(response));
+
+            Assert.That(operations.SavePageText,
+                Is.EqualTo(pageText));
+
+            Assert.That(operations.SaveSummary,
+                Is.EqualTo(summary));
+
+            Assert.That(operations.SaveMinor,
+                Is.True);
+
+            Assert.That(operations.SaveWatch,
+                Is.EqualTo(watch));
+
+            Assert.That(operations.SaveContentModel,
+                Is.EqualTo(contentModel));
+
+            Assert.That(operations.SaveCancellationToken.CanBeCanceled,
+                Is.True);
+
+            Assert.That(response.Parameters["captchaid"],
+                Is.EqualTo("example-challenge-id"));
+
+            Assert.That(response.Parameters["captchaword"],
+                Is.EqualTo("Example answer"));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveAsync_WithCaptchaResponse_WhenTokenIsAlreadyCanceled_DoesNotInvokeSave()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "example-challenge-id"
+            });
+
+        CaptchaResponse response = new(
+            challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "example-challenge-id",
+                ["captchaword"] = "Example answer"
+            });
+
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        using CancellationTokenSource cancellation = new();
+
+        cancellation.Cancel();
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            "Controlled article text",
+            "Controlled edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            response,
+            cancellation.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saveTask.IsCanceled,
+                Is.True);
+
+            Assert.That(operations.SaveCallCount,
+                Is.Zero);
+
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.Null);
+
+            Assert.That(editor.IsActive,
+                Is.False);
+
+            Assert.That(editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+        });
+    }
+
+    [Test]
+    public void SaveAsync_WhenCaptchaResponseIsRejected_PreservesReplacementChallenge()
+    {
+        CaptchaChallenge originalChallenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "original-challenge-id"
+            });
+
+        CaptchaResponse response = new(
+            originalChallenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "original-challenge-id",
+                ["captchaword"] = "Incorrect answer"
+            });
+
+        CaptchaChallenge replacementChallenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "replacement-challenge-id"
+            });
+
+        FakeApiEditModernOperations operations = new();
+
+        RecordingSynchronizationContext callbackContext = new();
+
+        AsyncApiEditModern editor = CreateEditor(
+            operations,
+            callbackContext);
+
+        CaptchaException expectedException = new(
+            editor.SynchronousEditor,
+            replacementChallenge);
+
+        operations.SaveExceptionFactory = _ => expectedException;
+
+        int operationFailedCount = 0;
+        int abortedCount = 0;
+
+        Exception reportedException = null;
+
+        editor.OperationFailed += (_, e) =>
+        {
+            operationFailedCount++;
+            reportedException = e.Exception;
+        };
+
+        editor.Aborted += (_, _) => abortedCount++;
+
+        Task<SaveInfo> saveTask = editor.SaveAsync(
+            "Controlled article text",
+            "Controlled edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            response,
+            CancellationToken.None);
+
+        Assert.That(
+            callbackContext.WaitForPostCount(
+                3,
+                TimeSpan.FromSeconds(5)),
+            Is.True,
+            "Expected CAPTCHA failure callbacks were not posted.");
+
+        CaptchaException actualException =
+            Assert.Throws<CaptchaException>(() =>
+            {
+                saveTask.GetAwaiter().GetResult();
+            });
+
+        callbackContext.RunAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actualException,
+                Is.SameAs(expectedException));
+
+            Assert.That(actualException.Challenge,
+                Is.SameAs(replacementChallenge));
+
+            Assert.That(actualException.Challenge.Id,
+                Is.EqualTo("replacement-challenge-id"));
+
+            Assert.That(actualException.Challenge,
+                Is.Not.SameAs(originalChallenge));
+
+            Assert.That(response.Challenge,
+                Is.SameAs(originalChallenge));
+
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.SameAs(response));
+
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(operations.ResetCallCount,
+                Is.Zero);
+
+            Assert.That(operationFailedCount,
+                Is.EqualTo(1));
+
+            Assert.That(reportedException,
+                Is.SameAs(expectedException));
+
+            Assert.That(abortedCount,
+                Is.Zero);
+
+            Assert.That(saveTask.IsFaulted,
+                Is.True);
+
+            Assert.That(saveTask.IsCanceled,
+                Is.False);
+
+            Assert.That(editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+
+            Assert.That(editor.IsActive,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveAsync_AfterCaptchaResponse_OrdinarySaveDoesNotReuseResponse()
+    {
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "example-challenge-id"
+            });
+
+        CaptchaResponse response = new(
+            challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = "example-challenge-id",
+                ["captchaword"] = "Example answer"
+            });
+
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = _ =>
+                new InvalidOperationException(
+                    "Controlled save failure.")
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task<SaveInfo> verificationTask = editor.SaveAsync(
+            "First article text",
+            "First edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            response,
+            CancellationToken.None);
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            verificationTask.GetAwaiter().GetResult();
+        });
+
+        Assert.That(operations.SaveCallCount,
+            Is.EqualTo(1));
+
+        Assert.That(operations.SaveCaptchaResponse,
+            Is.SameAs(response));
+
+        Assert.That(editor.IsActive,
+            Is.False);
+
+        Task<SaveInfo> ordinarySaveTask = editor.SaveAsync(
+            "Second article text",
+            "Second edit summary",
+            false,
+            WatchOptions.NoChange);
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            ordinarySaveTask.GetAwaiter().GetResult();
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(operations.SaveCallCount,
+                Is.EqualTo(2));
+
+            Assert.That(operations.SaveCaptchaResponse,
+                Is.Null);
+
+            Assert.That(operations.SavePageText,
+                Is.EqualTo("Second article text"));
+
+            Assert.That(operations.SaveSummary,
+                Is.EqualTo("Second edit summary"));
+
+            Assert.That(operations.ResetCallCount,
+                Is.Zero);
 
             Assert.That(editor.IsActive,
                 Is.False);
