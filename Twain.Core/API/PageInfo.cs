@@ -125,6 +125,11 @@ public sealed class PageInfo
     public long RevisionID { get; private set; } = -1;
 
     /// <summary>
+    /// Gets the page identifier, or <c>-1</c> when unavailable.
+    /// </summary>
+    public long PageID { get; private set; } = -1;
+
+    /// <summary>
     /// Gets the page namespace identifier.
     /// </summary>
     public int NamespaceID { get; private set; }
@@ -358,6 +363,14 @@ public sealed class PageInfo
         DisplayTitle =
             reader.GetAttribute("displaytitle")
             ?? string.Empty;
+
+        PageID =
+            long.TryParse(
+                reader.GetAttribute("pageid"),
+                out long pageId) &&
+            pageId > 0
+                ? pageId
+                : -1;
 
         NamespaceID =
             int.TryParse(
