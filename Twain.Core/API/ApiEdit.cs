@@ -149,7 +149,8 @@ public class ApiEdit : IApiEdit
             Maxlag = Maxlag,
             Cookies = Cookies,
             ProxySettings = ProxySettings,
-            User = User
+            User = User,
+            _authenticationContext = _authenticationContext
         };
     }
 
@@ -223,6 +224,59 @@ public class ApiEdit : IApiEdit
     /// Cookies stored between requests
     /// </summary>
     public CookieContainer Cookies { get; private set; }
+
+    /// <summary>
+    /// Holds the locally tracked authentication generation
+    /// shared by related API editor instances.
+    /// </summary>
+    /// <remarks>
+    /// Access to the authentication identifier is synchronized
+    /// because related editors may operate on different threads.
+    /// </remarks>
+    private sealed class AuthenticationContext
+    {
+        private readonly object _syncRoot = new();
+
+        private Guid _sessionId = Guid.NewGuid();
+
+        public Guid SessionId
+        {
+            get
+            {
+                lock (_syncRoot)
+                {
+                    return _sessionId;
+                }
+            }
+
+            set
+            {
+                lock (_syncRoot)
+                {
+                    _sessionId = value;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stores the current local authentication context.
+    /// </summary>
+    private volatile AuthenticationContext _authenticationContext =
+        new();
+
+
+    /// <summary>
+    /// Gets the locally generated identifier associated with
+    /// the current authentication context.
+    /// </summary>
+    /// <remarks>
+    /// This identifier is used to detect local authentication
+    /// context changes. It is not a server-issued session token
+    /// or authentication credential.
+    /// </remarks>
+    public Guid AuthenticationSessionId =>
+        _authenticationContext.SessionId;
 
     // TODO (MediaWiki Compatibility):
     // Review whether intoken capability should be tracked per wiki or ApiEdit
@@ -1031,14 +1085,53 @@ public class ApiEdit : IApiEdit
     }
 
     /// <summary>
+    /// Invalidates the current authentication generation for
+    /// this editor and related editors sharing its context.
+    /// </summary>
+    private void InvalidateAuthenticationContext()
+    {
+        _authenticationContext.SessionId =
+            Guid.NewGuid();
+    }
+
+    /// <summary>
+    /// Invalidates the previous authentication generation
+    /// and establishes a new local authentication context.
+    /// </summary>
+    /// <remarks>
+    /// Related editor instances observe the invalidation
+    /// through their shared authentication context.
+    /// </remarks>
+    private void RenewAuthenticationContext()
+    {
+        InvalidateAuthenticationContext();
+
+        _authenticationContext =
+            new AuthenticationContext();
+    }
+
+    /// <summary>
     /// Resets the current API state and prepares a new cookie and user context
     /// for authentication.
     /// </summary>
-    private void PrepareForLogin()
+    internal void PrepareForLogin()
     {
+        ResetAuthenticationState();
+    }
+
+    /// <summary>
+    /// Invalidates the previous authentication context and resets
+    /// the local page, user, and cookie state.
+    /// </summary>
+    /// <remarks>
+    /// Used when beginning a new login or after a successful logout.
+    /// </remarks>
+    private void ResetAuthenticationState()
+    {
+        RenewAuthenticationContext();
+
         Reset();
 
-        // The final user state is unknown until authentication completes.
         User = new UserInfo();
         Cookies = new CookieContainer();
     }
@@ -1701,9 +1794,7 @@ public class ApiEdit : IApiEdit
         CheckForErrors(result, "logout");
 
         // Clear local state only after the server confirms the logout succeeded.
-        Reset();
-        User = new UserInfo();
-        Cookies = new CookieContainer();
+        ResetAuthenticationState();
     }
 
     /// <summary>
@@ -1884,36 +1975,85 @@ public class ApiEdit : IApiEdit
     /// Refreshes information about the currently authenticated user.
     /// </summary>
     /// <remarks>
-    /// Clears any cached user state, retrieves the latest user information from
-    /// the MediaWiki API, validates the response, and updates the
-    /// <see cref="User"/> property.
+    /// Clears cached user state, retrieves the latest user information from
+    /// the MediaWiki API, and updates the authentication context when the
+    /// user's identity has changed or cannot be confirmed.
     /// </remarks>
     public void RefreshUserInfo()
     {
         // TODO (Session State Modernization):
         // Review whether refreshing user information requires a full ApiEdit reset or
         // only invalidation of user-related cached state.
+
+        UserInfo previousUser = User;
+
         Reset();
         User = new UserInfo();
 
-        string result = HttpPost(
-            new()
-            {
+        try
+        {
+            string result = HttpPost(
+                new()
+                {
                 { "action", "query" }
-            },
-            new()
-            {
+                },
+                new()
+                {
                 { "meta", "userinfo" },
                 { "uiprop", "blockinfo|hasmsg|groups|rights" }
-            });
+                });
 
-        XmlDocument xml =
-            CheckForErrors(result, "userinfo");
+            XmlDocument xml =
+                CheckForErrors(result, "userinfo");
 
-        XmlNode? rightsNode =
-            xml.SelectSingleNode("/api/query/userinfo/rights");
+            UserInfo refreshedUser =
+                new UserInfo(xml);
 
-        User = new UserInfo(xml);
+            ApplyRefreshedUserInfo(
+                previousUser,
+                refreshedUser);
+        }
+        catch
+        {
+            // The current authentication state could not be confirmed.
+            InvalidateAuthenticationContext();
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Applies refreshed user information and invalidates the authentication
+    /// context when the user's identity or authentication status has changed.
+    /// </summary>
+    /// <param name="previousUser">
+    /// The user information captured before the refresh.
+    /// </param>
+    /// <param name="refreshedUser">
+    /// The latest validated user information returned by the API.
+    /// </param>
+    /// <remarks>
+    /// Changes to user rights, groups, block status, messages, or notifications
+    /// do not independently invalidate the authentication context.
+    /// </remarks>
+    internal void ApplyRefreshedUserInfo(
+        UserInfo previousUser,
+        UserInfo refreshedUser)
+    {
+        ArgumentNullException.ThrowIfNull(previousUser);
+        ArgumentNullException.ThrowIfNull(refreshedUser);
+
+        if (previousUser.Id != refreshedUser.Id ||
+            previousUser.IsLoggedIn != refreshedUser.IsLoggedIn ||
+            !string.Equals(
+                previousUser.Name,
+                refreshedUser.Name,
+                StringComparison.Ordinal))
+        {
+            InvalidateAuthenticationContext();
+        }
+
+        User = refreshedUser;
     }
 
     /// <summary>
@@ -1978,7 +2118,11 @@ public class ApiEdit : IApiEdit
         ArgumentException.ThrowIfNullOrEmpty(title);
 
         if (!User.IsLoggedIn)
+        {
+            InvalidateAuthenticationContext();
+
             throw new LoggedOffException(this);
+        }
 
         Reset();
 
@@ -3732,7 +3876,7 @@ public class ApiEdit : IApiEdit
     /// <returns>
     /// The validated API response document.
     /// </returns>
-    private XmlDocument CheckForErrors(
+    internal XmlDocument CheckForErrors(
         string xml,
         string action)
     {
@@ -3869,6 +4013,10 @@ public class ApiEdit : IApiEdit
                     10);
 
             case "wrnotloggedin":
+            case "assertuserfailed":
+            case "assertnameduserfailed":
+                InvalidateAuthenticationContext();
+
                 throw new LoggedOffException(this);
 
             case "spamdetected":
@@ -4417,6 +4565,11 @@ public class ApiEdit : IApiEdit
     /// <exception cref="AssertionFailedException">
     /// Thrown for any other failed assertion.
     /// </exception>
+    /// <remarks>
+    /// A failed user assertion invalidates the shared local authentication
+    /// identifier so that pending authenticated operations cannot reuse
+    /// the previous authentication context.
+    /// </remarks>
     private void ThrowIfAssertionFailed(
         XmlElement actionElement)
     {
@@ -4430,7 +4583,11 @@ public class ApiEdit : IApiEdit
                 assertion,
                 "user",
                 StringComparison.Ordinal))
+        {
+            InvalidateAuthenticationContext();
+
             throw new LoggedOffException(this);
+        }
 
         throw new AssertionFailedException(
             this,
