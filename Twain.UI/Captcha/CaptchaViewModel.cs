@@ -1,0 +1,220 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Twain.Core.API.Captcha;
+using Twain.UI.ViewModels.Workspaces;
+
+namespace Twain.UI.Captcha;
+
+/// <summary>
+/// Presents a pending CAPTCHA challenge and coordinates
+/// human verification of the preserved article edit.
+/// </summary>
+public sealed partial class CaptchaViewModel : ObservableObject
+{
+    private readonly WorkspaceViewModel _workspace;
+
+    /// <summary>
+    /// Requests closure of the verification dialog.
+    /// </summary>
+    public event Action<bool>? CloseRequested;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(ChallengeType))]
+    [NotifyPropertyChangedFor(nameof(Question))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionChallenge))]
+    [NotifyPropertyChangedFor(nameof(IsUnsupportedChallenge))]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    private CaptchaPendingEdit _pendingEdit;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    private string _answer = string.Empty;
+
+    [ObservableProperty]
+    private string _statusMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    private bool _isSubmitting;
+
+    public CaptchaViewModel(
+        WorkspaceViewModel workspace,
+        CaptchaPendingEdit pendingEdit)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+
+        _workspace = workspace;
+        _pendingEdit = pendingEdit;
+    }
+
+    /// <summary>
+    /// Title of the article awaiting verification.
+    /// </summary>
+    public string PageTitle => PendingEdit.PageTitle;
+
+    /// <summary>
+    /// CAPTCHA type reported by the wiki.
+    /// </summary>
+    public string ChallengeType =>
+        string.IsNullOrWhiteSpace(PendingEdit.Challenge.Type)
+            ? "Unknown"
+            : PendingEdit.Challenge.Type;
+
+    /// <summary>
+    /// Human-readable question supplied by the wiki.
+    /// </summary>
+    public string Question =>
+        PendingEdit.Challenge.GetParameter("question");
+
+    /// <summary>
+    /// Indicates whether the current challenge can be
+    /// presented using a question and answer control.
+    /// </summary>
+    public bool IsQuestionChallenge =>
+        PendingEdit.Challenge.Type is "simple" or "question"
+        && !string.IsNullOrWhiteSpace(Question)
+        && !string.IsNullOrWhiteSpace(PendingEdit.Challenge.Id);
+
+    /// <summary>
+    /// Indicates that the current challenge cannot yet
+    /// be completed using the available controls.
+    /// </summary>
+    public bool IsUnsupportedChallenge =>
+        !IsQuestionChallenge;
+
+    private bool CanSubmit()
+    {
+        return !IsSubmitting
+            && IsQuestionChallenge
+            && !string.IsNullOrWhiteSpace(Answer);
+    }
+
+    /// <summary>
+    /// Submits the human-provided answer with the
+    /// original pending article edit.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSubmit))]
+    private async Task SubmitAsync(
+        CancellationToken cancellationToken)
+    {
+        IsSubmitting = true;
+        StatusMessage = "Submitting verification...";
+
+        try
+        {
+            CaptchaResponse response = new(
+                PendingEdit.Challenge,
+                new Dictionary<string, string>
+                {
+                    ["captchaid"] =
+                        PendingEdit.Challenge.Id,
+
+                    ["captchaword"] = Answer
+                });
+
+            CaptchaRetryResult result =
+                await _workspace.RetryCaptchaAsync(
+                    response,
+                    cancellationToken);
+
+            Answer = string.Empty;
+
+            switch (result.Status)
+            {
+                case CaptchaRetryStatus.Saved:
+
+                    StatusMessage =
+                        "Verification successful. Edit saved.";
+
+                    CloseRequested?.Invoke(true);
+                    break;
+
+                case CaptchaRetryStatus.VerificationRequired:
+
+                    if (_workspace.PendingCaptchaEdit
+                        is CaptchaPendingEdit replacement)
+                    {
+                        PendingEdit = replacement;
+
+                        StatusMessage =
+                            "Verification was rejected. " +
+                            "Please complete the new challenge.";
+                    }
+                    else
+                    {
+                        StatusMessage =
+                            _workspace.ProcessingStatusMessage;
+                    }
+
+                    break;
+
+                case CaptchaRetryStatus.InvalidContext:
+
+                    StatusMessage =
+                        "The original editing context has changed. " +
+                        "This edit cannot be safely retried.";
+
+                    break;
+
+                case CaptchaRetryStatus.ChallengeMismatch:
+
+                    StatusMessage =
+                        "The CAPTCHA challenge is no longer current.";
+
+                    break;
+
+                case CaptchaRetryStatus.NoPendingEdit:
+
+                    StatusMessage =
+                        "There is no pending edit to verify.";
+
+                    break;
+
+                case CaptchaRetryStatus.AlreadyInProgress:
+
+                    StatusMessage =
+                        "Verification is already in progress.";
+
+                    break;
+
+                case CaptchaRetryStatus.Cancelled:
+                case CaptchaRetryStatus.Failed:
+
+                    StatusMessage =
+                        _workspace.ProcessingStatusMessage;
+
+                    break;
+            }
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private bool CanCancel()
+    {
+        return !IsSubmitting;
+    }
+
+    /// <summary>
+    /// Cancels verification and stops article processing
+    /// without discarding the article text.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void Cancel()
+    {
+        _workspace.StopProcessingCommand.Execute(null);
+
+        Answer = string.Empty;
+
+        CloseRequested?.Invoke(false);
+    }
+}

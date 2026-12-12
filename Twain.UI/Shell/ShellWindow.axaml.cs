@@ -9,6 +9,7 @@ using Twain.Core.Disambiguation;
 using Twain.Core.Workspaces.Panes;
 using Twain.UI.About;
 using Twain.UI.BotSettings;
+using Twain.UI.Captcha;
 using Twain.UI.Controls;
 using Twain.UI.Controls.Lists;
 using Twain.UI.DBScanner;
@@ -70,6 +71,9 @@ public partial class ShellWindow : Window
 
             _subscribedShellViewModel.Workspace
                 .RequestDisambiguationAsync = null;
+
+            _subscribedShellViewModel.Workspace
+                .CaptchaVerificationRequested = null;
         }
 
         _subscribedShellViewModel = DataContext as ShellViewModel;
@@ -95,9 +99,18 @@ public partial class ShellWindow : Window
             () => ShellViewModel_NewTalkMessagesDetected(
                 viewModel,
                 EventArgs.Empty);
+
+        viewModel.Workspace.CaptchaVerificationRequested =
+            ShellViewModel_CaptchaVerificationRequested;
     }
 
     private bool _talkMessageDialogVisible;
+
+    /// <summary>
+    /// Indicates whether a CAPTCHA verification dialog
+    /// is currently open.
+    /// </summary>
+    private bool _captchaDialogVisible;
 
     /// <summary>
     /// Displays the talk-message notification when requested
@@ -157,6 +170,68 @@ public partial class ShellWindow : Window
         finally
         {
             _talkMessageDialogVisible = false;
+        }
+    }
+
+    /// <summary>
+    /// Displays the CAPTCHA verification dialog for the
+    /// pending article edit in the active workspace.
+    /// </summary>
+    private async void ShellViewModel_CaptchaVerificationRequested()
+    {
+        if (_captchaDialogVisible)
+        {
+            return;
+        }
+
+        if (DataContext is not ShellViewModel viewModel)
+        {
+            return;
+        }
+
+        var workspace = viewModel.Workspace;
+
+        var pendingEdit = workspace.PendingCaptchaEdit;
+
+        if (pendingEdit is null)
+        {
+            return;
+        }
+
+        _captchaDialogVisible = true;
+
+        try
+        {
+            Activate();
+
+            CaptchaViewModel captchaViewModel = new(
+                workspace,
+                pendingEdit);
+
+            CaptchaWindow dialog = new(
+                captchaViewModel);
+
+            bool saved =
+                await dialog.ShowDialog<bool>(this);
+
+            // Ensure processing does not remain suspended
+            // if the dialog closes without completing verification.
+            if (!saved && workspace.IsCaptchaPending)
+            {
+                workspace.StopProcessingCommand.Execute(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Preserve the article if the verification
+            // dialog cannot be displayed or completed.
+            workspace.StopProcessingCommand.Execute(null);
+
+            ErrorHandler.HandleException(ex);
+        }
+        finally
+        {
+            _captchaDialogVisible = false;
         }
     }
 

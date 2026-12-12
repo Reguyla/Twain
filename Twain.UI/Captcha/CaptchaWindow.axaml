@@ -1,0 +1,160 @@
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:captcha="using:Twain.UI.Captcha"
+    x:Class="Twain.UI.Captcha.CaptchaWindow"
+    x:DataType="captcha:CaptchaViewModel"
+    Title="CAPTCHA Verification"
+    Width="520"
+    Height="380"
+    MinWidth="440"
+    MinHeight="340"
+    WindowStartupLocation="CenterOwner"
+    CanResize="True">
+
+    <Grid Margin="20"
+          RowDefinitions="Auto,Auto,*,Auto,Auto"
+          RowSpacing="14">
+
+        <!-- Header -->
+
+        <StackPanel Grid.Row="0"
+                    Spacing="5">
+
+            <TextBlock
+                Text="CAPTCHA verification required"
+                FontSize="20"
+                FontWeight="SemiBold"
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Text="The wiki requires verification before this edit can be saved."
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+
+        <!-- Article information -->
+
+        <Border Grid.Row="1"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="12">
+
+            <Grid ColumnDefinitions="Auto,*"
+                  RowDefinitions="Auto,Auto"
+                  ColumnSpacing="12"
+                  RowSpacing="6">
+
+                <TextBlock Grid.Row="0"
+                           Grid.Column="0"
+                           Text="Article:"
+                           FontWeight="SemiBold" />
+
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding PageTitle}"
+                           TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="1"
+                           Grid.Column="0"
+                           Text="CAPTCHA type:"
+                           FontWeight="SemiBold" />
+
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding ChallengeType}" />
+
+            </Grid>
+
+        </Border>
+
+        <!-- Verification controls -->
+
+        <ScrollViewer Grid.Row="2">
+
+            <Panel>
+
+                <!-- SimpleCaptcha and QuestyCaptcha -->
+
+                <StackPanel
+                    IsVisible="{Binding IsQuestionChallenge}"
+                    Spacing="10">
+
+                    <TextBlock
+                        Text="{Binding Question}"
+                        FontSize="16"
+                        FontWeight="Medium"
+                        TextWrapping="Wrap" />
+
+                    <TextBlock Text="Your answer:" />
+
+                    <TextBox
+                        x:Name="AnswerTextBox"
+                        Text="{Binding Answer, Mode=TwoWay}"
+                        Watermark="Enter your answer"
+                        IsEnabled="{Binding !IsSubmitting}" />
+
+                </StackPanel>
+
+                <!-- Unsupported provider fallback -->
+
+                <StackPanel
+                    IsVisible="{Binding IsUnsupportedChallenge}"
+                    Spacing="10">
+
+                    <TextBlock
+                        Text="This CAPTCHA type is not currently supported."
+                        FontWeight="SemiBold"
+                        TextWrapping="Wrap" />
+
+                    <TextBlock
+                        Text="Cancel verification to return to your article. Your unsaved article text will be preserved."
+                        TextWrapping="Wrap" />
+
+                </StackPanel>
+
+            </Panel>
+
+        </ScrollViewer>
+
+        <!-- Status -->
+
+        <StackPanel Grid.Row="3"
+                    Spacing="6">
+
+            <ProgressBar
+                IsVisible="{Binding IsSubmitting}"
+                IsIndeterminate="True"
+                Height="4" />
+
+            <TextBlock
+                Text="{Binding StatusMessage}"
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+
+        <!-- Actions -->
+
+        <StackPanel Grid.Row="4"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10">
+
+            <Button
+                Content="Verify and save"
+                Command="{Binding SubmitCommand}"
+                IsVisible="{Binding IsQuestionChallenge}"
+                IsDefault="True"
+                MinWidth="120" />
+
+            <Button
+                Content="Cancel"
+                Command="{Binding CancelCommand}"
+                MinWidth="90" />
+
+        </StackPanel>
+
+    </Grid>
+
+</Window>

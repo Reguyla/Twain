@@ -91,6 +91,12 @@ public partial class WorkspaceViewModel : ObservableObject
     public Action? NewTalkMessagesNotificationRequested { get; set; }
 
     /// <summary>
+    /// Requests the shell to display verification controls
+    /// for the pending CAPTCHA challenge.
+    /// </summary>
+    public Action? CaptchaVerificationRequested { get; set; }
+
+    /// <summary>
     /// Identifies how an article completed processing.
     /// </summary>
     private enum ArticleCompletionKind
@@ -2042,6 +2048,14 @@ public partial class WorkspaceViewModel : ObservableObject
                     challenge);
 
                 SuspendProcessingForCaptcha();
+
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (IsCaptchaPending)
+                    {
+                        CaptchaVerificationRequested?.Invoke();
+                    }
+                });
 
                 return;
             }
