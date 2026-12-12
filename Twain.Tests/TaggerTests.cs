@@ -24,6 +24,7 @@ Copyright © 2000-2002 Philip A. Craig
 
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using Twain.Core;
 using Twain.Core.Parse;
@@ -729,6 +730,176 @@ public class TaggerTests : RequiresParser
         text = parser.Tagger(ShortText, "Test", false, out noChange, ref summary);
         ClassicAssert.IsFalse(WikiRegexes.Orphan.IsMatch(text));
     }
+
+    [TestCase(0, false, true)]
+    [TestCase(0, true, true)]
+    [TestCase(10, false, false)]
+    [TestCase(10, true, false)]
+    public void OrphanTagging_WhenIncomingLinksRetrieved(
+    int incomingLinks,
+    bool restrictOrphanTagging,
+    bool expectedOrphan)
+    {
+        Parsers testParser = new();
+
+        int resolverCalls = 0;
+        string? requestedTitle = null;
+
+        testParser.OrphanIncomingLinkResolver = (_, title) =>
+        {
+            resolverCalls++;
+            requestedTitle = title;
+            return incomingLinks;
+        };
+
+        string result = testParser.Tagger(
+            ShortText,
+            "Test",
+            restrictOrphanTagging,
+            out noChange,
+            ref summary);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolverCalls, Is.EqualTo(1));
+            Assert.That(requestedTitle, Is.EqualTo("Test"));
+
+            Assert.That(
+                WikiRegexes.Orphan.IsMatch(result),
+                Is.EqualTo(expectedOrphan));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OrphanTagging_WhenSufficientIncomingLinks_RemovesTag(
+    bool restrictOrphanTagging)
+    {
+        Parsers testParser = new();
+
+        testParser.OrphanIncomingLinkResolver = (_, _) => 10;
+
+        string result = testParser.Tagger(
+            "{{orphan}}\r\n\r\n[[foo]]",
+            "List of Tests",
+            restrictOrphanTagging,
+            out noChange,
+            ref summary);
+
+        Assert.That(
+            WikiRegexes.Orphan.IsMatch(result),
+            Is.False);
+    }
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void OrphanTagging_WhenIncomingLinkRetrievalFails_PreservesTagState(
+    bool existingOrphan,
+    bool restrictOrphanTagging)
+    {
+        Parsers testParser = new();
+
+        HttpRequestException expectedException =
+            new("Simulated incoming-link retrieval failure.");
+
+        Exception? reportedException = null;
+
+        int resolverCalls = 0;
+        int errorReports = 0;
+
+        testParser.OrphanIncomingLinkResolver = (_, _) =>
+        {
+            resolverCalls++;
+            throw expectedException;
+        };
+
+        testParser.OrphanErrorReporter = exception =>
+        {
+            errorReports++;
+            reportedException = exception;
+        };
+
+        string articleText = existingOrphan
+            ? Orphan + "\r\n\r\n" + ShortText
+            : ShortText;
+
+        string result = testParser.Tagger(
+            articleText,
+            "Test",
+            restrictOrphanTagging,
+            out noChange,
+            ref summary);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolverCalls, Is.EqualTo(1));
+            Assert.That(errorReports, Is.EqualTo(1));
+
+            Assert.That(
+                reportedException,
+                Is.SameAs(expectedException));
+
+            Assert.That(
+                WikiRegexes.Orphan.IsMatch(result),
+                Is.EqualTo(existingOrphan));
+        });
+    }
+
+#if DEBUG
+    [Test]
+    public void OrphanTagging_WhenIncomingLinkRetrievalFails_DoesNotAddRussianLinkless()
+    {
+        Parsers testParser = new();
+
+        HttpRequestException expectedException =
+            new("Simulated incoming-link retrieval failure.");
+
+        Exception? reportedException = null;
+
+        testParser.OrphanIncomingLinkResolver =
+            (_, _) => throw expectedException;
+
+        testParser.OrphanErrorReporter =
+            exception => reportedException = exception;
+
+        try
+        {
+            Variables.SetProjectLangCode("ru");
+
+            const string articleText =
+                "Foo bar {{rq|wikify|style}} here";
+
+            string result = testParser.Tagger(
+                articleText,
+                "Test",
+                false,
+                out noChange,
+                ref summary);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    result,
+                    Does.Contain("{{rq|wikify|style}}"));
+
+                Assert.That(
+                    result,
+                    Does.Not.Contain("|linkless"));
+
+                Assert.That(
+                    reportedException,
+                    Is.SameAs(expectedException));
+            });
+        }
+        finally
+        {
+            Variables.SetProjectLangCode("en");
+            WikiRegexes.MakeLangSpecificRegexes();
+        }
+    }
+#endif
 
     [Test]
     public void AddTagsWikia()

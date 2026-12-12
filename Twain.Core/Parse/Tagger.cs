@@ -836,6 +836,24 @@ public partial class Parsers
     private static readonly Regex OtherNonOrphanPageTemplates = Tools.NestedTemplateRegex("List of lists");
 
     /// <summary>
+    /// Optional incoming-link retrieval override for isolated testing.
+    /// </summary>
+    internal Func<Session?, string, int>? OrphanIncomingLinkResolver
+    {
+        get;
+        set;
+    }
+
+    /// <summary>
+    /// Optional error-reporting override for isolated testing.
+    /// </summary>
+    internal Action<Exception>? OrphanErrorReporter
+    {
+        get;
+        set;
+    }
+
+    /// <summary>
     /// Tags pages with insufficient incoming page links with the orphan template (localized for ru-wiki).
     /// Removes orphan tag from pages with sufficient incoming page links.
     /// Disambig, SIA pages and soft redirects to Wiktionary are never tagged as orphan.
@@ -843,6 +861,7 @@ public partial class Parsers
     /// <param name="articleText">The wiki text of the article.</param>
     /// <param name="articleTitle">Title of the article</param>
     /// <param name="restrictOrphanTagging">Whether to restrict the addition of the orphan tag to pages with zero incoming links only.</param>
+    /// /// <param name="session">The active wiki session used to retrieve incoming page links.</param>
     /// <returns>The updated article text</returns>
     private string TagOrphans(
         string articleText,
@@ -853,7 +872,7 @@ public partial class Parsers
         // check if not orphaned
         bool orphaned, orphaned2;
         int incomingLinks = 0;
-        if (Globals.UnitTestMode)
+        if (Globals.UnitTestMode && OrphanIncomingLinkResolver is null)
         {
             orphaned = orphaned2 = Globals.UnitTestBoolValue;
         }
@@ -861,22 +880,31 @@ public partial class Parsers
         {
             try
             {
-                var provider =
-                    new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
-                        MinIncomingLinksToBeConsideredAnOrphan)
-                    {
-                        ForceQueryLimit = "10",
-                        Limit = 10
-                    };
-
-                if (session is not null)
+                if (OrphanIncomingLinkResolver is not null)
                 {
-                    provider.SetSession(session);
+                    incomingLinks = OrphanIncomingLinkResolver(
+                        session,
+                        articleTitle);
                 }
+                else
+                {
+                    var provider =
+                        new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
+                            MinIncomingLinksToBeConsideredAnOrphan)
+                        {
+                            ForceQueryLimit = "10",
+                            Limit = 10
+                        };
 
-                incomingLinks = provider.MakeList(
-                    Namespace.Article,
-                    articleTitle).Count;
+                    if (session is not null)
+                    {
+                        provider.SetSession(session);
+                    }
+
+                    incomingLinks = provider.MakeList(
+                        Namespace.Article,
+                        articleTitle).Count;
+                }
 
                 orphaned =
                     incomingLinks < MinIncomingLinksToBeConsideredAnOrphan;
@@ -889,8 +917,15 @@ public partial class Parsers
             {
                 // Preserve existing orphan tagging when incoming
                 // link information cannot be retrieved.
-                ErrorHandler.CurrentPage = articleTitle;
-                ErrorHandler.HandleException(ex);
+                if (OrphanErrorReporter is not null)
+                {
+                    OrphanErrorReporter(ex);
+                }
+                else
+                {
+                    ErrorHandler.CurrentPage = articleTitle;
+                    ErrorHandler.HandleException(ex);
+                }
 
                 return articleText;
             }
