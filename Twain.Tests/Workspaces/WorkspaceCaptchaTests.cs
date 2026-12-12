@@ -1,4 +1,5 @@
 ﻿using NUnit.Framework;
+using System.Xml;
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.API.Captcha;
@@ -141,6 +142,35 @@ public sealed class WorkspaceCaptchaTests
         Assert.That(operations.SaveCallCount, Is.EqualTo(1));
 
         return workspace;
+    }
+
+    /// <summary>
+    /// Creates simulated authenticated user information
+    /// without performing a network request.
+    /// </summary>
+    private static UserInfo CreateUserInfo(
+        int userId = 123,
+        string userName = "ExampleUser")
+    {
+        XmlDocument document = new();
+
+        document.LoadXml(
+            $"""
+        <api>
+          <query>
+            <userinfo id="{userId}" name="{userName}">
+              <groups>
+                <g>user</g>
+              </groups>
+              <rights>
+                <r>edit</r>
+              </rights>
+            </userinfo>
+          </query>
+        </api>
+        """);
+
+        return new UserInfo(document);
     }
 
     #endregion
@@ -293,6 +323,475 @@ public sealed class WorkspaceCaptchaTests
             Assert.That(
                 workspace.CurrentArticleName,
                 Is.EqualTo("Sandbox"));
+        });
+    }
+
+    #endregion
+
+    #region CAPTCHA cancellation
+
+    /// <summary>
+    /// Verifies that stopping processing clears the pending
+    /// CAPTCHA challenge without submitting another edit.
+    /// </summary>
+    [Test]
+    public async Task Stop_WhenCaptchaPending_ClearsChallenge()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreatePendingCaptchaWorkspaceAsync(operations);
+
+        workspace.StopProcessingCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.IsCaptchaPending,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.Session.Editor.IsActive,
+                Is.False);
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Is.EqualTo(
+                    "CAPTCHA verification cancelled. Edit not saved."));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that cancelling CAPTCHA verification does not
+    /// discard the editor's unsaved article text or summary.
+    /// </summary>
+    [Test]
+    public async Task Stop_WhenCaptchaPending_PreservesArticleText()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreatePendingCaptchaWorkspaceAsync(operations);
+
+        string articleText =
+            workspace.Editor.Document.CurrentText;
+
+        string summary =
+            workspace.Editor.CalculatedEditSummary;
+
+        workspace.StopProcessingCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(articleText));
+
+            Assert.That(
+                workspace.Editor.CalculatedEditSummary,
+                Is.EqualTo(summary));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.ResetCallCount,
+                Is.Zero);
+        });
+    }
+
+    #endregion
+
+    #region Editing context preservation
+
+    /// <summary>
+    /// Verifies that a CAPTCHA rejection preserves the original
+    /// wiki, authentication, page, and revision metadata.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenCaptchaRequired_PreservesOriginalEditingContext()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = editor =>
+                new CaptchaException(editor, CreateChallenge())
+        };
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        PageInfo originalPage = apiEditor.Page;
+
+        string originalApiUrl = apiEditor.ApiURL;
+        int originalUserId = apiEditor.User.Id;
+        string originalUserName = apiEditor.User.Name;
+
+        Guid originalAuthenticationSessionId =
+            apiEditor.AuthenticationSessionId;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(
+            workspace.PendingCaptchaEdit,
+            Is.Not.Null);
+
+        CaptchaEditContext context =
+            workspace.PendingCaptchaEdit!.Context;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                context.ApiUrl,
+                Is.EqualTo(originalApiUrl));
+
+            Assert.That(
+                context.UserId,
+                Is.EqualTo(originalUserId));
+
+            Assert.That(
+                context.UserName,
+                Is.EqualTo(originalUserName));
+
+            Assert.That(
+                context.AuthenticationSessionId,
+                Is.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                context.PageTitle,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                context.PageId,
+                Is.EqualTo(123L));
+
+            Assert.That(
+                context.RevisionId,
+                Is.EqualTo(456L));
+
+            Assert.That(
+                context.BaseTimestamp,
+                Is.EqualTo(originalPage.Timestamp));
+
+            Assert.That(
+                context.StartTimestamp,
+                Is.EqualTo(originalPage.TokenTimestamp));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that the original page context is captured
+    /// before the API save operation begins.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenPageContextChangesDuringRequest_PreservesOriginalContext()
+    {
+        CaptchaChallenge challenge = CreateChallenge();
+
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = editor =>
+            {
+                // Simulate the API editor losing its original
+                // page context while the save is in progress.
+                editor.Reset();
+
+                return new CaptchaException(editor, challenge);
+            }
+        };
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        PageInfo originalPage = apiEditor.Page;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(
+            workspace.PendingCaptchaEdit,
+            Is.Not.Null);
+
+        CaptchaEditContext context =
+            workspace.PendingCaptchaEdit!.Context;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                apiEditor.Page,
+                Is.Not.SameAs(originalPage));
+
+            Assert.That(
+                context.PageTitle,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                context.PageId,
+                Is.EqualTo(123L));
+
+            Assert.That(
+                context.RevisionId,
+                Is.EqualTo(456L));
+
+            Assert.That(
+                context.BaseTimestamp,
+                Is.EqualTo(originalPage.Timestamp));
+
+            Assert.That(
+                context.StartTimestamp,
+                Is.EqualTo(originalPage.TokenTimestamp));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit.Challenge,
+                Is.SameAs(challenge));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that an authentication context change during
+    /// a save does not overwrite the original captured identity.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenAuthenticationChangesDuringRequest_PreservesOriginalSessionId()
+    {
+        CaptchaChallenge challenge = CreateChallenge();
+
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = editor =>
+            {
+                // Simulate authentication renewal while the
+                // original save request is being processed.
+                editor.PrepareForLogin();
+
+                return new CaptchaException(editor, challenge);
+            }
+        };
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        Guid originalAuthenticationSessionId =
+            apiEditor.AuthenticationSessionId;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(
+            workspace.PendingCaptchaEdit,
+            Is.Not.Null);
+
+        CaptchaEditContext context =
+            workspace.PendingCaptchaEdit!.Context;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                apiEditor.AuthenticationSessionId,
+                Is.Not.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                context.AuthenticationSessionId,
+                Is.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                context.AuthenticationSessionId,
+                Is.Not.EqualTo(apiEditor.AuthenticationSessionId));
+
+            Assert.That(
+                context.PageTitle,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                context.PageId,
+                Is.EqualTo(123L));
+
+            Assert.That(
+                context.RevisionId,
+                Is.EqualTo(456L));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that a pending CAPTCHA edit retains the
+    /// authenticated user's original account identity.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenCaptchaRequired_PreservesAuthenticatedUserIdentity()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = editor =>
+                new CaptchaException(editor, CreateChallenge())
+        };
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        UserInfo authenticatedUser = CreateUserInfo();
+
+        apiEditor.ApplyRefreshedUserInfo(
+            apiEditor.User,
+            authenticatedUser);
+
+        Guid originalAuthenticationSessionId =
+            apiEditor.AuthenticationSessionId;
+
+        Assert.That(apiEditor.User.IsLoggedIn, Is.True);
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(
+            workspace.PendingCaptchaEdit,
+            Is.Not.Null);
+
+        CaptchaEditContext context =
+            workspace.PendingCaptchaEdit!.Context;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                context.UserId,
+                Is.EqualTo(123));
+
+            Assert.That(
+                context.UserName,
+                Is.EqualTo("ExampleUser"));
+
+            Assert.That(
+                context.AuthenticationSessionId,
+                Is.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that an account change during a save request
+    /// does not replace the original pending edit identity.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenAccountChangesDuringRequest_PreservesOriginalUserIdentity()
+    {
+        CaptchaChallenge challenge = CreateChallenge();
+
+        UserInfo replacementUser =
+            CreateUserInfo(456, "DifferentUser");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            SaveExceptionFactory = editor =>
+            {
+                editor.ApplyRefreshedUserInfo(
+                    editor.User,
+                    replacementUser);
+
+                return new CaptchaException(editor, challenge);
+            }
+        };
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        UserInfo originalUser =
+            CreateUserInfo(123, "ExampleUser");
+
+        apiEditor.ApplyRefreshedUserInfo(
+            apiEditor.User,
+            originalUser);
+
+        Guid originalAuthenticationSessionId =
+            apiEditor.AuthenticationSessionId;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(
+            workspace.PendingCaptchaEdit,
+            Is.Not.Null);
+
+        CaptchaEditContext context =
+            workspace.PendingCaptchaEdit!.Context;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                apiEditor.User.Id,
+                Is.EqualTo(456));
+
+            Assert.That(
+                apiEditor.User.Name,
+                Is.EqualTo("DifferentUser"));
+
+            Assert.That(
+                apiEditor.AuthenticationSessionId,
+                Is.Not.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                context.UserId,
+                Is.EqualTo(123));
+
+            Assert.That(
+                context.UserName,
+                Is.EqualTo("ExampleUser"));
+
+            Assert.That(
+                context.AuthenticationSessionId,
+                Is.EqualTo(originalAuthenticationSessionId));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
         });
     }
 
@@ -559,105 +1058,6 @@ public sealed class WorkspaceCaptchaTests
             Assert.That(
                 workspace.Editor.Document.CurrentText,
                 Is.EqualTo("Modified article text."));
-
-            Assert.That(
-                operations.SaveCallCount,
-                Is.EqualTo(1));
-
-            Assert.That(
-                operations.ResetCallCount,
-                Is.Zero);
-        });
-    }
-
-    #endregion
-
-    #region CAPTCHA cancellation
-
-    /// <summary>
-    /// Verifies that stopping processing clears the pending
-    /// CAPTCHA challenge without submitting another edit.
-    /// </summary>
-    [Test]
-    public async Task Stop_WhenCaptchaPending_ClearsChallenge()
-    {
-        FakeApiEditModernOperations operations = new();
-
-        WorkspaceViewModel workspace =
-            await CreatePendingCaptchaWorkspaceAsync(operations);
-
-        workspace.StopProcessingCommand.Execute(null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                workspace.PendingCaptchaEdit,
-                Is.Null);
-
-            Assert.That(
-                workspace.IsCaptchaPending,
-                Is.False);
-
-            Assert.That(
-                workspace.Options.IsProcessing,
-                Is.False);
-
-            Assert.That(
-                workspace.Options.IsProcessingActive,
-                Is.False);
-
-            Assert.That(
-                workspace.Session.Editor.IsActive,
-                Is.False);
-
-            Assert.That(
-                operations.SaveCallCount,
-                Is.EqualTo(1));
-
-            Assert.That(
-                workspace.ProcessingStatusMessage,
-                Is.EqualTo(
-                    "CAPTCHA verification cancelled. Edit not saved."));
-        });
-    }
-
-    /// <summary>
-    /// Verifies that cancelling CAPTCHA verification does not
-    /// discard the editor's unsaved article text or summary.
-    /// </summary>
-    [Test]
-    public async Task Stop_WhenCaptchaPending_PreservesArticleText()
-    {
-        FakeApiEditModernOperations operations = new();
-
-        WorkspaceViewModel workspace =
-            await CreatePendingCaptchaWorkspaceAsync(operations);
-
-        string articleText =
-            workspace.Editor.Document.CurrentText;
-
-        string summary =
-            workspace.Editor.CalculatedEditSummary;
-
-        workspace.StopProcessingCommand.Execute(null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                workspace.Editor.Document.CurrentText,
-                Is.EqualTo(articleText));
-
-            Assert.That(
-                workspace.Editor.CalculatedEditSummary,
-                Is.EqualTo(summary));
-
-            Assert.That(
-                workspace.CurrentArticleName,
-                Is.EqualTo("Sandbox"));
-
-            Assert.That(
-                workspace.PendingCaptchaEdit,
-                Is.Null);
 
             Assert.That(
                 operations.SaveCallCount,

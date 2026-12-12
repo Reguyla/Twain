@@ -2203,7 +2203,7 @@ public class ApiEdit : IApiEdit
     /// <exception cref="BrokenXmlException">
     /// Thrown when the response cannot be interpreted as valid page information.
     /// </exception>
-    private void InitializeOpenedPage(XmlDocument document)
+    internal void InitializeOpenedPage(XmlDocument document)
     {
         try
         {

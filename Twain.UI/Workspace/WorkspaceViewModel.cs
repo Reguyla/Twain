@@ -1965,10 +1965,25 @@ public partial class WorkspaceViewModel : ObservableObject
             const WatchOptions watch = WatchOptions.NoChange;
             const string contentModel = "wikitext";
 
+            // Capture the original editing context before submitting
+            // the edit, in case CAPTCHA verification is required.
+            ApiEdit apiEditor = Session.Editor.SynchronousEditor;
+
+            CaptchaEditContext editContext = new(
+                apiEditor.ApiURL,
+                apiEditor.User.Id,
+                apiEditor.User.Name,
+                apiEditor.AuthenticationSessionId,
+                apiEditor.Page.Title,
+                apiEditor.Page.PageID,
+                apiEditor.Page.RevisionID,
+                apiEditor.Page.Timestamp ?? string.Empty,
+                apiEditor.Page.TokenTimestamp ?? string.Empty);
+
             try
             {
                 SaveInfo saveInfo =
-                    await Session.Editor.SaveArticleAsync(
+                                await Session.Editor.SaveArticleAsync(
                         articleText,
                         finalSummary,
                         minor,
@@ -2008,7 +2023,7 @@ public partial class WorkspaceViewModel : ObservableObject
                         new Dictionary<string, string>());
 
                 PendingCaptchaEdit = new CaptchaPendingEdit(
-                    savingArticle.Name,
+                    editContext,
                     articleText,
                     finalSummary,
                     minor,

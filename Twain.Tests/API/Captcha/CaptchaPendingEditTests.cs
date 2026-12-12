@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Twain.Core.API;
@@ -8,8 +7,26 @@ using Twain.Core.API.Captcha;
 namespace Twain.Tests.API.Captcha;
 
 [TestFixture]
+[Category("Captcha")]
 public class CaptchaPendingEditTests
 {
+    #region Helpers
+
+    private static CaptchaEditContext CreateContext(
+        string pageTitle = "Example article")
+    {
+        return new CaptchaEditContext(
+            "https://example.invalid/w/api.php",
+            123,
+            "ExampleUser",
+            Guid.NewGuid(),
+            pageTitle,
+            456,
+            789,
+            "2026-12-10T12:00:00Z",
+            "2026-12-10T12:05:00Z");
+    }
+
     private static CaptchaChallenge CreateChallenge()
     {
         return new CaptchaChallenge(
@@ -21,13 +38,18 @@ public class CaptchaPendingEditTests
             });
     }
 
+    #endregion
+
+    #region Submitted edit parameters
+
     [Test]
     public void Constructor_PreservesSubmittedEditParameters()
     {
+        CaptchaEditContext context = CreateContext();
         CaptchaChallenge challenge = CreateChallenge();
 
         CaptchaPendingEdit pendingEdit = new(
-            "Example article",
+            context,
             "Original submitted article text",
             "Corrected edit summary",
             true,
@@ -37,6 +59,9 @@ public class CaptchaPendingEditTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(pendingEdit.Context,
+                Is.SameAs(context));
+
             Assert.That(pendingEdit.PageTitle,
                 Is.EqualTo("Example article"));
 
@@ -70,7 +95,7 @@ public class CaptchaPendingEditTests
             "/* History */ Corrected links and formatting ";
 
         CaptchaPendingEdit pendingEdit = new(
-            "Example article",
+            CreateContext(),
             pageText,
             summary,
             false,
@@ -92,10 +117,179 @@ public class CaptchaPendingEditTests
     }
 
     [Test]
+    public void Constructor_AllowsEmptyPageText()
+    {
+        CaptchaPendingEdit pendingEdit = new(
+            CreateContext(),
+            string.Empty,
+            "Edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            CreateChallenge());
+
+        Assert.That(pendingEdit.PageText, Is.Empty);
+    }
+
+    [Test]
+    public void Constructor_AllowsEmptySummary()
+    {
+        CaptchaPendingEdit pendingEdit = new(
+            CreateContext(),
+            "Article text",
+            string.Empty,
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            CreateChallenge());
+
+        Assert.That(pendingEdit.Summary, Is.Empty);
+    }
+
+    [Test]
+    public void Constructor_PreservesAlternativeContentModel()
+    {
+        const string pageText = "{\"example\":true}";
+
+        CaptchaPendingEdit pendingEdit = new(
+            CreateContext("Example.json"),
+            pageText,
+            "Updated JSON data",
+            false,
+            WatchOptions.NoChange,
+            "json",
+            CreateChallenge());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pendingEdit.ContentModel,
+                Is.EqualTo("json"));
+
+            Assert.That(pendingEdit.PageText,
+                Is.EqualTo(pageText));
+
+            Assert.That(pendingEdit.PageTitle,
+                Is.EqualTo("Example.json"));
+        });
+    }
+
+    #endregion
+
+    #region Editing context preservation
+
+    [Test]
+    public void Constructor_PreservesOriginalContextInstance()
+    {
+        CaptchaEditContext context = CreateContext();
+
+        CaptchaPendingEdit pendingEdit = new(
+            context,
+            "Article text",
+            "Edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            CreateChallenge());
+
+        Assert.That(
+            pendingEdit.Context,
+            Is.SameAs(context));
+    }
+
+    [Test]
+    public void Constructor_PreservesOriginalContextMetadata()
+    {
+        CaptchaEditContext context = CreateContext();
+
+        CaptchaPendingEdit pendingEdit = new(
+            context,
+            "Article text",
+            "Edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            CreateChallenge());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                pendingEdit.Context.ApiUrl,
+                Is.EqualTo(context.ApiUrl));
+
+            Assert.That(
+                pendingEdit.Context.UserId,
+                Is.EqualTo(context.UserId));
+
+            Assert.That(
+                pendingEdit.Context.UserName,
+                Is.EqualTo(context.UserName));
+
+            Assert.That(
+                pendingEdit.Context.AuthenticationSessionId,
+                Is.EqualTo(context.AuthenticationSessionId));
+
+            Assert.That(
+                pendingEdit.Context.PageTitle,
+                Is.EqualTo(context.PageTitle));
+
+            Assert.That(
+                pendingEdit.Context.PageId,
+                Is.EqualTo(context.PageId));
+
+            Assert.That(
+                pendingEdit.Context.RevisionId,
+                Is.EqualTo(context.RevisionId));
+
+            Assert.That(
+                pendingEdit.Context.BaseTimestamp,
+                Is.EqualTo(context.BaseTimestamp));
+
+            Assert.That(
+                pendingEdit.Context.StartTimestamp,
+                Is.EqualTo(context.StartTimestamp));
+        });
+    }
+
+    [TestCase("Example article")]
+    [TestCase("User:ExampleUser/Sandbox")]
+    [TestCase("Template:Example")]
+    [TestCase("Example.json")]
+    public void PageTitle_ReturnsOriginalContextPageTitle(
+        string pageTitle)
+    {
+        CaptchaEditContext context =
+            CreateContext(pageTitle);
+
+        CaptchaPendingEdit pendingEdit = new(
+            context,
+            "Article text",
+            "Edit summary",
+            false,
+            WatchOptions.NoChange,
+            "wikitext",
+            CreateChallenge());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                pendingEdit.PageTitle,
+                Is.EqualTo(pageTitle));
+
+            Assert.That(
+                pendingEdit.PageTitle,
+                Is.EqualTo(pendingEdit.Context.PageTitle));
+        });
+    }
+
+    #endregion
+
+    #region CAPTCHA challenge preservation
+
+    [Test]
     public void Constructor_PreservesChallengeParameters()
     {
         CaptchaPendingEdit pendingEdit = new(
-            "Example article",
+            CreateContext(),
             "Article text",
             "Edit summary",
             false,
@@ -117,88 +311,27 @@ public class CaptchaPendingEditTests
         });
     }
 
-    [Test]
-    public void Constructor_AllowsEmptyPageText()
-    {
-        CaptchaPendingEdit pendingEdit = new(
-            "Example article",
-            string.Empty,
-            "Edit summary",
-            false,
-            WatchOptions.NoChange,
-            "wikitext",
-            CreateChallenge());
+    #endregion
 
-        Assert.That(pendingEdit.PageText, Is.Empty);
-    }
+    #region Argument validation
 
     [Test]
-    public void Constructor_AllowsEmptySummary()
+    public void Constructor_NullContext_ThrowsArgumentNullException()
     {
-        CaptchaPendingEdit pendingEdit = new(
-            "Example article",
-            "Article text",
-            string.Empty,
-            false,
-            WatchOptions.NoChange,
-            "wikitext",
-            CreateChallenge());
+        ArgumentNullException exception =
+            Assert.Throws<ArgumentNullException>(() =>
+                new CaptchaPendingEdit(
+                    null!,
+                    "Article text",
+                    "Edit summary",
+                    false,
+                    WatchOptions.NoChange,
+                    "wikitext",
+                    CreateChallenge()));
 
-        Assert.That(pendingEdit.Summary, Is.Empty);
-    }
-
-    [Test]
-    public void Constructor_PreservesAlternativeContentModel()
-    {
-        const string pageText = "{\"example\":true}";
-
-        CaptchaPendingEdit pendingEdit = new(
-            "Example.json",
-            pageText,
-            "Updated JSON data",
-            false,
-            WatchOptions.NoChange,
-            "json",
-            CreateChallenge());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(pendingEdit.ContentModel,
-                Is.EqualTo("json"));
-
-            Assert.That(pendingEdit.PageText,
-                Is.EqualTo(pageText));
-        });
-    }
-
-    [Test]
-    public void Constructor_NullPageTitle_ThrowsArgumentNullException()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            new CaptchaPendingEdit(
-                null!,
-                "Article text",
-                "Edit summary",
-                false,
-                WatchOptions.NoChange,
-                "wikitext",
-                CreateChallenge()));
-    }
-
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_InvalidPageTitle_ThrowsArgumentException(
-        string pageTitle)
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new CaptchaPendingEdit(
-                pageTitle,
-                "Article text",
-                "Edit summary",
-                false,
-                WatchOptions.NoChange,
-                "wikitext",
-                CreateChallenge()));
+        Assert.That(
+            exception.ParamName,
+            Is.EqualTo("context"));
     }
 
     [Test]
@@ -206,7 +339,7 @@ public class CaptchaPendingEditTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new CaptchaPendingEdit(
-                "Example article",
+                CreateContext(),
                 null!,
                 "Edit summary",
                 false,
@@ -220,7 +353,7 @@ public class CaptchaPendingEditTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new CaptchaPendingEdit(
-                "Example article",
+                CreateContext(),
                 "Article text",
                 null!,
                 false,
@@ -234,7 +367,7 @@ public class CaptchaPendingEditTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new CaptchaPendingEdit(
-                "Example article",
+                CreateContext(),
                 "Article text",
                 "Edit summary",
                 false,
@@ -250,7 +383,7 @@ public class CaptchaPendingEditTests
     {
         Assert.Throws<ArgumentException>(() =>
             new CaptchaPendingEdit(
-                "Example article",
+                CreateContext(),
                 "Article text",
                 "Edit summary",
                 false,
@@ -264,7 +397,7 @@ public class CaptchaPendingEditTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new CaptchaPendingEdit(
-                "Example article",
+                CreateContext(),
                 "Article text",
                 "Edit summary",
                 false,
@@ -272,4 +405,6 @@ public class CaptchaPendingEditTests
                 "wikitext",
                 null!));
     }
+
+    #endregion
 }
