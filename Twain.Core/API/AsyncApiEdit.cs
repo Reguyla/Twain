@@ -1620,6 +1620,19 @@ public class AsyncApiEdit
     }
 
     /// <summary>
+    /// Discovers the editing capabilities advertised by
+    /// the current MediaWiki API.
+    /// </summary>
+    public Task<ApiCapabilitiesSnapshot> ResolveEditCapabilitiesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ApiCapabilitiesResolver resolver = new(ModernEditor);
+
+        return resolver.ResolveEditCapabilitiesAsync(
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Saves the current article asynchronously with optional
     /// CAPTCHA verification parameters.
     /// </summary>

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.Alerts;
 using Twain.Core.API;
+using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 using Twain.Core.Background;
 using Twain.Core.CustomModules;
@@ -456,6 +457,15 @@ public partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCaptchaPending))]
     private CaptchaPendingEdit? _pendingCaptchaEdit;
+
+    /// <summary>
+    /// Indicates whether CAPTCHA verification is currently
+    /// being submitted to the wiki.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isCaptchaRetryInProgress;
+
+    private CancellationTokenSource? _captchaRetryCancellation;
 
     /// <summary>
     /// Indicates whether the current edit requires CAPTCHA
@@ -2150,6 +2160,261 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Submits a user-provided CAPTCHA verification response
+    /// for the original pending article edit.
+    /// </summary>
+    /// <remarks>
+    /// The original article text, summary and editing context
+    /// are preserved. Verification is never retried automatically.
+    /// </remarks>
+    /// <param name="response">
+    /// The verification response supplied by the user.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the verification operation.
+    /// </param>
+    /// <returns>
+    /// The result of the protected CAPTCHA retry.
+    /// </returns>
+    public async Task<CaptchaRetryResult> RetryCaptchaAsync(
+        CaptchaResponse response,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        if (IsCaptchaRetryInProgress ||
+            Session.Editor.IsActive ||
+            _pendingSaveArticle is not null)
+        {
+            return CaptchaRetryResult.AlreadyInProgress();
+        }
+
+        CaptchaPendingEdit? pending = PendingCaptchaEdit;
+
+        if (pending is null ||
+            CurrentArticle is null ||
+            !Options.IsProcessing)
+        {
+            return CaptchaRetryResult.NoPendingEdit();
+        }
+
+        if (!ReferenceEquals(
+                pending.Challenge,
+                response.Challenge))
+        {
+            return CaptchaRetryResult.ChallengeMismatch();
+        }
+
+        Article savingArticle = CurrentArticle;
+
+        AsyncApiEdit editor = Session.Editor;
+
+        if (!string.Equals(
+                savingArticle.Name,
+                pending.PageTitle,
+                StringComparison.Ordinal))
+        {
+            return CaptchaRetryResult.InvalidContext(
+                CaptchaContextValidationResult.PageTitleChanged);
+        }
+
+        CaptchaContextValidationResult validation =
+            CaptchaContextValidator.Validate(
+                pending.Context,
+                editor.SynchronousEditor);
+
+        if (validation != CaptchaContextValidationResult.Valid)
+        {
+            ProcessingStatusMessage =
+                "The CAPTCHA editing context is no longer valid.";
+
+            return CaptchaRetryResult.InvalidContext(validation);
+        }
+
+        using CancellationTokenSource cancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+
+        _captchaRetryCancellation = cancellation;
+
+        IsCaptchaRetryInProgress = true;
+
+        _pendingSaveArticle = savingArticle;
+
+        bool saveCompleted = false;
+        bool submissionStarted = false;
+
+        try
+        {
+            cancellation.Token.ThrowIfCancellationRequested();
+
+            ProcessingStatusMessage =
+                "Checking CAPTCHA retry requirements...";
+
+            ApiCapabilitiesSnapshot capabilities =
+                await editor.ResolveEditCapabilitiesAsync(
+                    cancellation.Token);
+
+            cancellation.Token.ThrowIfCancellationRequested();
+
+            // The user may have stopped processing while
+            // capability discovery was running.
+            if (!Options.IsProcessing ||
+                !ReferenceEquals(PendingCaptchaEdit, pending) ||
+                !ReferenceEquals(CurrentArticle, savingArticle) ||
+                !ReferenceEquals(Session.Editor, editor))
+            {
+                return CaptchaRetryResult.Cancelled();
+            }
+
+            // Revalidate the editing context immediately
+            // before submitting the verification response.
+            validation = CaptchaContextValidator.Validate(
+                pending.Context,
+                editor.SynchronousEditor);
+
+            if (validation != CaptchaContextValidationResult.Valid)
+            {
+                ProcessingStatusMessage =
+                    "The CAPTCHA editing context has changed.";
+
+                return CaptchaRetryResult.InvalidContext(validation);
+            }
+
+            if (!CaptchaRetryProtection.TryCreateParameters(
+                    pending.Context,
+                    capabilities,
+                    out _))
+            {
+                ProcessingStatusMessage =
+                    "The wiki does not provide the required " +
+                    "CAPTCHA retry protection.";
+
+                return CaptchaRetryResult.Failed();
+            }
+
+            ProcessingStatusMessage =
+                "Submitting CAPTCHA verification...";
+
+            submissionStarted = true;
+
+            SaveInfo saveInfo =
+                await editor.RetryCaptchaSaveAsync(
+                    pending,
+                    response,
+                    capabilities,
+                    cancellation.Token);
+
+            // The wiki confirmed the save. Do not discard
+            // that confirmation if Stop was pressed meanwhile.
+            if (ReferenceEquals(PendingCaptchaEdit, pending))
+            {
+                PendingCaptchaEdit = null;
+            }
+
+            if (ReferenceEquals(CurrentArticle, savingArticle) &&
+                ReferenceEquals(Session.Editor, editor))
+            {
+                saveCompleted = true;
+
+                ProcessingStatusMessage =
+                    "CAPTCHA verification successful. Edit saved.";
+
+                Editor_SaveComplete(editor, saveInfo);
+            }
+
+            return CaptchaRetryResult.Saved();
+        }
+        catch (CaptchaException ex)
+        {
+            if (!Options.IsProcessing ||
+                !ReferenceEquals(CurrentArticle, savingArticle) ||
+                !ReferenceEquals(PendingCaptchaEdit, pending) ||
+                !ReferenceEquals(Session.Editor, editor))
+            {
+                return CaptchaRetryResult.Cancelled();
+            }
+
+            if (ex.Challenge is not null)
+            {
+                PendingCaptchaEdit =
+                    pending.WithChallenge(ex.Challenge);
+
+                ProcessingStatusMessage =
+                    "CAPTCHA verification was rejected. " +
+                    "Another challenge is required.";
+
+                return CaptchaRetryResult.VerificationRequired(
+                    ex.Challenge);
+            }
+
+            // No replacement challenge was provided.
+            // Do not allow the previous response to be reused.
+            StopProcessing();
+
+            ProcessingStatusMessage =
+                "CAPTCHA verification was rejected without " +
+                "a replacement challenge. Processing stopped.";
+
+            return CaptchaRetryResult.VerificationRequired();
+        }
+        catch (OperationCanceledException)
+        {
+            if (submissionStarted)
+            {
+                // Cancellation during submission does not prove
+                // that the server failed to save the edit.
+                StopProcessing();
+
+                ProcessingStatusMessage =
+                    "CAPTCHA submission cancelled. " +
+                    "The save result could not be confirmed.";
+            }
+            else if (ReferenceEquals(PendingCaptchaEdit, pending))
+            {
+                ProcessingStatusMessage =
+                    "CAPTCHA verification cancelled. Processing paused.";
+            }
+
+            return CaptchaRetryResult.Cancelled();
+        }
+        catch (Exception)
+        {
+            if (submissionStarted)
+            {
+                // The response may have been consumed, or the
+                // server may have saved before communication failed.
+                StopProcessing();
+
+                ProcessingStatusMessage =
+                    "CAPTCHA submission failed. " +
+                    "The save result could not be confirmed.";
+            }
+            else if (ReferenceEquals(PendingCaptchaEdit, pending))
+            {
+                ProcessingStatusMessage =
+                    "Unable to check CAPTCHA retry requirements. " +
+                    "Processing paused.";
+            }
+
+            return CaptchaRetryResult.Failed();
+        }
+        finally
+        {
+            if (!saveCompleted &&
+                ReferenceEquals(_pendingSaveArticle, savingArticle))
+            {
+                _pendingSaveArticle = null;
+                _pendingSaveOperationId = 0;
+            }
+
+            _captchaRetryCancellation = null;
+
+            IsCaptchaRetryInProgress = false;
+        }
+    }
+
+    /// <summary>
     /// Suspends automated article processing while retaining
     /// the current article and its pending CAPTCHA challenge.
     /// </summary>
@@ -2179,12 +2444,17 @@ public partial class WorkspaceViewModel : ObservableObject
     [RelayCommand]
     private void StopProcessing()
     {
+        // Cancel an active CAPTCHA verification operation.
+        // The retry method owns the cancellation source.
+        _captchaRetryCancellation?.Cancel();
+
         if (IsCaptchaPending)
         {
             PendingCaptchaEdit = null;
 
-            ProcessingStatusMessage =
-                "CAPTCHA verification cancelled. Edit not saved.";
+            ProcessingStatusMessage = IsCaptchaRetryInProgress
+                ? "CAPTCHA verification cancellation requested."
+                : "CAPTCHA verification cancelled. Edit not saved.";
         }
 
         if (!Options.IsProcessing &&

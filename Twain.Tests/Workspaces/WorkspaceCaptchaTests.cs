@@ -173,6 +173,169 @@ public sealed class WorkspaceCaptchaTests
         return new UserInfo(document);
     }
 
+    private const string RetryCapabilitiesResponse =
+    """
+    {
+        "paraminfo": {
+            "modules": [
+                {
+                    "name": "main",
+                    "path": "main",
+                    "parameters": [
+                        { "name": "assert" },
+                        { "name": "assertuser" }
+                    ]
+                },
+                {
+                    "name": "edit",
+                    "path": "edit",
+                    "parameters": [
+                        { "name": "baserevid" },
+                        { "name": "starttimestamp" },
+                        { "name": "createonly" },
+                        { "name": "nocreate" },
+                        { "name": "captchaid" },
+                        { "name": "captchaword" }
+                    ]
+                }
+            ]
+        }
+    }
+    """;
+
+    private static async Task<WorkspaceViewModel>
+        CreateRetryWorkspaceAsync(
+            FakeApiEditModernOperations operations)
+    {
+        WorkspaceViewModel workspace =
+            CreateWorkspace(operations);
+
+        ApiEdit editor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        XmlDocument userDocument = new();
+
+        userDocument.LoadXml(
+            """
+        <api>
+          <query>
+            <userinfo id="123" name="ExampleUser">
+              <groups>
+                <g>user</g>
+              </groups>
+              <rights>
+                <r>edit</r>
+              </rights>
+            </userinfo>
+          </query>
+        </api>
+        """);
+
+        editor.ApplyRefreshedUserInfo(
+            editor.User,
+            new UserInfo(userDocument));
+
+        XmlDocument pageDocument = new();
+
+        pageDocument.LoadXml(
+            """
+        <api curtimestamp="2026-12-10T12:00:00Z">
+          <query>
+            <tokens csrftoken="test-token" />
+            <pages>
+              <page pageid="123"
+                    ns="0"
+                    title="Sandbox"
+                    lastrevid="456">
+                <protection />
+                <revisions>
+                  <rev revid="456"
+                       timestamp="2026-12-10T11:00:00Z">Original article text.</rev>
+                </revisions>
+              </page>
+            </pages>
+          </query>
+        </api>
+        """);
+
+        editor.InitializeOpenedPage(pageDocument);
+
+        workspace.InitializeOpenedArticle(editor.Page);
+
+        workspace.Options.IsProcessing = true;
+        workspace.Options.IsProcessingActive = false;
+
+        workspace.BotSettings.SuppressUsingTwain = true;
+
+        workspace.Editor.Document.CurrentText =
+            "Modified article text.";
+
+        workspace.Editor.CalculatedEditSummary =
+            "Example edit summary";
+
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "challenge-123",
+                ["question"] = "What is two plus two?"
+            });
+
+        operations.SaveExceptionFactory =
+            apiEditor => new CaptchaException(
+                apiEditor,
+                challenge);
+
+        operations.HttpGetResult =
+            RetryCapabilitiesResponse;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(workspace.PendingCaptchaEdit, Is.Not.Null);
+
+        Assert.That(
+            CaptchaContextValidator.Validate(
+                workspace.PendingCaptchaEdit!.Context,
+                editor),
+            Is.EqualTo(CaptchaContextValidationResult.Valid));
+
+        return workspace;
+    }
+
+    private static CaptchaResponse CreateRetryResponse(
+        CaptchaChallenge challenge)
+    {
+        return new CaptchaResponse(
+            challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = challenge.Id,
+                ["captchaword"] = "4"
+            });
+    }
+
+    /// <summary>
+    /// Creates a simulated successful MediaWiki edit response.
+    /// </summary>
+    private static SaveInfo CreateSuccessfulSaveInfo()
+    {
+        XmlDocument document = new();
+
+        document.LoadXml(
+            """
+        <api>
+          <edit result="Success"
+                pageid="123"
+                title="Sandbox"
+                oldrevid="456"
+                newrevid="457"
+                newtimestamp="2026-12-10T12:01:00Z" />
+        </api>
+        """);
+
+        return new SaveInfo(document);
+    }
+
     #endregion
 
     #region Initialization
@@ -1068,6 +1231,905 @@ public sealed class WorkspaceCaptchaTests
                 Is.Zero);
         });
     }
+    #endregion
 
+    #region CAPTCHA retry workflow
+
+    [Test]
+    public async Task Retry_WhenNoPendingEdit_ReturnsNoPendingEdit()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            CreateWorkspace(operations);
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(CreateChallenge()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.NoPendingEdit));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenChallengeDoesNotMatch_RejectsResponse()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(CreateChallenge()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.ChallengeMismatch));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenAuthenticationChanges_RejectsResponse()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        workspace.Session.Editor.SynchronousEditor
+            .PrepareForLogin();
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.InvalidContext));
+
+            Assert.That(
+                result.ValidationResult,
+                Is.EqualTo(
+                    CaptchaContextValidationResult
+                        .AuthenticationSessionChanged));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenPageContextChanges_RejectsResponse()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        workspace.Session.Editor.SynchronousEditor.Reset();
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.InvalidContext));
+
+            Assert.That(
+                result.ValidationResult,
+                Is.EqualTo(
+                    CaptchaContextValidationResult
+                        .PageNotOpenForEditing));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenCapabilitiesUnavailable_PreventsSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        operations.HttpGetResult =
+            """
+        {
+            "paraminfo": {
+                "modules": []
+            }
+        }
+        """;
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Failed));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenRejected_PreservesEditAndReplacesChallenge()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit original =
+            workspace.PendingCaptchaEdit!;
+
+        CaptchaChallenge replacement = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "replacement-456",
+                ["question"] = "What is three plus three?"
+            });
+
+        operations.RetryCaptchaSaveExceptionFactory =
+            editor => new CaptchaException(
+                editor,
+                replacement);
+
+        CaptchaResponse response =
+            CreateRetryResponse(original.Challenge);
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(response);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(
+                    CaptchaRetryStatus.VerificationRequired));
+
+            Assert.That(
+                result.ReplacementChallenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                pending.Challenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                pending.Context,
+                Is.SameAs(original.Context));
+
+            Assert.That(
+                pending.PageText,
+                Is.EqualTo(original.PageText));
+
+            Assert.That(
+                pending.Summary,
+                Is.EqualTo(original.Summary));
+
+            Assert.That(
+                pending.Minor,
+                Is.EqualTo(original.Minor));
+
+            Assert.That(
+                pending.Watch,
+                Is.EqualTo(original.Watch));
+
+            Assert.That(
+                pending.ContentModel,
+                Is.EqualTo(original.ContentModel));
+
+            Assert.That(
+                operations.RetryCaptchaSavePendingEdit,
+                Is.SameAs(original));
+
+            Assert.That(
+                operations.RetryCaptchaSaveResponse,
+                Is.SameAs(response));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.True);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenRejectedWithoutReplacement_StopsProcessing()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        operations.RetryCaptchaSaveExceptionFactory =
+            editor => new CaptchaException(editor);
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(
+                    CaptchaRetryStatus.VerificationRequired));
+
+            Assert.That(
+                result.ReplacementChallenge,
+                Is.Null);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Retry_PreCancelled_PreservesPendingEdit()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        using CancellationTokenSource cancellation = new();
+
+        cancellation.Cancel();
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge),
+                cancellation.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Cancelled));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.True);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenCapabilityDiscoveryFails_PreservesPendingEdit()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        operations.HttpGetHandler =
+            (_, _, _) => throw new InvalidOperationException(
+                "Simulated capability discovery failure.");
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Failed));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.True);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Retry_WhenSubmissionFails_StopsAndPreservesArticle()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        operations.RetryCaptchaSaveExceptionFactory =
+            _ => new InvalidOperationException(
+                "Simulated submission failure.");
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Failed));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("could not be confirmed"));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that another CAPTCHA response cannot be submitted
+    /// while an existing verification operation is running.
+    /// </summary>
+    [Test]
+    public async Task Retry_WhenAlreadyInProgress_PreventsDuplicateSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        CaptchaResponse response =
+            CreateRetryResponse(pending.Challenge);
+
+        TaskCompletionSource<bool> entered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using ManualResetEventSlim release = new(false);
+
+        CaptchaChallenge replacement = CreateChallenge();
+
+        operations.RetryCaptchaSaveExceptionFactory = editor =>
+        {
+            entered.TrySetResult(true);
+
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                return new TimeoutException(
+                    "The test did not release the CAPTCHA submission.");
+            }
+
+            return new CaptchaException(editor, replacement);
+        };
+
+        Task<CaptchaRetryResult> firstRetry =
+            workspace.RetryCaptchaAsync(response);
+
+        try
+        {
+            await entered.Task.WaitAsync(
+                TimeSpan.FromSeconds(10));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.True);
+
+            CaptchaRetryResult duplicateResult =
+                await workspace.RetryCaptchaAsync(response);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    duplicateResult.Status,
+                    Is.EqualTo(
+                        CaptchaRetryStatus.AlreadyInProgress));
+
+                Assert.That(
+                    operations.RetryCaptchaSaveCallCount,
+                    Is.EqualTo(1));
+
+                Assert.That(
+                    operations.HttpGetCallCount,
+                    Is.EqualTo(1));
+
+                Assert.That(
+                    workspace.PendingCaptchaEdit,
+                    Is.SameAs(pending));
+            });
+        }
+        finally
+        {
+            release.Set();
+
+            await firstRetry.WaitAsync(
+                TimeSpan.FromSeconds(10));
+        }
+
+        CaptchaRetryResult firstResult = await firstRetry;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                firstResult.Status,
+                Is.EqualTo(
+                    CaptchaRetryStatus.VerificationRequired));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit!.Challenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that cancelling an active CAPTCHA submission
+    /// stops processing without discarding the article or
+    /// incorrectly reporting that the edit was not saved.
+    /// </summary>
+    [Test]
+    public async Task Retry_WhenCancelledDuringSubmission_PreservesArticle()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        string originalSummary =
+            workspace.Editor.CalculatedEditSummary;
+
+        var originalEditCount = workspace.TotalEdits;
+
+        using CancellationTokenSource cancellation = new();
+
+        TaskCompletionSource<bool> entered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        operations.RetryCaptchaSaveExceptionFactory = _ =>
+        {
+            entered.TrySetResult(true);
+
+            CancellationToken token =
+                operations.RetryCaptchaSaveCancellationToken;
+
+            if (!token.WaitHandle.WaitOne(
+                    TimeSpan.FromSeconds(10)))
+            {
+                return new TimeoutException(
+                    "The test did not cancel the CAPTCHA submission.");
+            }
+
+            return new OperationCanceledException(token);
+        };
+
+        Task<CaptchaRetryResult> retry =
+            workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge),
+                cancellation.Token);
+
+        try
+        {
+            await entered.Task.WaitAsync(
+                TimeSpan.FromSeconds(10));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.True);
+        }
+        finally
+        {
+            cancellation.Cancel();
+
+            await retry.WaitAsync(
+                TimeSpan.FromSeconds(10));
+        }
+
+        CaptchaRetryResult result = await retry;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Cancelled));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessingActive,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.Editor.CalculatedEditSummary,
+                Is.EqualTo(originalSummary));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.TotalEdits,
+                Is.EqualTo(originalEditCount));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("could not be confirmed"));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that stopping article processing cancels an
+    /// active CAPTCHA submission and preserves the article.
+    /// </summary>
+    [Test]
+    public async Task Stop_WhenCaptchaRetryInProgress_CancelsSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        TaskCompletionSource<bool> entered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        operations.RetryCaptchaSaveExceptionFactory = _ =>
+        {
+            entered.TrySetResult(true);
+
+            CancellationToken token =
+                operations.RetryCaptchaSaveCancellationToken;
+
+            if (!token.WaitHandle.WaitOne(
+                    TimeSpan.FromSeconds(10)))
+            {
+                return new TimeoutException(
+                    "Stop did not cancel the CAPTCHA submission.");
+            }
+
+            return new OperationCanceledException(token);
+        };
+
+        Task<CaptchaRetryResult> retry =
+            workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        try
+        {
+            await entered.Task.WaitAsync(
+                TimeSpan.FromSeconds(10));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.True);
+        }
+        finally
+        {
+            workspace.StopProcessingCommand.Execute(null);
+
+            await retry.WaitAsync(
+                TimeSpan.FromSeconds(10));
+        }
+
+        CaptchaRetryResult result = await retry;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Cancelled));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCancellationToken
+                    .IsCancellationRequested,
+                Is.True);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsProcessing,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that successful CAPTCHA verification submits
+    /// the original pending edit and clears the challenge.
+    /// </summary>
+    [Test]
+    public async Task Retry_WhenSuccessful_CompletesPendingEdit()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        CaptchaResponse response =
+            CreateRetryResponse(pending.Challenge);
+
+        SaveInfo saveInfo =
+            CreateSuccessfulSaveInfo();
+
+        operations.RetryCaptchaSaveResult = saveInfo;
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(response);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Saved));
+
+            Assert.That(
+                result.IsSaved,
+                Is.True);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.IsCaptchaPending,
+                Is.False);
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.RetryCaptchaSavePendingEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                operations.RetryCaptchaSaveResponse,
+                Is.SameAs(response));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.Session.Editor.IsActive,
+                Is.False);
+        });
+    }
     #endregion
 }
