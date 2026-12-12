@@ -156,9 +156,15 @@ public partial class Parsers
             articleText = WikiRegexes.DisambigsGeneral.Replace(articleText, string.Empty).Trim();
         }
 
-        // do orphan tagging before template analysis for categorization tags
+        // Do orphan tagging before template analysis for categorization tags.
         if (!Variables.IsWikia)
-            articleText = TagOrphans(articleText, articleTitle, restrictOrphanTagging);
+        {
+            articleText = TagOrphans(
+                articleText,
+                articleTitle,
+                restrictOrphanTagging,
+                session);
+        }
 
         articleText = TagRefsIbid(articleText);
 
@@ -825,13 +831,6 @@ public partial class Parsers
         return RegularCategories(articleText, true);
     }
 
-    private static readonly WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider WlhProv =
-        new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(MinIncomingLinksToBeConsideredAnOrphan)
-        {
-            ForceQueryLimit = "10",
-            Limit = 10
-        };
-
     private const int MinIncomingLinksToBeConsideredAnOrphan = 3;
     private static readonly Regex Rq = Tools.NestedTemplateRegex("Rq");
     private static readonly Regex OtherNonOrphanPageTemplates = Tools.NestedTemplateRegex("List of lists");
@@ -845,7 +844,11 @@ public partial class Parsers
     /// <param name="articleTitle">Title of the article</param>
     /// <param name="restrictOrphanTagging">Whether to restrict the addition of the orphan tag to pages with zero incoming links only.</param>
     /// <returns>The updated article text</returns>
-    private string TagOrphans(string articleText, string articleTitle, bool restrictOrphanTagging)
+    private string TagOrphans(
+        string articleText,
+        string articleTitle,
+        bool restrictOrphanTagging,
+        Session? session)
     {
         // check if not orphaned
         bool orphaned, orphaned2;
@@ -858,18 +861,38 @@ public partial class Parsers
         {
             try
             {
-                incomingLinks = WlhProv.MakeList(Namespace.Article, articleTitle).Count;
-                orphaned = (incomingLinks < MinIncomingLinksToBeConsideredAnOrphan);
+                var provider =
+                    new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
+                        MinIncomingLinksToBeConsideredAnOrphan)
+                    {
+                        ForceQueryLimit = "10",
+                        Limit = 10
+                    };
+
+                if (session is not null)
+                {
+                    provider.SetSession(session);
+                }
+
+                incomingLinks = provider.MakeList(
+                    Namespace.Article,
+                    articleTitle).Count;
+
+                orphaned =
+                    incomingLinks < MinIncomingLinksToBeConsideredAnOrphan;
+
                 orphaned2 = restrictOrphanTagging
-                    ? (incomingLinks == 0)
+                    ? incomingLinks == 0
                     : orphaned;
             }
             catch (Exception ex)
             {
-                // don't mark as orphan in case of exception
-                orphaned = orphaned2 = false;
+                // Preserve existing orphan tagging when incoming
+                // link information cannot be retrieved.
                 ErrorHandler.CurrentPage = articleTitle;
                 ErrorHandler.HandleException(ex);
+
+                return articleText;
             }
         }
 
