@@ -144,14 +144,17 @@ public static class UserSettingsHelper
     public static ProjectSettingsState GetProjectSettingsState(
         ProjectEnum project)
     {
+        ProjectDefinition definition =
+            ProjectDefinition.Get(project);
+
         return new ProjectSettingsState(
-            SupportsLanguageSelection(project),
+            definition.SupportsLanguageSelection,
             GetLanguagesForProject(project),
-            UsesCustomProjectControls(project),
-            SupportsCustomConnectionSettings(project),
-            RequiresHttps(project),
-            RequiresCustomProject(project),
-            GetProjectPostfix(project));
+            definition.UsesCustomProjectControls,
+            definition.SupportsCustomConnectionSettings,
+            definition.RequiresHttps,
+            definition.RequiresCustomProject,
+            definition.ProjectPostfix);
     }
 
     /// <summary>
@@ -200,10 +203,8 @@ public static class UserSettingsHelper
     public static bool UsesCustomProjectControls(
         ProjectEnum project)
     {
-        return project == ProjectEnum.custom ||
-               project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom ||
-               project == ProjectEnum.miraheze;
+        return ProjectDefinition.Get(project)
+            .UsesCustomProjectControls;
     }
 
     /// <summary>
@@ -221,9 +222,8 @@ public static class UserSettingsHelper
     public static bool RequiresHttps(
         ProjectEnum project)
     {
-        return project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom ||
-               project == ProjectEnum.miraheze;
+        return ProjectDefinition.Get(project)
+            .RequiresHttps;
     }
 
     /// <summary>
@@ -232,10 +232,8 @@ public static class UserSettingsHelper
     public static bool RequiresCustomProject(
         ProjectEnum project)
     {
-        return project == ProjectEnum.custom ||
-               project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom ||
-               project == ProjectEnum.miraheze;
+        return ProjectDefinition.Get(project)
+            .RequiresCustomProject;
     }
 
     /// <summary>
@@ -327,7 +325,8 @@ public static class UserSettingsHelper
     public static bool SupportsLanguageSelection(
         ProjectEnum project)
     {
-        return project < ProjectEnum.species;
+        return ProjectDefinition.Get(project)
+            .SupportsLanguageSelection;
     }
 
     /// <summary>
@@ -344,13 +343,8 @@ public static class UserSettingsHelper
     public static string GetProjectPostfix(
         ProjectEnum project)
     {
-        return project switch
-        {
-            ProjectEnum.wikia => ".wikia.com",
-            ProjectEnum.fandom => ".fandom.com",
-            ProjectEnum.miraheze => ".miraheze.org",
-            _ => string.Empty
-        };
+        return ProjectDefinition.Get(project)
+            .ProjectPostfix;
     }
 
     /// <summary>

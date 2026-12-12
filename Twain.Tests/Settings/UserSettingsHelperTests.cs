@@ -135,4 +135,47 @@ public class UserSettingsHelperTests
 
         Assert.That(result, Is.EqualTo("example.org/w/"));
     }
+
+    [Test]
+    public void ProjectHelpers_MatchCentralizedProjectSettings()
+    {
+        foreach (ProjectEnum project in Enum.GetValues<ProjectEnum>())
+        {
+            var state =
+                UserSettingsHelper.GetProjectSettingsState(project);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    UserSettingsHelper.SupportsLanguageSelection(project),
+                    Is.EqualTo(state.SupportsLanguageSelection),
+                    project.ToString());
+
+                Assert.That(
+                    UserSettingsHelper.UsesCustomProjectControls(project),
+                    Is.EqualTo(state.UsesCustomProjectControls),
+                    project.ToString());
+
+                Assert.That(
+                    UserSettingsHelper.SupportsCustomConnectionSettings(project),
+                    Is.EqualTo(state.SupportsCustomConnectionSettings),
+                    project.ToString());
+
+                Assert.That(
+                    UserSettingsHelper.RequiresHttps(project),
+                    Is.EqualTo(state.RequiresHttps),
+                    project.ToString());
+
+                Assert.That(
+                    UserSettingsHelper.RequiresCustomProject(project),
+                    Is.EqualTo(state.RequiresCustomProject),
+                    project.ToString());
+
+                Assert.That(
+                    UserSettingsHelper.GetProjectPostfix(project),
+                    Is.EqualTo(state.ProjectPostfix),
+                    project.ToString());
+            });
+        }
+    }
 }
