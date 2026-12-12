@@ -996,7 +996,7 @@ public sealed class UpdateWorkflowTests
     [TestCase((string)null)]
     [TestCase("")]
     [TestCase(" \t\r\n")]
-    public async Task CheckForUpdates_MissingReleaseNotes_AllowsInstallation(string notes)
+    public async Task CheckForUpdates_MissingReleaseNotes_AllowsInstallation(string? notes)
     {
         var service = new TestUpdateService
         {

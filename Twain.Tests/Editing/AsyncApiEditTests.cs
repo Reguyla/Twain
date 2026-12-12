@@ -145,7 +145,7 @@ public sealed class AsyncApiEditTests
     [TestCase(true, "   ")]
     public void QueryAsync_WhenParametersAreInvalid_Throws(
         bool useJson,
-        string parameters)
+        string? parameters)
     {
         FakeApiEditModernOperations operations = new();
 
