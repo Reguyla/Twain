@@ -202,7 +202,8 @@ public static class UserSettingsHelper
     {
         return project == ProjectEnum.custom ||
                project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom;
+               project == ProjectEnum.fandom ||
+               project == ProjectEnum.miraheze;
     }
 
     /// <summary>
@@ -221,7 +222,8 @@ public static class UserSettingsHelper
         ProjectEnum project)
     {
         return project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom;
+               project == ProjectEnum.fandom ||
+               project == ProjectEnum.miraheze;
     }
 
     /// <summary>
@@ -232,7 +234,8 @@ public static class UserSettingsHelper
     {
         return project == ProjectEnum.custom ||
                project == ProjectEnum.wikia ||
-               project == ProjectEnum.fandom;
+               project == ProjectEnum.fandom ||
+               project == ProjectEnum.miraheze;
     }
 
     /// <summary>
@@ -345,6 +348,7 @@ public static class UserSettingsHelper
         {
             ProjectEnum.wikia => ".wikia.com",
             ProjectEnum.fandom => ".fandom.com",
+            ProjectEnum.miraheze => ".miraheze.org",
             _ => string.Empty
         };
     }

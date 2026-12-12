@@ -895,7 +895,8 @@ public class Session
                 "[a-z-]*uca-");
 
         if (Variables.IsCustomProject ||
-            Variables.IsWikia)
+            Variables.IsWikia ||
+            Variables.IsMiraheze)
         {
             Variables.LangCode = Site.Language;
         }

@@ -197,11 +197,14 @@ public partial class UserSettingsWindow : Avalonia.Controls.Window
 
     /// <summary>
     /// Populates selectors whose available values are fixed by the application.
+    /// Custom is always displayed as the final project option.
     /// </summary>
     private void InitializeSelectors()
     {
         ProjectComboBox.ItemsSource =
-            Enum.GetValues<ProjectEnum>();
+            Enum.GetValues<ProjectEnum>()
+                .OrderBy(item => item == ProjectEnum.custom)
+                .ToArray();
 
         CurrentArticleListMode[] articleListModes =
             Enum.GetValues<CurrentArticleListMode>();
@@ -218,8 +221,8 @@ public partial class UserSettingsWindow : Avalonia.Controls.Window
         OnLoadComboBox.ItemsSource =
             new[]
             {
-                "Show changes",
-                "Show preview"
+            "Show changes",
+            "Show preview"
             };
     }
 

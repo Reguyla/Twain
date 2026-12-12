@@ -53,7 +53,8 @@ public enum ProjectEnum
     incubator,
     wikia,
     fandom,
-    custom
+    custom,
+    miraheze
 }
 
 // TODO: Gradually replace mutable global state in Variables with focused,
@@ -419,6 +420,13 @@ public static partial class Variables
     public static bool IsWikia =>
         Project == ProjectEnum.wikia ||
         Project == ProjectEnum.fandom;
+
+    /// <summary>
+    /// Gets a value indicating whether the current wiki
+    /// is configured as a Miraheze-hosted project.
+    /// </summary>
+    public static bool IsMiraheze =>
+        Project == ProjectEnum.miraheze;
 
     /// <summary>
     /// Gets the custom project script path, or an empty string when the current
@@ -1187,6 +1195,17 @@ public static partial class Variables
                     ".fandom.com";
 
                 URLEnd = "/";
+                break;
+
+            case ProjectEnum.miraheze:
+                URL =
+                    "https://" +
+                    customProject +
+                    ".miraheze.org";
+
+                URLEnd = "/w/";
+                LangCode = "en";
+                Protocol = "https://";
                 break;
 
             case ProjectEnum.custom:

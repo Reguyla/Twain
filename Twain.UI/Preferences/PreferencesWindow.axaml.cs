@@ -488,12 +488,15 @@ public partial class PreferencesWindow : UserControl
 
     /// <summary>
     /// Populates the project selector and selects the supplied project.
+    /// Custom is always displayed as the final option.
     /// </summary>
     private void InitializeProjectSelection(
         ProjectEnum project)
     {
         ProjectComboBox.ItemsSource =
-            Enum.GetValues<ProjectEnum>();
+            Enum.GetValues<ProjectEnum>()
+                .OrderBy(item => item == ProjectEnum.custom)
+                .ToArray();
 
         ProjectComboBox.SelectedItem =
             project;
