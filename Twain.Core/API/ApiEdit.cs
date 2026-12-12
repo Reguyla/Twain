@@ -19,6 +19,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Xml;
+using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 using Twain.Core.Controls;
 using Twain.Core.Versioning;
@@ -2373,6 +2374,170 @@ public class ApiEdit : IApiEdit
         Reset();
 
         return new SaveInfo(xml);
+    }
+
+    /// <summary>
+    /// Retries a pending edit using a CAPTCHA verification
+    /// response and server-side editing context protection.
+    /// </summary>
+    /// <param name="pendingEdit">
+    /// The original edit preserved after CAPTCHA rejection.
+    /// </param>
+    /// <param name="captchaResponse">
+    /// The verification response for the pending challenge.
+    /// </param>
+    /// <param name="capabilities">
+    /// The capabilities advertised by the target API.
+    /// </param>
+    /// <returns>
+    /// Information returned after a successful save.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the challenge or editing context has
+    /// changed, or required retry protection is unavailable.
+    /// </exception>
+    internal SaveInfo RetryCaptchaSave(
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities)
+    {
+        BuildCaptchaRetryRequest(
+            pendingEdit,
+            captchaResponse,
+            capabilities,
+            out Dictionary<string, string> get,
+            out Dictionary<string, string> post);
+
+        string result = HttpPost(
+            get,
+            post,
+            ActionOptions.All);
+
+        XmlDocument xml =
+            CheckForErrors(result, "edit");
+
+        Reset();
+
+        return new SaveInfo(xml);
+    }
+
+    /// <summary>
+    /// Validates a pending CAPTCHA edit and constructs
+    /// its protected API request parameters.
+    /// </summary>
+    /// <remarks>
+    /// This method performs no network requests and does
+    /// not modify the current editing context.
+    /// </remarks>
+    /// <param name="pendingEdit">
+    /// The original pending edit.
+    /// </param>
+    /// <param name="captchaResponse">
+    /// The response to the current CAPTCHA challenge.
+    /// </param>
+    /// <param name="capabilities">
+    /// The capabilities advertised by the target API.
+    /// </param>
+    /// <param name="get">
+    /// The resulting query parameters.
+    /// </param>
+    /// <param name="post">
+    /// The resulting form parameters.
+    /// </param>
+    internal void BuildCaptchaRetryRequest(
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
+        out Dictionary<string, string> get,
+        out Dictionary<string, string> post)
+    {
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+        ArgumentNullException.ThrowIfNull(captchaResponse);
+        ArgumentNullException.ThrowIfNull(capabilities);
+
+        if (!ReferenceEquals(
+                pendingEdit.Challenge,
+                captchaResponse.Challenge))
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA response does not match " +
+                "the pending challenge.");
+        }
+
+        CaptchaContextValidationResult validation =
+            CaptchaContextValidator.Validate(
+                pendingEdit.Context,
+                this);
+
+        if (validation != CaptchaContextValidationResult.Valid)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA editing context is no longer valid: " +
+                validation);
+        }
+
+        if (!CaptchaRetryProtection.TryCreateParameters(
+                pendingEdit.Context,
+                capabilities,
+                out var protection) ||
+            protection is null)
+        {
+            throw new InvalidOperationException(
+                "The required CAPTCHA retry protection " +
+                "is unavailable.");
+        }
+
+        if (string.IsNullOrEmpty(pendingEdit.PageText) &&
+            !Page.Exists)
+        {
+            throw new ArgumentException(
+                "Can't save empty pages.",
+                nameof(pendingEdit));
+        }
+
+        string pageText =
+            Tools.ConvertFromLocalLineEndings(
+                pendingEdit.PageText);
+
+        get = BuildSaveQueryParameters(
+            pendingEdit.Minor,
+            pendingEdit.Watch);
+
+        post = BuildSavePostParameters(
+            pageText,
+            pendingEdit.Summary,
+            pendingEdit.ContentModel);
+
+        // Preserve the original target title.
+        get["title"] = pendingEdit.Context.PageTitle;
+
+        // Protected retries use revision-based conflict
+        // detection or new-page creation protection.
+        post.Remove("basetimestamp");
+
+        // Replace the live start timestamp with the
+        // timestamp captured before the original save.
+        post.Remove("starttimestamp");
+
+        foreach (KeyValuePair<string, string> parameter
+            in protection)
+        {
+            if (get.ContainsKey(parameter.Key) ||
+                post.ContainsKey(parameter.Key))
+            {
+                throw new InvalidOperationException(
+                    "A CAPTCHA retry protection parameter " +
+                    "conflicts with an existing request parameter.");
+            }
+
+            post.Add(
+                parameter.Key,
+                parameter.Value);
+        }
+
+        ApplyCaptchaResponse(
+            post,
+            captchaResponse);
     }
 
     /// <summary>
