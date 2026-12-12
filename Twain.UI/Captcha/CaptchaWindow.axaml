@@ -2,13 +2,16 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:captcha="using:Twain.UI.Captcha"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
     x:Class="Twain.UI.Captcha.CaptchaWindow"
     x:DataType="captcha:CaptchaViewModel"
     Title="CAPTCHA Verification"
-    Width="520"
-    Height="380"
-    MinWidth="440"
-    MinHeight="340"
+    Width="620"
+    Height="540"
+    MinWidth="480"
+    MinHeight="380"
     WindowStartupLocation="CenterOwner"
     CanResize="True">
 
@@ -71,37 +74,89 @@
 
         <!-- Verification controls -->
 
-        <ScrollViewer Grid.Row="2">
+        <Grid Grid.Row="2">
 
-            <Panel>
+        <!-- SimpleCaptcha, QuestyCaptcha and FancyCaptcha -->
 
-                <!-- SimpleCaptcha and QuestyCaptcha -->
+        <ScrollViewer
+            IsVisible="{Binding IsManualAnswerChallenge}">
+
+            <StackPanel Spacing="10">
+
+                <TextBlock
+                    Text="{Binding Question}"
+                    IsVisible="{Binding IsQuestionChallenge}"
+                    FontSize="16"
+                    FontWeight="Medium"
+                    TextWrapping="Wrap" />
+
+                <!-- FancyCaptcha image -->
 
                 <StackPanel
-                    IsVisible="{Binding IsQuestionChallenge}"
+                    IsVisible="{Binding IsImageChallenge}"
                     Spacing="10">
 
                     <TextBlock
-                        Text="{Binding Question}"
-                        FontSize="16"
-                        FontWeight="Medium"
+                        Text="Enter the characters shown in the image."
                         TextWrapping="Wrap" />
 
-                    <TextBlock Text="Your answer:" />
+                    <Border
+                        Background="White"
+                        CornerRadius="4"
+                        Padding="12"
+                        MinHeight="100"
+                        HorizontalAlignment="Stretch">
 
-                    <TextBox
-                        x:Name="AnswerTextBox"
-                        Text="{Binding Answer, Mode=TwoWay}"
-                        Watermark="Enter your answer"
-                        IsEnabled="{Binding !IsSubmitting}" />
+                        <Image
+                            x:Name="CaptchaImage"
+                            MaxHeight="180"
+                            Stretch="Uniform"
+                            HorizontalAlignment="Center" />
+
+                    </Border>
 
                 </StackPanel>
 
-                <!-- Unsupported provider fallback -->
+                <TextBlock Text="Your answer:" />
 
-                <StackPanel
-                    IsVisible="{Binding IsUnsupportedChallenge}"
-                    Spacing="10">
+                <TextBox
+                    x:Name="AnswerTextBox"
+                    Text="{Binding Answer, Mode=TwoWay}"
+                    Watermark="Enter your answer"
+                    IsEnabled="{Binding !IsSubmitting}" />
+
+            </StackPanel>
+
+        </ScrollViewer>
+
+            <!-- Browser-based verification -->
+
+        <Grid
+            d:IsVisible="False"
+            IsVisible="{Binding IsBrowserChallenge}"
+            RowDefinitions="Auto,*"
+            RowSpacing="10">
+
+                <TextBlock
+                    Grid.Row="0"
+                    Text="Complete the browser-based verification below."
+                    TextWrapping="Wrap" />
+
+                <NativeWebView
+                    Grid.Row="1"
+                    x:Name="CaptchaWebView"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch" />
+
+            </Grid>
+
+            <!-- Unsupported provider fallback -->
+
+            <ScrollViewer
+                d:IsVisible="False"
+                IsVisible="{Binding IsUnsupportedChallenge}">
+
+                <StackPanel Spacing="10">
 
                     <TextBlock
                         Text="This CAPTCHA type is not currently supported."
@@ -114,19 +169,20 @@
 
                 </StackPanel>
 
-            </Panel>
+            </ScrollViewer>
 
-        </ScrollViewer>
+        </Grid>
 
         <!-- Status -->
 
         <StackPanel Grid.Row="3"
                     Spacing="6">
 
-            <ProgressBar
-                IsVisible="{Binding IsSubmitting}"
-                IsIndeterminate="True"
-                Height="4" />
+        <ProgressBar
+            d:IsVisible="False"
+            IsVisible="{Binding IsSubmitting}"
+            IsIndeterminate="True"
+            Height="4" />
 
             <TextBlock
                 Text="{Binding StatusMessage}"
@@ -141,12 +197,12 @@
                     HorizontalAlignment="Right"
                     Spacing="10">
 
-            <Button
-                Content="Verify and save"
-                Command="{Binding SubmitCommand}"
-                IsVisible="{Binding IsQuestionChallenge}"
-                IsDefault="True"
-                MinWidth="120" />
+        <Button
+            Content="Verify and save"
+            Command="{Binding SubmitCommand}"
+            IsVisible="{Binding IsManualAnswerChallenge}"
+            IsDefault="True"
+            MinWidth="120" />
 
             <Button
                 Content="Cancel"

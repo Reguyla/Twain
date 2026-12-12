@@ -1,5 +1,6 @@
-using System;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using System.Threading.Tasks;
 
 namespace Twain.UI.Captcha;
 
@@ -13,9 +14,14 @@ public partial class CaptchaWindow : Window
 
     private bool _allowClose;
 
+    private bool _webViewReady;
+
     public CaptchaWindow()
     {
         InitializeComponent();
+
+        CaptchaWebView.AdapterCreated +=
+            CaptchaWebView_AdapterCreated;
     }
 
     public CaptchaWindow(
@@ -40,6 +46,50 @@ public partial class CaptchaWindow : Window
         };
     }
 
+    /// <summary>
+    /// Initializes the browser verification interface when
+    /// the native browser adapter becomes available.
+    /// </summary>
+    private async void CaptchaWebView_AdapterCreated(
+        object? sender,
+        WebViewAdapterEventArgs e)
+    {
+        _webViewReady = true;
+
+        try
+        {
+            await InitializeBrowserVerificationAsync();
+        }
+        catch (Exception)
+        {
+            if (_viewModel is not null)
+            {
+                _viewModel.StatusMessage =
+                    "Unable to initialize browser verification.";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Initializes the browser content for the current
+    /// CAPTCHA challenge.
+    /// </summary>
+    private async Task InitializeBrowserVerificationAsync()
+    {
+        if (!_webViewReady ||
+            _viewModel is null ||
+            !_viewModel.IsBrowserChallenge)
+        {
+            return;
+        }
+
+        await CaptchaWebView.InvokeScript(
+            "window.location.href = 'https://test.wikipedia.org/';");
+
+        _viewModel.StatusMessage =
+            "Testing browser initialization.";
+    }
+
     private void ViewModel_CloseRequested(
         bool saved)
     {
@@ -57,7 +107,14 @@ public partial class CaptchaWindow : Window
 
             if (!_viewModel.IsSubmitting)
             {
-                _viewModel.CancelCommand.Execute(null);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_allowClose &&
+                        _viewModel.CancelCommand.CanExecute(null))
+                    {
+                        _viewModel.CancelCommand.Execute(null);
+                    }
+                });
             }
 
             return;
@@ -68,6 +125,11 @@ public partial class CaptchaWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _webViewReady = false;
+
+        CaptchaWebView.AdapterCreated -=
+            CaptchaWebView_AdapterCreated;
+
         if (_viewModel is not null)
         {
             _viewModel.CloseRequested -=

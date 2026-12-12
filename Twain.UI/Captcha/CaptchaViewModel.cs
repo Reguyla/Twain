@@ -29,7 +29,17 @@ public sealed partial class CaptchaViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsQuestionChallenge))]
     [NotifyPropertyChangedFor(nameof(IsUnsupportedChallenge))]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    [NotifyPropertyChangedFor(nameof(IsImageChallenge))]
+    [NotifyPropertyChangedFor(nameof(IsManualAnswerChallenge))]
+
     private CaptchaPendingEdit _pendingEdit;
+
+    /// <summary>
+    /// Indicates whether the CAPTCHA requires a browser-based
+    /// verification interface.
+    /// </summary>
+    public bool IsBrowserChallenge =>
+        PendingEdit.Challenge.Type is "hcaptcha" or "turnstile";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
@@ -83,18 +93,35 @@ public sealed partial class CaptchaViewModel : ObservableObject
         && !string.IsNullOrWhiteSpace(PendingEdit.Challenge.Id);
 
     /// <summary>
-    /// Indicates that the current challenge cannot yet
-    /// be completed using the available controls.
+    /// Indicates whether the challenge requires manual
+    /// transcription of a CAPTCHA image.
+    /// </summary>
+    public bool IsImageChallenge =>
+        PendingEdit.Challenge.Type == "image" &&
+        !string.IsNullOrWhiteSpace(
+            PendingEdit.Challenge.Id) &&
+        !string.IsNullOrWhiteSpace(
+            PendingEdit.Challenge.GetParameter("url"));
+
+    /// <summary>
+    /// Indicates whether the challenge requires
+    /// a manually entered answer.
+    /// </summary>
+    public bool IsManualAnswerChallenge =>
+        IsQuestionChallenge || IsImageChallenge;
+
+    /// <summary>
+    /// Indicates that the current challenge cannot be presented
+    /// using the available verification interfaces.
     /// </summary>
     public bool IsUnsupportedChallenge =>
-        !IsQuestionChallenge;
+        !IsManualAnswerChallenge &&
+        !IsBrowserChallenge;
 
-    private bool CanSubmit()
-    {
-        return !IsSubmitting
-            && IsQuestionChallenge
-            && !string.IsNullOrWhiteSpace(Answer);
-    }
+    private bool CanSubmit() =>
+        !IsSubmitting &&
+        IsManualAnswerChallenge &&
+        !string.IsNullOrWhiteSpace(Answer);
 
     /// <summary>
     /// Submits the human-provided answer with the
