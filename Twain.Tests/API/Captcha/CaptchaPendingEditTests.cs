@@ -407,4 +407,335 @@ public class CaptchaPendingEditTests
     }
 
     #endregion
+
+    #region CAPTCHA challenge replacement
+
+    private static CaptchaPendingEdit CreatePendingEditForReplacement()
+    {
+        CaptchaEditContext context = new(
+            "https://example.invalid/w/api.php",
+            123,
+            "ExampleUser",
+            Guid.NewGuid(),
+            "Sandbox",
+            456,
+            789,
+            "2026-12-10T11:00:00Z",
+            "2026-12-10T12:00:00Z");
+
+        CaptchaChallenge challenge = new(
+            new Dictionary<string, string>
+            {
+                ["type"] = "question",
+                ["id"] = "original-challenge",
+                ["question"] = "Original question"
+            });
+
+        return new CaptchaPendingEdit(
+            context,
+            "Modified article text.",
+            "Example edit summary",
+            true,
+            WatchOptions.NoChange,
+            "wikitext",
+            challenge);
+    }
+
+    private static CaptchaChallenge CreateReplacementChallenge(
+        string id = "replacement-challenge",
+        string type = "question")
+    {
+        return new CaptchaChallenge(
+            new Dictionary<string, string>
+            {
+                ["type"] = type,
+                ["id"] = id
+            });
+    }
+
+    [Test]
+    public void WithChallenge_ReturnsNewPendingEdit()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge replacement =
+            CreateReplacementChallenge();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(replacement);
+
+        Assert.That(updated, Is.Not.SameAs(original));
+    }
+
+    [Test]
+    public void WithChallenge_PreservesReplacementChallenge()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge replacement =
+            CreateReplacementChallenge();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(replacement);
+
+        Assert.That(
+            updated.Challenge,
+            Is.SameAs(replacement));
+    }
+
+    [Test]
+    public void WithChallenge_PreservesOriginalEditingContext()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(
+                CreateReplacementChallenge());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                updated.Context,
+                Is.SameAs(original.Context));
+
+            Assert.That(
+                updated.PageTitle,
+                Is.EqualTo(original.PageTitle));
+        });
+    }
+
+    [Test]
+    public void WithChallenge_PreservesAllOriginalSaveParameters()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(
+                CreateReplacementChallenge());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                updated.PageText,
+                Is.EqualTo(original.PageText));
+
+            Assert.That(
+                updated.Summary,
+                Is.EqualTo(original.Summary));
+
+            Assert.That(
+                updated.Minor,
+                Is.EqualTo(original.Minor));
+
+            Assert.That(
+                updated.Watch,
+                Is.EqualTo(original.Watch));
+
+            Assert.That(
+                updated.ContentModel,
+                Is.EqualTo(original.ContentModel));
+        });
+    }
+
+    [Test]
+    public void WithChallenge_DoesNotModifyOriginalPendingEdit()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge originalChallenge =
+            original.Challenge;
+
+        CaptchaChallenge replacement =
+            CreateReplacementChallenge();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(replacement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                original.Challenge,
+                Is.SameAs(originalChallenge));
+
+            Assert.That(
+                original.Challenge.Id,
+                Is.EqualTo("original-challenge"));
+
+            Assert.That(
+                updated.Challenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                updated.Challenge,
+                Is.Not.SameAs(original.Challenge));
+        });
+    }
+
+    [Test]
+    public void WithChallenge_WithNullChallenge_ThrowsArgumentNullException()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            original.WithChallenge(null!));
+    }
+
+    [Test]
+    public void WithChallenge_WithSameChallenge_ReturnsNewPendingEdit()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(original.Challenge);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                updated,
+                Is.Not.SameAs(original));
+
+            Assert.That(
+                updated.Challenge,
+                Is.SameAs(original.Challenge));
+
+            Assert.That(
+                updated.Context,
+                Is.SameAs(original.Context));
+        });
+    }
+
+    [Test]
+    public void WithChallenge_WithSameChallengeId_PreservesNewChallengeInstance()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge replacement =
+            CreateReplacementChallenge(
+                id: original.Challenge.Id);
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(replacement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                updated.Challenge.Id,
+                Is.EqualTo(original.Challenge.Id));
+
+            Assert.That(
+                updated.Challenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                updated.Challenge,
+                Is.Not.SameAs(original.Challenge));
+        });
+    }
+
+    [TestCase("simple")]
+    [TestCase("question")]
+    [TestCase("image")]
+    [TestCase("hcaptcha")]
+    [TestCase("turnstile")]
+    [TestCase("unknown-provider")]
+    public void WithChallenge_AllowsDifferentChallengeTypes(
+        string challengeType)
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge replacement =
+            CreateReplacementChallenge(
+                type: challengeType);
+
+        CaptchaPendingEdit updated =
+            original.WithChallenge(replacement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                updated.Challenge.Type,
+                Is.EqualTo(challengeType));
+
+            Assert.That(
+                updated.Challenge,
+                Is.SameAs(replacement));
+
+            Assert.That(
+                updated.Context,
+                Is.SameAs(original.Context));
+        });
+    }
+
+    [Test]
+    public void WithChallenge_RepeatedReplacement_PreservesOriginalEdit()
+    {
+        CaptchaPendingEdit original =
+            CreatePendingEditForReplacement();
+
+        CaptchaChallenge firstChallenge =
+            CreateReplacementChallenge("first-replacement");
+
+        CaptchaChallenge secondChallenge =
+            CreateReplacementChallenge("second-replacement");
+
+        CaptchaPendingEdit first =
+            original.WithChallenge(firstChallenge);
+
+        CaptchaPendingEdit second =
+            first.WithChallenge(secondChallenge);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                original.Challenge.Id,
+                Is.EqualTo("original-challenge"));
+
+            Assert.That(
+                first.Challenge,
+                Is.SameAs(firstChallenge));
+
+            Assert.That(
+                second.Challenge,
+                Is.SameAs(secondChallenge));
+
+            Assert.That(
+                first.Context,
+                Is.SameAs(original.Context));
+
+            Assert.That(
+                second.Context,
+                Is.SameAs(original.Context));
+
+            Assert.That(
+                second.PageText,
+                Is.EqualTo(original.PageText));
+
+            Assert.That(
+                second.Summary,
+                Is.EqualTo(original.Summary));
+
+            Assert.That(
+                second.Minor,
+                Is.EqualTo(original.Minor));
+
+            Assert.That(
+                second.Watch,
+                Is.EqualTo(original.Watch));
+
+            Assert.That(
+                second.ContentModel,
+                Is.EqualTo(original.ContentModel));
+        });
+    }
+
+    #endregion
 }

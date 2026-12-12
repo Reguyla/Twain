@@ -117,6 +117,13 @@ internal sealed class FakeApiEditModernOperations
 
     public string HttpGetResult { get; set; }
 
+    /// <summary>
+    /// Optional controlled implementation of an HTTP GET request.
+    /// </summary>
+    public Func<ApiEdit, string, CancellationToken, string>?
+        HttpGetHandler
+    { get; set; }
+
     public int HttpGetCallCount { get; private set; }
 
     public ApiEdit HttpGetEditor { get; private set; }
@@ -412,6 +419,14 @@ internal sealed class FakeApiEditModernOperations
         HttpGetEditor = editor;
         HttpGetUrl = url;
         HttpGetCancellationToken = cancellationToken;
+
+        if (HttpGetHandler is not null)
+        {
+            return HttpGetHandler(
+                editor,
+                url,
+                cancellationToken);
+        }
 
         return HttpGetResult;
     }

@@ -78,4 +78,33 @@ public sealed class CaptchaPendingEdit
     /// The CAPTCHA challenge returned by the server.
     /// </summary>
     public CaptchaChallenge Challenge { get; }
+
+    /// <summary>
+    /// Creates a pending edit containing a replacement CAPTCHA
+    /// challenge while preserving the original editing context
+    /// and save parameters.
+    /// </summary>
+    /// <param name="challenge">
+    /// The replacement CAPTCHA challenge returned by the server.
+    /// </param>
+    /// <returns>
+    /// A new pending edit containing the replacement challenge.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// The replacement challenge is null.
+    /// </exception>
+    public CaptchaPendingEdit WithChallenge(
+        CaptchaChallenge challenge)
+    {
+        ArgumentNullException.ThrowIfNull(challenge);
+
+        return new CaptchaPendingEdit(
+            Context,
+            PageText,
+            Summary,
+            Minor,
+            Watch,
+            ContentModel,
+            challenge);
+    }
 }
