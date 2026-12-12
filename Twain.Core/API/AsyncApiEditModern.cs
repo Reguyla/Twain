@@ -15,6 +15,7 @@ Important:
 */
 
 using System.Threading;
+using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
@@ -443,6 +444,49 @@ public class AsyncApiEditModern
                     watch,
                     contentModel,
                     captchaResponse,
+                    token);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously retries a pending edit using CAPTCHA
+    /// verification and server-side editing protection.
+    /// </summary>
+    /// <param name="pendingEdit">
+    /// The original pending edit.
+    /// </param>
+    /// <param name="captchaResponse">
+    /// The verification response for the pending challenge.
+    /// </param>
+    /// <param name="capabilities">
+    /// The capabilities advertised by the target API.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the retry operation.
+    /// </param>
+    /// <returns>
+    /// Information returned after a successful save.
+    /// </returns>
+    public Task<SaveInfo> RetryCaptchaSaveAsync(
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+        ArgumentNullException.ThrowIfNull(captchaResponse);
+        ArgumentNullException.ThrowIfNull(capabilities);
+
+        return RunOperation<SaveInfo>(
+            "RetryCaptchaSave",
+            delegate (CancellationToken token)
+            {
+                return ApiOperations.RetryCaptchaSave(
+                    SynchronousEditor,
+                    pendingEdit,
+                    captchaResponse,
+                    capabilities,
                     token);
             },
             cancellationToken);

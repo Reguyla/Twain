@@ -17,6 +17,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 using System.Threading;
 using System.Windows.Forms;
+using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
@@ -1582,6 +1583,40 @@ public class AsyncApiEdit
             contentModel,
             null,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Retries a pending article save following CAPTCHA
+    /// verification while preserving the original editing
+    /// context and server-side protection.
+    /// </summary>
+    /// <param name="pendingEdit">
+    /// The original pending article edit.
+    /// </param>
+    /// <param name="captchaResponse">
+    /// The verification response for the pending challenge.
+    /// </param>
+    /// <param name="capabilities">
+    /// The capabilities advertised by the target API.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the retry operation.
+    /// </param>
+    /// <returns>
+    /// Information returned after a successful save.
+    /// </returns>
+    public Task<SaveInfo> RetryCaptchaSaveAsync(
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
+        CancellationToken cancellationToken = default)
+    {
+        return StartDirectModernOperation(
+            () => ModernEditor.RetryCaptchaSaveAsync(
+                pendingEdit,
+                captchaResponse,
+                capabilities,
+                cancellationToken));
     }
 
     /// <summary>

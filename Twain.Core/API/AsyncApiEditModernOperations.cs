@@ -1,7 +1,8 @@
 ﻿using System.Threading;
+using Twain.Core.API.Capabilities;
+using Twain.Core.API.Captcha;
 
 namespace Twain.Core.API;
-using Twain.Core.API.Captcha;
 
 /// <summary>
 /// Defines the ApiEdit work performed by AsyncApiEditModern.
@@ -33,6 +34,13 @@ internal interface IAsyncApiEditModernOperations
         WatchOptions watch,
         string contentModel,
         CaptchaResponse captchaResponse,
+        CancellationToken cancellationToken);
+
+    SaveInfo RetryCaptchaSave(
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
         CancellationToken cancellationToken);
 
     void Login(
@@ -195,6 +203,29 @@ internal sealed class ApiEditModernOperations
                     watch,
                     contentModel,
                     captchaResponse);
+            });
+    }
+
+    /// <summary>
+    /// Executes a protected CAPTCHA retry using the
+    /// synchronous editor and scoped transport cancellation.
+    /// </summary>
+    public SaveInfo RetryCaptchaSave(
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteWithCancellation(
+            editor,
+            cancellationToken,
+            delegate
+            {
+                return editor.RetryCaptchaSave(
+                    pendingEdit,
+                    captchaResponse,
+                    capabilities);
             });
     }
 

@@ -1,4 +1,5 @@
 ﻿using Twain.Core.API;
+using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 
 namespace Twain.Tests.Infrastructure;
@@ -43,6 +44,42 @@ internal sealed class FakeApiEditModernOperations
 
     private readonly ManualResetEventSlim PreviewStartedSignal =
         new ManualResetEventSlim(false);
+
+    public int RetryCaptchaSaveCallCount { get; private set; }
+
+    public ApiEdit? RetryCaptchaSaveEditor { get; private set; }
+
+    public CaptchaPendingEdit? RetryCaptchaSavePendingEdit
+    {
+        get;
+        private set;
+    }
+
+    public CaptchaResponse? RetryCaptchaSaveResponse
+    {
+        get;
+        private set;
+    }
+
+    public ApiCapabilitiesSnapshot? RetryCaptchaSaveCapabilities
+    {
+        get;
+        private set;
+    }
+
+    public CancellationToken RetryCaptchaSaveCancellationToken
+    {
+        get;
+        private set;
+    }
+
+    public Func<ApiEdit, Exception>? RetryCaptchaSaveExceptionFactory
+    {
+        get;
+        set;
+    }
+
+    public SaveInfo? RetryCaptchaSaveResult { get; set; }
 
     private readonly ManualResetEventSlim AllowPreviewToCompleteSignal =
         new ManualResetEventSlim(false);
@@ -323,6 +360,40 @@ internal sealed class FakeApiEditModernOperations
 
         throw new NotSupportedException(
             "Save was not configured for this test.");
+    }
+
+    public SaveInfo RetryCaptchaSave(
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CaptchaResponse captchaResponse,
+        ApiCapabilitiesSnapshot capabilities,
+        CancellationToken cancellationToken)
+    {
+        RetryCaptchaSaveCallCount++;
+
+        RetryCaptchaSaveEditor = editor;
+
+        RetryCaptchaSavePendingEdit = pendingEdit;
+
+        RetryCaptchaSaveResponse = captchaResponse;
+
+        RetryCaptchaSaveCapabilities = capabilities;
+
+        RetryCaptchaSaveCancellationToken =
+            cancellationToken;
+
+        if (RetryCaptchaSaveExceptionFactory is not null)
+        {
+            throw RetryCaptchaSaveExceptionFactory(editor);
+        }
+
+        if (RetryCaptchaSaveResult is not null)
+        {
+            return RetryCaptchaSaveResult;
+        }
+
+        throw new NotSupportedException(
+            "No CAPTCHA retry result has been configured.");
     }
 
     public void Login(
