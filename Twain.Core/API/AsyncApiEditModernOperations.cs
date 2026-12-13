@@ -43,6 +43,11 @@ internal interface IAsyncApiEditModernOperations
         ApiCapabilitiesSnapshot capabilities,
         CancellationToken cancellationToken);
 
+    byte[] GetCaptchaImage(
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken);
+
     void Login(
         ApiEdit editor,
         string username,
@@ -203,6 +208,24 @@ internal sealed class ApiEditModernOperations
                     watch,
                     contentModel,
                     captchaResponse);
+            });
+    }
+
+    public byte[] GetCaptchaImage(
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteWithCancellation(
+            editor,
+            cancellationToken,
+            delegate
+            {
+                return editor.GetCaptchaImageAsync(
+                    pendingEdit,
+                    cancellationToken)
+                    .GetAwaiter()
+                    .GetResult();
             });
     }
 

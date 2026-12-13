@@ -2174,6 +2174,48 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Retrieves the image associated with the current
+    /// pending CAPTCHA challenge.
+    /// </summary>
+    public async Task<byte[]> GetCaptchaImageAsync(
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+
+        if (!ReferenceEquals(PendingCaptchaEdit, pendingEdit) ||
+            !Options.IsProcessing)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA challenge is no longer pending.");
+        }
+
+        if (IsCaptchaRetryInProgress || Session.Editor.IsActive)
+        {
+            throw new InvalidOperationException(
+                "Another API operation is already in progress.");
+        }
+
+        AsyncApiEdit editor = Session.Editor;
+
+        byte[] image = await editor.GetCaptchaImageAsync(
+            pendingEdit,
+            cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!ReferenceEquals(PendingCaptchaEdit, pendingEdit) ||
+            !ReferenceEquals(Session.Editor, editor) ||
+            !Options.IsProcessing)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA challenge changed during image retrieval.");
+        }
+
+        return image;
+    }
+
+    /// <summary>
     /// Submits a user-provided CAPTCHA verification response
     /// for the original pending article edit.
     /// </summary>

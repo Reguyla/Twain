@@ -107,13 +107,20 @@
                         MinHeight="100"
                         HorizontalAlignment="Stretch">
 
-                        <Image
-                            x:Name="CaptchaImage"
-                            MaxHeight="180"
-                            Stretch="Uniform"
-                            HorizontalAlignment="Center" />
+                    <Image
+                        x:Name="CaptchaImage"
+                        Source="{Binding ChallengeImage}"
+                        MaxHeight="180"
+                        Stretch="Uniform"
+                        HorizontalAlignment="Center" />
 
                     </Border>
+
+                    <Button x:Name="ReloadCaptchaImageButton"
+                            Content="Reload image"
+                            HorizontalAlignment="Center"
+                            IsEnabled="{Binding CanReloadImage}"
+                            Click="ReloadCaptchaImageButton_Click" />
 
                 </StackPanel>
 
@@ -132,7 +139,6 @@
             <!-- Browser-based verification -->
 
         <Grid
-            d:IsVisible="False"
             IsVisible="{Binding IsBrowserChallenge}"
             RowDefinitions="Auto,*"
             RowSpacing="10">
@@ -153,7 +159,6 @@
             <!-- Unsupported provider fallback -->
 
             <ScrollViewer
-                d:IsVisible="False"
                 IsVisible="{Binding IsUnsupportedChallenge}">
 
                 <StackPanel Spacing="10">
@@ -178,11 +183,9 @@
         <StackPanel Grid.Row="3"
                     Spacing="6">
 
-        <ProgressBar
-            d:IsVisible="False"
-            IsVisible="{Binding IsSubmitting}"
-            IsIndeterminate="True"
-            Height="4" />
+        <ProgressBar IsVisible="{Binding IsBusy}"
+                        IsIndeterminate="True"
+                        Height="4" />
 
             <TextBlock
                 Text="{Binding StatusMessage}"

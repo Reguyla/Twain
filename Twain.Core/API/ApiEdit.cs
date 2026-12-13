@@ -827,6 +827,118 @@ public class ApiEdit : IApiEdit
         }
     }
 
+    /// <summary>
+    /// Retrieves an image-based CAPTCHA challenge using
+    /// the current authenticated wiki session.
+    /// </summary>
+    internal async Task<byte[]> GetCaptchaImageAsync(
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (CaptchaContextValidator.Validate(
+                pendingEdit.Context,
+                this) != CaptchaContextValidationResult.Valid)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA edit context is no longer valid.");
+        }
+
+        CaptchaChallenge challenge = pendingEdit.Challenge;
+
+        if (challenge.Type != "image" ||
+            string.IsNullOrWhiteSpace(challenge.Id))
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA challenge is not a valid image challenge.");
+        }
+
+        if (!CaptchaImageUrlResolver.TryResolve(
+                ApiURL,
+                challenge.GetParameter("url"),
+                out Uri? imageUri) ||
+            imageUri is null)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA image URL is invalid.");
+        }
+
+        const int maxImageBytes = 2 * 1024 * 1024;
+
+        using HttpClient client = CreateHttpClient(
+            imageUri.AbsoluteUri,
+            allowAutoRedirect: false);
+
+        using HttpRequestMessage request = CreateRequest(
+            HttpMethod.Get,
+            imageUri.AbsoluteUri);
+
+        using HttpResponseMessage response =
+            await client.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+
+        response.EnsureSuccessStatusCode();
+
+        if (!string.Equals(
+                response.Content.Headers.ContentType?.MediaType,
+                "image/png",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA response is not a PNG image.");
+        }
+
+        if (response.Content.Headers.ContentLength > maxImageBytes)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA image exceeds the permitted size.");
+        }
+
+        using Stream stream =
+            await response.Content.ReadAsStreamAsync(
+                cancellationToken).ConfigureAwait(false);
+
+        using MemoryStream image = new();
+
+        byte[] buffer = new byte[8192];
+
+        int bytesRead;
+
+        while ((bytesRead = await stream.ReadAsync(
+                    buffer.AsMemory(),
+                    cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (image.Length + bytesRead > maxImageBytes)
+            {
+                throw new InvalidOperationException(
+                    "The CAPTCHA image exceeds the permitted size.");
+            }
+
+            image.Write(buffer, 0, bytesRead);
+        }
+
+        if (image.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA image is empty.");
+        }
+
+        if (CaptchaContextValidator.Validate(
+                pendingEdit.Context,
+                this) != CaptchaContextValidationResult.Valid)
+        {
+            throw new InvalidOperationException(
+                "The CAPTCHA edit context changed during retrieval.");
+        }
+
+        return image.ToArray();
+    }
+
     // TODO (HTTP Modernization):
     // Centralize HttpClient and handler lifetime instead of creating a new client
     // per request. Preserve per-session proxy, cookie, credential, and destination
@@ -839,8 +951,13 @@ public class ApiEdit : IApiEdit
     /// The destination URL. Session cookies are included only when the destination
     /// targets the currently configured wiki.
     /// </param>
+    /// <param name="allowAutoRedirect">
+    /// Whether the HTTP client may automatically follow redirects.
+    /// </param>
     /// <returns>A configured HTTP client.</returns>
-    private HttpClient CreateHttpClient(string url)
+    private HttpClient CreateHttpClient(
+        string url,
+        bool allowAutoRedirect = true)
     {
         EnsureNetworkAccessAllowed();
 
@@ -857,6 +974,8 @@ public class ApiEdit : IApiEdit
 
             // Preserve the behavior of the legacy request configuration.
             UseDefaultCredentials = useProxy,
+
+            AllowAutoRedirect = allowAutoRedirect,
 
             UseCookies = true,
             CookieContainer = IsCurrentWikiRequest(url)

@@ -1,5 +1,6 @@
-﻿using System;
+﻿using Avalonia.Media.Imaging;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -27,11 +28,11 @@ public sealed partial class CaptchaViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ChallengeType))]
     [NotifyPropertyChangedFor(nameof(Question))]
     [NotifyPropertyChangedFor(nameof(IsQuestionChallenge))]
-    [NotifyPropertyChangedFor(nameof(IsUnsupportedChallenge))]
-    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     [NotifyPropertyChangedFor(nameof(IsImageChallenge))]
     [NotifyPropertyChangedFor(nameof(IsManualAnswerChallenge))]
-
+    [NotifyPropertyChangedFor(nameof(IsBrowserChallenge))]
+    [NotifyPropertyChangedFor(nameof(IsUnsupportedChallenge))]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     private CaptchaPendingEdit _pendingEdit;
 
     /// <summary>
@@ -51,7 +52,19 @@ public sealed partial class CaptchaViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    [NotifyPropertyChangedFor(nameof(CanReloadImage))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
     private bool _isSubmitting;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    private Bitmap? _challengeImage;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    [NotifyPropertyChangedFor(nameof(CanReloadImage))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
+    private bool _isImageLoading;
 
     public CaptchaViewModel(
         WorkspaceViewModel workspace,
@@ -63,6 +76,12 @@ public sealed partial class CaptchaViewModel : ObservableObject
         _workspace = workspace;
         _pendingEdit = pendingEdit;
     }
+
+    public bool CanReloadImage =>
+    !IsImageLoading && !IsSubmitting;
+
+    public bool IsBusy =>
+        IsImageLoading || IsSubmitting;
 
     /// <summary>
     /// Title of the article awaiting verification.
@@ -118,10 +137,92 @@ public sealed partial class CaptchaViewModel : ObservableObject
         !IsManualAnswerChallenge &&
         !IsBrowserChallenge;
 
-    private bool CanSubmit() =>
-        !IsSubmitting &&
-        IsManualAnswerChallenge &&
-        !string.IsNullOrWhiteSpace(Answer);
+    /// <summary>
+    /// Loads the image associated with the current CAPTCHA challenge.
+    /// </summary>
+    public async Task LoadChallengeImageAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (IsImageLoading)
+        {
+            return;
+        }
+
+        Bitmap? previousImage = ChallengeImage;
+
+        ChallengeImage = null;
+
+        previousImage?.Dispose();
+
+        if (!IsImageChallenge)
+        {
+            return;
+        }
+
+        CaptchaPendingEdit pendingEdit = PendingEdit;
+
+        IsImageLoading = true;
+
+        StatusMessage = "Loading CAPTCHA image...";
+
+        try
+        {
+            byte[] imageBytes =
+                await _workspace.GetCaptchaImageAsync(
+                    pendingEdit,
+                    cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!ReferenceEquals(PendingEdit, pendingEdit) ||
+                !ReferenceEquals(
+                    _workspace.PendingCaptchaEdit,
+                    pendingEdit))
+            {
+                return;
+            }
+
+            using MemoryStream stream = new(imageBytes);
+
+            ChallengeImage = new Bitmap(stream);
+
+            StatusMessage = "Enter the characters shown in the image.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "CAPTCHA image loading cancelled.";
+        }
+        catch (Exception)
+        {
+            StatusMessage =
+                "Unable to load the CAPTCHA image.";
+        }
+        finally
+        {
+            IsImageLoading = false;
+        }
+    }
+
+    private bool CanSubmit()
+    {
+        return !IsSubmitting &&
+               !IsImageLoading &&
+               IsManualAnswerChallenge &&
+               (!IsImageChallenge || ChallengeImage is not null) &&
+               !string.IsNullOrWhiteSpace(Answer);
+    }
+
+    /// <summary>
+    /// Releases the currently displayed CAPTCHA image.
+    /// </summary>
+    public void ReleaseChallengeImage()
+    {
+        Bitmap? image = ChallengeImage;
+
+        ChallengeImage = null;
+
+        image?.Dispose();
+    }
 
     /// <summary>
     /// Submits the human-provided answer with the
@@ -168,11 +269,19 @@ public sealed partial class CaptchaViewModel : ObservableObject
                     if (_workspace.PendingCaptchaEdit
                         is CaptchaPendingEdit replacement)
                     {
+                        ReleaseChallengeImage();
+
                         PendingEdit = replacement;
 
                         StatusMessage =
                             "Verification was rejected. " +
                             "Please complete the new challenge.";
+
+                        if (IsImageChallenge)
+                        {
+                            await LoadChallengeImageAsync(
+                                cancellationToken);
+                        }
                     }
                     else
                     {

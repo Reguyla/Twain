@@ -396,6 +396,53 @@ internal sealed class FakeApiEditModernOperations
             "No CAPTCHA retry result has been configured.");
     }
 
+    public int GetCaptchaImageCallCount { get; private set; }
+
+    public ApiEdit GetCaptchaImageEditor { get; private set; }
+
+    public CaptchaPendingEdit GetCaptchaImagePendingEdit
+    {
+        get;
+        private set;
+    }
+
+    public CancellationToken GetCaptchaImageCancellationToken
+    {
+        get;
+        private set;
+    }
+
+    public byte[]? GetCaptchaImageResult { get; set; }
+
+    public Func<ApiEdit, Exception>? GetCaptchaImageExceptionFactory
+    {
+        get;
+        set;
+    }
+
+    public byte[] GetCaptchaImage(
+    ApiEdit editor,
+    CaptchaPendingEdit pendingEdit,
+    CancellationToken cancellationToken)
+    {
+        GetCaptchaImageCallCount++;
+        GetCaptchaImageEditor = editor;
+        GetCaptchaImagePendingEdit = pendingEdit;
+        GetCaptchaImageCancellationToken = cancellationToken;
+
+        if (GetCaptchaImageExceptionFactory is not null)
+        {
+            throw GetCaptchaImageExceptionFactory(editor);
+        }
+
+        if (GetCaptchaImageResult is not null)
+        {
+            return GetCaptchaImageResult;
+        }
+
+        throw new NotSupportedException();
+    }
+
     public void Login(
         ApiEdit editor,
         string username,

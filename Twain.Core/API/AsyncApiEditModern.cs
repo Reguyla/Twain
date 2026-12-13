@@ -492,6 +492,28 @@ public class AsyncApiEditModern
             cancellationToken);
     }
 
+    /// <summary>
+    /// Retrieves the image associated with a pending
+    /// CAPTCHA verification challenge.
+    /// </summary>
+    public Task<byte[]> GetCaptchaImageAsync(
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pendingEdit);
+
+        return RunOperation<byte[]>(
+            "GetCaptchaImage",
+            delegate (CancellationToken token)
+            {
+                return ApiOperations.GetCaptchaImage(
+                    SynchronousEditor,
+                    pendingEdit,
+                    token);
+            },
+            cancellationToken);
+    }
+
     public Task LoginAsync(
         string username,
         string password)

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Twain.UI.Captcha;
@@ -16,12 +17,11 @@ public partial class CaptchaWindow : Window
 
     private bool _webViewReady;
 
+    private readonly CancellationTokenSource _imageLoadingCancellation = new();
+
     public CaptchaWindow()
     {
         InitializeComponent();
-
-        CaptchaWebView.AdapterCreated +=
-            CaptchaWebView_AdapterCreated;
     }
 
     public CaptchaWindow(
@@ -34,16 +34,40 @@ public partial class CaptchaWindow : Window
 
         DataContext = viewModel;
 
+        CaptchaWebView.AdapterCreated +=
+            CaptchaWebView_AdapterCreated;
+
         viewModel.CloseRequested +=
             ViewModel_CloseRequested;
 
-        Opened += (_, _) =>
+        Opened += async (_, _) =>
         {
-            if (viewModel.IsQuestionChallenge)
+            if (viewModel.IsManualAnswerChallenge)
             {
                 AnswerTextBox.Focus();
             }
+
+            if (viewModel.IsImageChallenge)
+            {
+                await viewModel.LoadChallengeImageAsync(
+                    _imageLoadingCancellation.Token);
+            }
         };
+    }
+
+    private async void ReloadCaptchaImageButton_Click(
+    object? sender,
+    Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_viewModel is null ||
+            _viewModel.IsSubmitting ||
+            _viewModel.IsImageLoading)
+        {
+            return;
+        }
+
+        await _viewModel.LoadChallengeImageAsync(
+            _imageLoadingCancellation.Token);
     }
 
     /// <summary>
@@ -127,6 +151,9 @@ public partial class CaptchaWindow : Window
     {
         _webViewReady = false;
 
+        _imageLoadingCancellation.Cancel();
+        _imageLoadingCancellation.Dispose();
+
         CaptchaWebView.AdapterCreated -=
             CaptchaWebView_AdapterCreated;
 
@@ -134,6 +161,8 @@ public partial class CaptchaWindow : Window
         {
             _viewModel.CloseRequested -=
                 ViewModel_CloseRequested;
+
+            _viewModel.ReleaseChallengeImage();
         }
 
         base.OnClosed(e);

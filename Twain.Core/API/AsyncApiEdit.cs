@@ -1619,6 +1619,21 @@ public class AsyncApiEdit
                 cancellationToken));
     }
 
+
+    /// <summary>
+    /// Retrieves a CAPTCHA image through the modern
+    /// asynchronous API operation pipeline.
+    /// </summary>
+    public Task<byte[]> GetCaptchaImageAsync(
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken = default)
+    {
+        return StartDirectModernOperation(
+            () => ModernEditor.GetCaptchaImageAsync(
+                pendingEdit,
+                cancellationToken));
+    }
+
     /// <summary>
     /// Discovers the editing capabilities advertised by
     /// the current MediaWiki API.
