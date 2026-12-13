@@ -231,8 +231,7 @@
                     <ComboBox
                         x:Name="OnLoadComboBox"
                         Grid.Column="1"
-                        MinWidth="240"
-                        SelectionChanged="OnLoadComboBox_SelectionChanged">
+                        MinWidth="240">
 
                         <ComboBoxItem Content="Show changes" />
                         <ComboBoxItem Content="Start bot mode" />
@@ -530,24 +529,6 @@
 
                             </StackPanel>
                         </Border>
-
-                        <!-- Bot processing-->
-                       <Border Classes="twain-section">
-                    <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
-                    <TextBlock Classes="twain-section-heading" Text="Bot processing" />
-
-                <CheckBox
-                    x:Name="DiffInBotModeCheckBox"
-                    Content="Preview the Diff in Bot Mode" />
-
-                <CheckBox
-                    x:Name="IgnoreNoBotsCheckBox"
-                    Grid.Row="7"
-                    Grid.Column="0"
-                    Grid.ColumnSpan="2"
-                    Content="Ignore {{bots}} and {{nobots}} restrictions" />
-                    </StackPanel>
-                </Border>
 
                     </StackPanel>
                 </ScrollViewer>

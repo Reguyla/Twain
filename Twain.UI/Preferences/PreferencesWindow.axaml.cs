@@ -440,13 +440,11 @@ public partial class PreferencesWindow : UserControl
             general.ClearPageListOnProjectChange;
 
         PrefOnLoad = general.OnLoadAction;
-        PrefDiffInBotMode = general.DiffInBotMode;
         PrefShowTimer = general.TimerEnabled;
 
         PrefAddUsingTwainOnArticleAction =
             general.AddUsingTwainToActionSummaries;
 
-        PrefIgnoreNoBots = general.IgnoreNoBots;
         PrefFlash = general.Flash;
         PrefBeep = general.Beep;
         PrefSuppressUsingTwain = general.SuppressUsingTwain;
@@ -638,13 +636,11 @@ public partial class PreferencesWindow : UserControl
             PrefClearPageListOnProjectChange;
 
         general.OnLoadAction = PrefOnLoad;
-        general.DiffInBotMode = PrefDiffInBotMode;
         general.TimerEnabled = PrefShowTimer;
 
         general.AddUsingTwainToActionSummaries =
             PrefAddUsingTwainOnArticleAction;
 
-        general.IgnoreNoBots = PrefIgnoreNoBots;
         general.Flash = PrefFlash;
         general.Beep = PrefBeep;
         general.SuppressUsingTwain = PrefSuppressUsingTwain;
@@ -930,30 +926,6 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
-    /// Updates settings that depend on the selected startup behavior.
-    /// </summary>
-    private void UpdateOnLoadState()
-    {
-        int selection =
-            UserSettingsHelper.NormalizeOnLoadSelection(
-                OnLoadComboBox.SelectedIndex);
-
-        DiffInBotModeCheckBox.IsEnabled =
-            UserSettingsHelper.SupportsBotModeDiff(
-                selection);
-    }
-
-    /// <summary>
-    /// Updates dependent settings when the startup behavior changes.
-    /// </summary>
-    private void OnLoadComboBox_SelectionChanged(
-        object? sender,
-        SelectionChangedEventArgs e)
-    {
-        UpdateOnLoadState();
-    }
-
-    /// <summary>
     /// Gets or sets whether application logging is enabled.
     /// </summary>
     public bool EnableLogging
@@ -1016,23 +988,9 @@ public partial class PreferencesWindow : UserControl
             UserSettingsHelper.NormalizeOnLoadSelection(
                 OnLoadComboBox.SelectedIndex);
 
-        set
-        {
+        set =>
             OnLoadComboBox.SelectedIndex =
-                UserSettingsHelper.NormalizeOnLoadSelection(
-                    value);
-
-            UpdateOnLoadState();
-        }
-    }
-
-    /// <summary>
-    /// Gets or sets whether differences should be shown in bot mode.
-    /// </summary>
-    public bool PrefDiffInBotMode
-    {
-        get => DiffInBotModeCheckBox.IsChecked == true;
-        set => DiffInBotModeCheckBox.IsChecked = value;
+                UserSettingsHelper.NormalizeOnLoadSelection(value);
     }
 
     /// <summary>
@@ -1082,15 +1040,6 @@ public partial class PreferencesWindow : UserControl
     {
         get => AddUsingTwainCheckBox.IsChecked == true;
         set => AddUsingTwainCheckBox.IsChecked = value;
-    }
-
-    /// <summary>
-    /// Gets or sets whether nobots restrictions should be ignored.
-    /// </summary>
-    public bool PrefIgnoreNoBots
-    {
-        get => IgnoreNoBotsCheckBox.IsChecked == true;
-        set => IgnoreNoBotsCheckBox.IsChecked = value;
     }
 
     /// <summary>

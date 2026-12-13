@@ -3587,6 +3587,12 @@ public partial class WorkspaceViewModel : ObservableObject
 
         BotSettings.AutomaticShutdownEnabled =
            Preferences.Editprefs.AutomaticShutdownEnabled;
+
+        BotSettings.DiffInBotMode =
+            Preferences.General.DiffInBotMode;
+
+        BotSettings.IgnoreNoBots =
+            Preferences.General.IgnoreNoBots;
     }
 
     /// <summary>
@@ -3619,6 +3625,12 @@ public partial class WorkspaceViewModel : ObservableObject
 
         Preferences.Editprefs.AutomaticShutdownEnabled =
             BotSettings.AutomaticShutdownEnabled;
+
+        Preferences.General.DiffInBotMode =
+            BotSettings.DiffInBotMode;
+
+        Preferences.General.IgnoreNoBots =
+            BotSettings.IgnoreNoBots;
     }
 
     /// <summary>

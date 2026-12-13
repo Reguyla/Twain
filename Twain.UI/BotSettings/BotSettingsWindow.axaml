@@ -25,6 +25,25 @@
             <ScrollViewer>
                 <StackPanel Spacing="{DynamicResource TwainSpacingLarge}">
 
+                    <!-- Bot processing -->
+                    <Border Classes="twain-section">
+                        <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
+
+                            <TextBlock
+                                Classes="twain-section-heading"
+                                Text="Bot processing" />
+
+                            <CheckBox
+                                Content="Preview the Diff in Bot Mode"
+                                IsChecked="{Binding DiffInBotMode}" />
+
+                            <CheckBox
+                                Content="Ignore {{bots}} and {{nobots}} restrictions"
+                                IsChecked="{Binding IgnoreNoBots}" />
+
+                        </StackPanel>
+                    </Border>
+
                     <!-- Automatic saving -->
                     <Border Classes="twain-section">
                         <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">

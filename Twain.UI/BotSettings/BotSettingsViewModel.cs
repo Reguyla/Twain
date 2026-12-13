@@ -89,6 +89,18 @@ public sealed partial class BotSettingsViewModel : ObservableObject
     private bool _automaticShutdownEnabled;
 
     /// <summary>
+    /// Gets or sets whether the diff should be previewed in bot mode.
+    /// </summary>
+    [ObservableProperty]
+    private bool _diffInBotMode;
+
+    /// <summary>
+    /// Gets or sets whether bot restrictions should be ignored.
+    /// </summary>
+    [ObservableProperty]
+    private bool _ignoreNoBots;
+
+    /// <summary>
     /// Gets or sets the system action performed when automatic processing
     /// completes.
     /// </summary>

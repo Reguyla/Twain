@@ -971,6 +971,8 @@ public partial class WorkspaceView : UserControl
             target.SkipAfterRepeatedNudge = source.SkipAfterRepeatedNudge;
             target.AutomaticShutdownEnabled = source.AutomaticShutdownEnabled;
             target.ShutdownAction = source.ShutdownAction;
+            target.DiffInBotMode = source.DiffInBotMode;
+            target.IgnoreNoBots = source.IgnoreNoBots;
         }
 
         _editingBotSettings = null;
@@ -1018,7 +1020,9 @@ public partial class WorkspaceView : UserControl
             CurrentArticleNudgeCount = current.CurrentArticleNudgeCount,
             AutomaticShutdownEnabled = current.AutomaticShutdownEnabled,
             ShutdownAction = current.ShutdownAction,
-            CanUseBotMode = current.CanUseBotMode
+            CanUseBotMode = current.CanUseBotMode,
+            DiffInBotMode = current.DiffInBotMode,
+            IgnoreNoBots = current.IgnoreNoBots
         };
 
         // Reset the actual processing counters, not just the editable copy.
