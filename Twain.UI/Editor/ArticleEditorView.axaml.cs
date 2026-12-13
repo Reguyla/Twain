@@ -330,18 +330,6 @@ public partial class ArticleEditorView : UserControl
 
         bool focusAtEnd =
             viewModel.Preferences?.General.FocusAtEndOfEditBox == true;
-
-        System.Diagnostics.Debug.WriteLine(
-            $"[AutoFocus] Preferences null: {viewModel.Preferences is null}");
-
-        System.Diagnostics.Debug.WriteLine(
-            $"[AutoFocus] Setting enabled: {focusAtEnd}");
-
-        System.Diagnostics.Debug.WriteLine(
-            $"[AutoFocus] Document length: {viewModel.Document.CurrentText.Length}");
-
-        await EditorWebView.InvokeScript(
-            $"window.twainEditor.setText({jsonText}, {focusAtEnd.ToString().ToLowerInvariant()});");
     }
 
     /// <summary>
