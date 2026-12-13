@@ -330,6 +330,16 @@ internal sealed class FakeApiEditModernOperations
         return PreviewResult;
     }
 
+    public void Login(
+        ApiEdit editor,
+        string username,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException(
+            "Login was not configured for this test.");
+    }
+
     public SaveInfo Save(
         ApiEdit editor,
         string pageText,
@@ -420,12 +430,23 @@ internal sealed class FakeApiEditModernOperations
         set;
     }
 
+    public Func<
+        ApiEdit,
+        CaptchaPendingEdit,
+        CancellationToken,
+        byte[]>? GetCaptchaImageHandler
+    {
+        get;
+        set;
+    }
+
     public byte[] GetCaptchaImage(
-    ApiEdit editor,
-    CaptchaPendingEdit pendingEdit,
-    CancellationToken cancellationToken)
+        ApiEdit editor,
+        CaptchaPendingEdit pendingEdit,
+        CancellationToken cancellationToken)
     {
         GetCaptchaImageCallCount++;
+
         GetCaptchaImageEditor = editor;
         GetCaptchaImagePendingEdit = pendingEdit;
         GetCaptchaImageCancellationToken = cancellationToken;
@@ -435,22 +456,17 @@ internal sealed class FakeApiEditModernOperations
             throw GetCaptchaImageExceptionFactory(editor);
         }
 
-        if (GetCaptchaImageResult is not null)
+        if (GetCaptchaImageHandler is not null)
         {
-            return GetCaptchaImageResult;
+            return GetCaptchaImageHandler(
+                editor,
+                pendingEdit,
+                cancellationToken);
         }
 
-        throw new NotSupportedException();
-    }
-
-    public void Login(
-        ApiEdit editor,
-        string username,
-        string password,
-        CancellationToken cancellationToken)
-    {
-        throw new NotSupportedException(
-            "Login was not configured for this test.");
+        return GetCaptchaImageResult ??
+            throw new NotSupportedException(
+                "GetCaptchaImage was not configured for this test.");
     }
 
     /// <summary>

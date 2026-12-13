@@ -1,11 +1,11 @@
 ﻿using Avalonia.Media.Imaging;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Twain.Core.API.Captcha;
+using Twain.UI.Captcha.Imaging;
 using Twain.UI.ViewModels.Workspaces;
 
 namespace Twain.UI.Captcha;
@@ -22,6 +22,8 @@ public sealed partial class CaptchaViewModel : ObservableObject
     /// Requests closure of the verification dialog.
     /// </summary>
     public event Action<bool>? CloseRequested;
+
+    private readonly ICaptchaImageDecoder _imageDecoder;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PageTitle))]
@@ -68,13 +70,16 @@ public sealed partial class CaptchaViewModel : ObservableObject
 
     public CaptchaViewModel(
         WorkspaceViewModel workspace,
-        CaptchaPendingEdit pendingEdit)
+        CaptchaPendingEdit pendingEdit,
+        ICaptchaImageDecoder? imageDecoder = null)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(pendingEdit);
 
         _workspace = workspace;
         _pendingEdit = pendingEdit;
+        _imageDecoder =
+            imageDecoder ?? new AvaloniaCaptchaImageDecoder();
     }
 
     public bool CanReloadImage =>
@@ -182,9 +187,7 @@ public sealed partial class CaptchaViewModel : ObservableObject
                 return;
             }
 
-            using MemoryStream stream = new(imageBytes);
-
-            ChallengeImage = new Bitmap(stream);
+            ChallengeImage = _imageDecoder.Decode(imageBytes);
 
             StatusMessage = "Enter the characters shown in the image.";
         }

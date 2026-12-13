@@ -1,4 +1,7 @@
-﻿using NUnit.Framework;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using NUnit.Framework;
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.API.Captcha;
@@ -19,14 +22,15 @@ public sealed class CaptchaViewModelTests
 
     #region Helpers
 
-    private static WorkspaceViewModel CreateWorkspace()
+    private static WorkspaceViewModel CreateWorkspace(
+        FakeApiEditModernOperations? operations = null)
     {
         ApiEdit synchronousEditor = new(WikiUrl);
 
         AsyncApiEdit editor = new(
             synchronousEditor,
             null,
-            new FakeApiEditModernOperations());
+            operations ?? new FakeApiEditModernOperations());
 
         Session session = new(editor, null);
 
@@ -99,6 +103,59 @@ public sealed class CaptchaViewModelTests
         return new CaptchaViewModel(
             CreateWorkspace(),
             CreatePendingEdit(challenge, pageTitle));
+    }
+
+    /// <summary>
+    /// Creates a workspace with an active article ready for saving.
+    /// </summary>
+    private static WorkspaceViewModel CreateActiveWorkspace(
+        FakeApiEditModernOperations operations)
+    {
+        WorkspaceViewModel workspace =
+            CreateWorkspace(operations);
+
+        PageInfo page = CreatePage();
+
+        workspace.Session.Editor.SynchronousEditor.Page = page;
+
+        workspace.InitializeOpenedArticle(page);
+
+        workspace.Options.IsProcessing = true;
+        workspace.Options.IsProcessingActive = false;
+
+        workspace.BotSettings.SuppressUsingTwain = true;
+
+        workspace.Editor.Document.CurrentText =
+            "Modified article text.";
+
+        workspace.Editor.CalculatedEditSummary =
+            "Example edit summary";
+
+        return workspace;
+    }
+
+    private static PageInfo CreatePage()
+    {
+        return new PageInfo(
+            """
+        <api curtimestamp="2026-12-10T12:00:00Z">
+          <query>
+            <tokens csrftoken="test-token" />
+            <pages>
+              <page pageid="123"
+                    ns="0"
+                    title="Sandbox"
+                    lastrevid="456">
+                <protection />
+                <revisions>
+                  <rev revid="456"
+                       timestamp="2026-12-10T11:00:00Z">Original article text.</rev>
+                </revisions>
+              </page>
+            </pages>
+          </query>
+        </api>
+        """);
     }
 
     #endregion
@@ -453,6 +510,135 @@ public sealed class CaptchaViewModelTests
         Assert.That(
             viewModel.Question,
             Is.EqualTo("What is five plus five?"));
+    }
+
+    #endregion
+
+    private static byte[] CreateTestPng()
+    {
+        return Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=");
+    }
+
+    private static async Task<WorkspaceViewModel>
+    CreatePendingImageWorkspaceAsync(
+        FakeApiEditModernOperations operations)
+    {
+        CaptchaChallenge challenge = CreateChallenge(
+            type: "image");
+
+        operations.SaveExceptionFactory = editor =>
+            new CaptchaException(editor, challenge);
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.That(workspace.IsCaptchaPending, Is.True);
+        Assert.That(workspace.PendingCaptchaEdit, Is.Not.Null);
+
+        return workspace;
+    }
+
+    #region Image Loading
+
+    [Test]
+    public async Task LoadChallengeImageAsync_InvalidImageData_ReportsFailure()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            GetCaptchaImageResult = [1, 2, 3, 4, 5]
+        };
+
+        WorkspaceViewModel workspace =
+            await CreatePendingImageWorkspaceAsync(operations);
+
+        CaptchaViewModel viewModel = new(
+            workspace,
+            workspace.PendingCaptchaEdit!);
+
+        await viewModel.LoadChallengeImageAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.ChallengeImage, Is.Null);
+            Assert.That(viewModel.IsImageLoading, Is.False);
+            Assert.That(viewModel.IsBusy, Is.False);
+
+            Assert.That(
+                viewModel.StatusMessage,
+                Is.EqualTo("Unable to load the CAPTCHA image."));
+        });
+    }
+
+    [Test]
+    public async Task LoadChallengeImageAsync_ApiFailure_ReportsFailure()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            GetCaptchaImageExceptionFactory = _ =>
+                new InvalidOperationException(
+                    "Simulated image retrieval failure.")
+        };
+
+        WorkspaceViewModel workspace =
+            await CreatePendingImageWorkspaceAsync(operations);
+
+        CaptchaViewModel viewModel = new(
+            workspace,
+            workspace.PendingCaptchaEdit!);
+
+        await viewModel.LoadChallengeImageAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.ChallengeImage, Is.Null);
+            Assert.That(viewModel.IsImageLoading, Is.False);
+            Assert.That(viewModel.IsBusy, Is.False);
+
+            Assert.That(
+                viewModel.StatusMessage,
+                Is.EqualTo("Unable to load the CAPTCHA image."));
+
+            Assert.That(
+                operations.GetCaptchaImageCallCount,
+                Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task LoadChallengeImageAsync_PreCancelled_ReportsCancellation()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            GetCaptchaImageResult = CreateTestPng()
+        };
+
+        WorkspaceViewModel workspace =
+            await CreatePendingImageWorkspaceAsync(operations);
+
+        CaptchaViewModel viewModel = new(
+            workspace,
+            workspace.PendingCaptchaEdit!);
+
+        using CancellationTokenSource cancellation = new();
+
+        cancellation.Cancel();
+
+        await viewModel.LoadChallengeImageAsync(
+            cancellation.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.ChallengeImage, Is.Null);
+            Assert.That(viewModel.IsImageLoading, Is.False);
+            Assert.That(viewModel.IsBusy, Is.False);
+
+            Assert.That(
+                viewModel.StatusMessage,
+                Is.EqualTo("CAPTCHA image loading cancelled."));
+        });
     }
 
     #endregion
