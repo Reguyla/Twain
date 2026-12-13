@@ -36,44 +36,6 @@ public static class UserSettingsHelper
         return language.ToLowerInvariant();
     }
 
-    /// <summary>
-    /// Parses the pipe-delimited custom wiki setting.
-    /// </summary>
-    public static IReadOnlyList<string> ParseCustomWikis(
-        string? storedCustomWikis)
-    {
-        if (string.IsNullOrWhiteSpace(storedCustomWikis))
-        {
-            return Array.Empty<string>();
-        }
-
-        return storedCustomWikis
-            .Split(
-                '|',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-    }
-
-    /// <summary>
-    /// Converts the persisted privacy value to the checkbox representation
-    /// used by the settings interface.
-    /// </summary>
-    public static bool GetPrivacyCheckboxState(
-        bool privacyEnabled)
-    {
-        return !privacyEnabled;
-    }
-
-    /// <summary>
-    /// Converts the privacy checkbox state to the persisted setting value.
-    /// </summary>
-    public static bool GetPrivacySetting(
-        bool checkboxState)
-    {
-        return !checkboxState;
-    }
 
     /// <summary>
     /// Gets the protocol selector index for the supplied protocol.
@@ -113,23 +75,6 @@ public static class UserSettingsHelper
         }
 
         return normalized;
-    }
-
-    /// <summary>
-    /// Builds the pipe-delimited value used to persist custom wiki entries.
-    /// </summary>
-    public static string BuildCustomWikisSetting(
-        IEnumerable<string?> customWikis)
-    {
-        ArgumentNullException.ThrowIfNull(customWikis);
-
-        return string.Join(
-            "|",
-            customWikis
-                .Where(item =>
-                    !string.IsNullOrWhiteSpace(item))
-                .Select(item =>
-                    item!.Trim()));
     }
 
     /// <summary>
@@ -208,35 +153,6 @@ public static class UserSettingsHelper
     }
 
     /// <summary>
-    /// Determines whether the specified project allows custom connection settings.
-    /// </summary>
-    public static bool SupportsCustomConnectionSettings(
-        ProjectEnum project)
-    {
-        return project == ProjectEnum.custom;
-    }
-
-    /// <summary>
-    /// Determines whether the specified project requires HTTPS.
-    /// </summary>
-    public static bool RequiresHttps(
-        ProjectEnum project)
-    {
-        return ProjectDefinition.Get(project)
-            .RequiresHttps;
-    }
-
-    /// <summary>
-    /// Determines whether the specified project requires a custom project value.
-    /// </summary>
-    public static bool RequiresCustomProject(
-        ProjectEnum project)
-    {
-        return ProjectDefinition.Get(project)
-            .RequiresCustomProject;
-    }
-
-    /// <summary>
     /// Normalizes the persisted article-load action selection.
     /// </summary>
     /// <remarks>
@@ -279,131 +195,4 @@ public static class UserSettingsHelper
             !string.IsNullOrWhiteSpace(filePath);
     }
 
-    /// <summary>
-    /// Determines whether a custom wiki should be added to the stored
-    /// custom-wiki collection.
-    /// </summary>
-    /// <param name="customWiki">
-    /// The normalized custom wiki value to consider adding.
-    /// </param>
-    /// <param name="existingCustomWikis">
-    /// The custom wiki values that are already stored.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the value is nonempty and does not already
-    /// exist in the collection; otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool ShouldAddCustomWiki(
-        string? customWiki,
-        IEnumerable<string?> existingCustomWikis)
-    {
-        ArgumentNullException.ThrowIfNull(existingCustomWikis);
-
-        if (string.IsNullOrWhiteSpace(customWiki))
-        {
-            return false;
-        }
-
-        return !existingCustomWikis.Any(
-            item => string.Equals(
-                item,
-                customWiki,
-                StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// Determines whether the specified project supports selection from the
-    /// standard wiki language list.
-    /// </summary>
-    /// <param name="project">
-    /// The wiki project to evaluate.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the language selector should be enabled;
-    /// otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool SupportsLanguageSelection(
-        ProjectEnum project)
-    {
-        return ProjectDefinition.Get(project)
-            .SupportsLanguageSelection;
-    }
-
-    /// <summary>
-    /// Gets the domain postfix displayed for projects that use a custom
-    /// project-name entry.
-    /// </summary>
-    /// <param name="project">
-    /// The wiki project to evaluate.
-    /// </param>
-    /// <returns>
-    /// The project-specific domain postfix, or an empty string when the
-    /// selected project does not use one.
-    /// </returns>
-    public static string GetProjectPostfix(
-        ProjectEnum project)
-    {
-        return ProjectDefinition.Get(project)
-            .ProjectPostfix;
-    }
-
-    /// <summary>
-    /// Determines whether bot-mode diff options are available for the
-    /// specified article-load action.
-    /// </summary>
-    /// <param name="selectionIndex">
-    /// The selected article-load action index.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when bot-mode diff settings should be enabled;
-    /// otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool SupportsBotModeDiff(
-        int selectionIndex)
-    {
-        return NormalizeOnLoadSelection(
-            selectionIndex) == 0;
-    }
-
-    /// <summary>
-    /// Normalizes a custom wiki value and determines whether it should be added
-    /// to the stored custom-wiki collection.
-    /// </summary>
-    /// <param name="customWiki">
-    /// The custom wiki value entered by the user.
-    /// </param>
-    /// <param name="project">
-    /// The currently selected wiki project.
-    /// </param>
-    /// <param name="existingCustomWikis">
-    /// The custom wiki values that are already stored.
-    /// </param>
-    /// <returns>
-    /// The normalized custom wiki when it should be added; otherwise,
-    /// <see langword="null"/>.
-    /// </returns>
-    public static string? GetCustomWikiToAdd(
-        string? customWiki,
-        ProjectEnum project,
-        IEnumerable<string?> existingCustomWikis)
-    {
-        ArgumentNullException.ThrowIfNull(existingCustomWikis);
-
-        if (project != ProjectEnum.custom ||
-            string.IsNullOrWhiteSpace(customWiki))
-        {
-            return null;
-        }
-
-        string normalized =
-            NormalizeCustomProject(
-                customWiki,
-                project);
-
-        return ShouldAddCustomWiki(
-                normalized,
-                existingCustomWikis)
-            ? normalized
-            : null;
-    }
 }
