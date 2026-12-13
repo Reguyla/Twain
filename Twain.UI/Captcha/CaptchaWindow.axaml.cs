@@ -98,20 +98,19 @@ public partial class CaptchaWindow : Window
     /// Initializes the browser content for the current
     /// CAPTCHA challenge.
     /// </summary>
-    private async Task InitializeBrowserVerificationAsync()
+    private Task InitializeBrowserVerificationAsync()
     {
         if (!_webViewReady ||
             _viewModel is null ||
             !_viewModel.IsBrowserChallenge)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        await CaptchaWebView.InvokeScript(
-            "window.location.href = 'https://test.wikipedia.org/';");
-
         _viewModel.StatusMessage =
-            "Testing browser initialization.";
+            "Browser-based CAPTCHA verification is not yet supported.";
+
+        return Task.CompletedTask;
     }
 
     private void ViewModel_CloseRequested(
