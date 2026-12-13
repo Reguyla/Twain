@@ -2,7 +2,7 @@
 using NUnit.Framework;
 using Twain.Core.API;
 
-namespace Twain.Tests.API;
+namespace Twain.Tests.API.Diagnostics;
 
 /// <summary>
 /// Verifies that API request diagnostics redact sensitive
