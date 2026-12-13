@@ -482,6 +482,9 @@ public partial class PreferencesWindow : UserControl
 
         GeneralFixesControl.SetEnabledFixes(
             general.GeneralFixPreferences.GetEnabledFixes());
+
+        AutoFocusEditorCheckBox.IsChecked =
+            general.FocusAtEndOfEditBox;
     }
 
     /// <summary>
@@ -665,6 +668,9 @@ public partial class PreferencesWindow : UserControl
 
         general.GeneralFixPreferences.SetEnabledFixes(
             GeneralFixesControl.GetEnabledFixes());
+
+        general.FocusAtEndOfEditBox =
+            AutoFocusEditorCheckBox.IsChecked == true;
 
         ToolsPrefs tools =
             preferences.Tool;

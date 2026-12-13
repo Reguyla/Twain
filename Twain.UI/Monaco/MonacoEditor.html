@@ -762,7 +762,7 @@
                 },
 
                 setText:
-                    function (text) {
+                    function (text, focusAtEnd) {
                         if (!editor) {
                             return;
                         }
@@ -770,8 +770,24 @@
                         suppressTextChanged = true;
 
                         try {
-                            editor.setValue(
-                                text ?? "");
+                            editor.setValue(text ?? "");
+
+                            if (focusAtEnd) {
+                                requestAnimationFrame(() => {
+                                    const model = editor.getModel();
+
+                                    if (!model) {
+                                        return;
+                                    }
+
+                                    const endPosition =
+                                        model.getPositionAt(model.getValueLength());
+
+                                    editor.setPosition(endPosition);
+                                    editor.revealPositionInCenter(endPosition);
+                                    editor.focus();
+                                });
+                            }
                         }
                         finally {
                             suppressTextChanged = false;
