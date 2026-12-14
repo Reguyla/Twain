@@ -108,7 +108,8 @@ public sealed class CaptchaResponse
         return parameterName is
             "captchaid" or
             "captchaword" or
-            "wgConfirmEditForceShowCaptcha";
+            "wgConfirmEditForceShowCaptcha" or
+            "h-captcha-response";
     }
 
     /// <summary>

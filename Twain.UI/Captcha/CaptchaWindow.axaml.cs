@@ -1,7 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Twain.Core.API.Captcha;
+using Twain.UI.Captcha.BrowserVerification;
 
 namespace Twain.UI.Captcha;
 
@@ -95,22 +98,63 @@ public partial class CaptchaWindow : Window
     }
 
     /// <summary>
-    /// Initializes the browser content for the current
-    /// CAPTCHA challenge.
+    /// Initializes browser-based verification for the current
+    /// CAPTCHA provider and submits its response when completed.
     /// </summary>
-    private Task InitializeBrowserVerificationAsync()
+    private async Task InitializeBrowserVerificationAsync()
     {
         if (!_webViewReady ||
             _viewModel is null ||
-            !_viewModel.IsBrowserChallenge)
+            !_viewModel.IsBrowserChallenge ||
+            _viewModel.IsSubmitting)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        _viewModel.StatusMessage =
-            "Browser-based CAPTCHA verification is not yet supported.";
+        if (_viewModel.Provider != CaptchaProvider.HCaptcha)
+        {
+            _viewModel.StatusMessage =
+                $"Browser verification for {_viewModel.Provider} " +
+                "is not yet implemented.";
 
-        return Task.CompletedTask;
+            return;
+        }
+
+        try
+        {
+            _viewModel.StatusMessage =
+                "Initializing hCaptcha verification...";
+
+            HCaptchaBrowserProvider provider = new();
+
+            IReadOnlyDictionary<string, string> response =
+                await provider.CollectResponseAsync(
+                    CaptchaWebView,
+                    _viewModel.PendingEdit,
+                    _imageLoadingCancellation.Token);
+
+            if (_viewModel is null ||
+                _imageLoadingCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await _viewModel.SubmitBrowserResponseAsync(
+                response,
+                _imageLoadingCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Closing the window cancels browser verification.
+        }
+        catch (Exception)
+        {
+            if (_viewModel is not null)
+            {
+                _viewModel.StatusMessage =
+                    "Unable to complete hCaptcha verification.";
+            }
+        }
     }
 
     private void ViewModel_CloseRequested(

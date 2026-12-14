@@ -41,8 +41,23 @@ public sealed partial class CaptchaViewModel : ObservableObject
     /// Indicates whether the CAPTCHA requires a browser-based
     /// verification interface.
     /// </summary>
+    /// <summary>
+    /// Identifies the provider associated with the current challenge.
+    /// </summary>
+    public CaptchaProvider Provider =>
+        CaptchaProviderResolver.Resolve(PendingEdit.Challenge);
+
+    public string BrowserSiteKey =>
+        PendingEdit.Challenge.GetParameter("key");
+
+    /// <summary>
+    /// Indicates whether the challenge requires browser-based verification.
+    /// </summary>
     public bool IsBrowserChallenge =>
-        PendingEdit.Challenge.Type is "hcaptcha" or "turnstile";
+        Provider is
+            CaptchaProvider.HCaptcha or
+            CaptchaProvider.ReCaptcha or
+            CaptchaProvider.Turnstile;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
@@ -235,21 +250,28 @@ public sealed partial class CaptchaViewModel : ObservableObject
     private async Task SubmitAsync(
         CancellationToken cancellationToken)
     {
+        CaptchaResponse response = new(
+            PendingEdit.Challenge,
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = PendingEdit.Challenge.Id,
+                ["captchaword"] = Answer
+            });
+
+        await SubmitResponseAsync(
+            response,
+            cancellationToken);
+    }
+
+    private async Task SubmitResponseAsync(
+    CaptchaResponse response,
+    CancellationToken cancellationToken)
+    {
         IsSubmitting = true;
         StatusMessage = "Submitting verification...";
 
         try
         {
-            CaptchaResponse response = new(
-                PendingEdit.Challenge,
-                new Dictionary<string, string>
-                {
-                    ["captchaid"] =
-                        PendingEdit.Challenge.Id,
-
-                    ["captchaword"] = Answer
-                });
-
             CaptchaRetryResult result =
                 await _workspace.RetryCaptchaAsync(
                     response,
@@ -260,7 +282,6 @@ public sealed partial class CaptchaViewModel : ObservableObject
             switch (result.Status)
             {
                 case CaptchaRetryStatus.Saved:
-
                     StatusMessage =
                         "Verification successful. Edit saved.";
 
@@ -268,7 +289,6 @@ public sealed partial class CaptchaViewModel : ObservableObject
                     break;
 
                 case CaptchaRetryStatus.VerificationRequired:
-
                     if (_workspace.PendingCaptchaEdit
                         is CaptchaPendingEdit replacement)
                     {
@@ -291,44 +311,33 @@ public sealed partial class CaptchaViewModel : ObservableObject
                         StatusMessage =
                             _workspace.ProcessingStatusMessage;
                     }
-
                     break;
 
                 case CaptchaRetryStatus.InvalidContext:
-
                     StatusMessage =
                         "The original editing context has changed. " +
                         "This edit cannot be safely retried.";
-
                     break;
 
                 case CaptchaRetryStatus.ChallengeMismatch:
-
                     StatusMessage =
                         "The CAPTCHA challenge is no longer current.";
-
                     break;
 
                 case CaptchaRetryStatus.NoPendingEdit:
-
                     StatusMessage =
                         "There is no pending edit to verify.";
-
                     break;
 
                 case CaptchaRetryStatus.AlreadyInProgress:
-
                     StatusMessage =
                         "Verification is already in progress.";
-
                     break;
 
                 case CaptchaRetryStatus.Cancelled:
                 case CaptchaRetryStatus.Failed:
-
                     StatusMessage =
                         _workspace.ProcessingStatusMessage;
-
                     break;
             }
         }
@@ -336,6 +345,30 @@ public sealed partial class CaptchaViewModel : ObservableObject
         {
             IsSubmitting = false;
         }
+    }
+
+    /// <summary>
+    /// Submits verification parameters collected by a browser-based
+    /// CAPTCHA provider.
+    /// </summary>
+    public async Task SubmitBrowserResponseAsync(
+        IReadOnlyDictionary<string, string> parameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        if (!IsBrowserChallenge || IsSubmitting)
+        {
+            return;
+        }
+
+        CaptchaResponse response = new(
+            PendingEdit.Challenge,
+            parameters);
+
+        await SubmitResponseAsync(
+            response,
+            cancellationToken);
     }
 
     private bool CanCancel()
