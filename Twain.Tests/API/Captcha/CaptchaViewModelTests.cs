@@ -240,7 +240,7 @@ public sealed class CaptchaViewModelTests
     [TestCase("image", false, true, false, false)]
     [TestCase("hcaptcha", false, false, true, false)]
     [TestCase("turnstile", false, false, true, false)]
-    [TestCase("recaptcha", false, false, false, true)]
+    [TestCase("recaptcha", false, false, true, false)]
     [TestCase("custom-provider", false, false, false, true)]
     [TestCase("", false, false, false, true)]
     public void ChallengeType_IdentifiesPresentationMode(
