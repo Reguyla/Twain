@@ -1137,6 +1137,138 @@ public sealed class UpdateWorkflowTests
         });
     }
 
+    [Test]
+    public async Task StartupCheck_UpdateAvailable_DetectsWithoutInstalling()
+    {
+        var service = new TestUpdateService
+        {
+            AvailableUpdate = new UpdateCheckResult(
+                new Version(3, 0, 5),
+                "Startup test notes.")
+        };
+
+        var viewModel = new ShellViewModel(updateService: service);
+
+        bool available =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(available, Is.True);
+            Assert.That(viewModel.IsUpdateAvailable, Is.True);
+            Assert.That(
+                viewModel.AvailableUpdate,
+                Is.EqualTo(service.AvailableUpdate));
+            Assert.That(viewModel.CanViewReleaseNotes, Is.True);
+            Assert.That(viewModel.IsUpdateInProgress, Is.False);
+            Assert.That(service.CheckCallCount, Is.EqualTo(1));
+            Assert.That(service.DownloadCallCount, Is.Zero);
+            Assert.That(service.ApplyCallCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task StartupCheck_RepeatedCall_ChecksOnlyOnce()
+    {
+        var service = new TestUpdateService
+        {
+            AvailableUpdate = new UpdateCheckResult(
+                new Version(3, 0, 5),
+                "Startup test notes.")
+        };
+
+        var viewModel = new ShellViewModel(updateService: service);
+
+        bool first =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        bool second =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.True);
+            Assert.That(second, Is.False);
+            Assert.That(service.CheckCallCount, Is.EqualTo(1));
+            Assert.That(viewModel.IsUpdateAvailable, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task StartupCheck_NoUpdate_RemainsQuiet()
+    {
+        var service = new TestUpdateService();
+        var viewModel = new ShellViewModel(updateService: service);
+
+        bool available =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(available, Is.False);
+            Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.UpdateStatusMessage, Is.Empty);
+            Assert.That(viewModel.IsUpdateInProgress, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task StartupCheck_Failure_RemainsQuietAndAllowsManualRetry()
+    {
+        var service = new TestUpdateService
+        {
+            CheckException = new InvalidOperationException(
+                "Simulated update failure.")
+        };
+
+        var viewModel = new ShellViewModel(updateService: service);
+
+        bool available =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(available, Is.False);
+            Assert.That(viewModel.UpdateStatusMessage, Is.Empty);
+            Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.AvailableUpdate, Is.Null);
+            Assert.That(viewModel.IsUpdateInProgress, Is.False);
+            Assert.That(
+                viewModel.CheckForUpdatesCommand.CanExecute(null),
+                Is.True);
+        });
+
+        await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.CheckCallCount, Is.EqualTo(2));
+            Assert.That(
+                viewModel.UpdateStatusMessage,
+                Does.Contain("Simulated update failure."));
+            Assert.That(service.DownloadCallCount, Is.Zero);
+            Assert.That(service.ApplyCallCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task StartupCheck_WithoutService_RemainsQuiet()
+    {
+        var viewModel = new ShellViewModel();
+
+        bool available =
+            await viewModel.CheckForUpdatesOnStartupAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(available, Is.False);
+            Assert.That(viewModel.UpdateStatusMessage, Is.Empty);
+            Assert.That(viewModel.IsUpdateAvailable, Is.False);
+            Assert.That(viewModel.IsUpdateInProgress, Is.False);
+        });
+    }
+
     /// <summary>
     /// Provides simulated update operations for testing the
     /// application update workflow.

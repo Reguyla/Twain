@@ -447,23 +447,61 @@ public sealed partial class ShellViewModel : ViewModelBase
         AvailableUpdate = null;
     }
 
+    private bool _startupUpdateCheckCompleted;
+
     /// <summary>
-    /// Checks the configured release source for a newer Twain version.
+    /// Checks for updates once during application startup.
+    /// Returns true when an update is available.
+    /// </summary>
+    public async Task<bool> CheckForUpdatesOnStartupAsync()
+    {
+        if (_startupUpdateCheckCompleted)
+        {
+            return false;
+        }
+
+        _startupUpdateCheckCompleted = true;
+
+        // An existing manual check already covers this startup.
+        if (IsUpdateInProgress)
+        {
+            return false;
+        }
+
+        await CheckForUpdatesCoreAsync(silent: true);
+
+        return IsUpdateAvailable;
+    }
+
+    /// <summary>
+    /// Checks for updates at the user's request.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private async Task CheckForUpdatesAsync()
+    {
+        await CheckForUpdatesCoreAsync(silent: false);
+    }
+
+    /// <summary>
+    /// Checks the release source, keeping routine startup
+    /// results and failures quiet.
+    /// </summary>
+    private async Task CheckForUpdatesCoreAsync(bool silent)
     {
         if (IsUpdateInProgress)
         {
             return;
         }
 
-        if (_updateService == null)
+        if (_updateService is null)
         {
             ClearAvailableUpdate();
 
-            UpdateStatusMessage =
-                "Update checking is not available in this application host.";
+            if (!silent)
+            {
+                UpdateStatusMessage =
+                    "Update checking is not available in this application host.";
+            }
 
             return;
         }
@@ -472,16 +510,23 @@ public sealed partial class ShellViewModel : ViewModelBase
 
         try
         {
-            UpdateStatusMessage = "Checking for updates...";
+            if (!silent)
+            {
+                UpdateStatusMessage = "Checking for updates...";
+            }
 
             ClearAvailableUpdate();
 
             UpdateCheckResult? update =
                 await _updateService.CheckForUpdatesAsync();
 
-            if (update == null)
+            if (update is null)
             {
-                UpdateStatusMessage = "Twain is up to date.";
+                if (!silent)
+                {
+                    UpdateStatusMessage = "Twain is up to date.";
+                }
+
                 return;
             }
 
@@ -496,8 +541,14 @@ public sealed partial class ShellViewModel : ViewModelBase
         {
             ClearAvailableUpdate();
 
-            UpdateStatusMessage =
-                $"Unable to check for updates: {ex.Message}";
+            if (!silent)
+            {
+                UpdateStatusMessage =
+                    $"Unable to check for updates: {ex.Message}";
+            }
+
+            System.Diagnostics.Debug.WriteLine(
+                $"Update check failed: {ex}");
         }
         finally
         {

@@ -19,6 +19,7 @@ using Twain.UI.ExternalPrograms;
 using Twain.UI.Settings;
 using Twain.UI.Shell;
 using Twain.UI.Talk;
+using Twain.UI.Updates;
 
 namespace Twain.UI.Views.Shell;
 
@@ -35,8 +36,8 @@ public partial class ShellWindow : Window
         InitializeComponent();
 
         DataContextChanged += ShellWindow_DataContextChanged;
-
         Closing += ShellWindow_Closing;
+        Opened += ShellWindow_Opened;
     }
 
     private ShellViewModel? _subscribedShellViewModel;
@@ -102,6 +103,161 @@ public partial class ShellWindow : Window
 
         viewModel.Workspace.CaptchaVerificationRequested =
             ShellViewModel_CaptchaVerificationRequested;
+    }
+
+    /// <summary>
+    /// Checks for updates after the main shell opens.
+    /// </summary>
+    private async void ShellWindow_Opened(
+        object? sender,
+        EventArgs e)
+    {
+        Opened -= ShellWindow_Opened;
+
+        if (DataContext is not ShellViewModel viewModel)
+        {
+            return;
+        }
+
+        try
+        {
+            bool updateAvailable =
+                await viewModel.CheckForUpdatesOnStartupAsync();
+
+            if (!updateAvailable ||
+                !IsVisible ||
+                viewModel.AvailableUpdate is not { } update)
+            {
+                return;
+            }
+
+            var notesButton = new Button
+            {
+                Content = "View release notes",
+                IsEnabled = viewModel.CanViewReleaseNotes
+            };
+
+            var updateButton = new Button
+            {
+                Content = "Update",
+                MinWidth = 90
+            };
+
+            var laterButton = new Button
+            {
+                Content = "Later",
+                MinWidth = 90
+            };
+
+            var dialog = new Window
+            {
+                Title = "Twain Update Available",
+                Width = 480,
+                SizeToContent = SizeToContent.Height,
+                CanResize = false,
+                WindowStartupLocation =
+                    WindowStartupLocation.CenterOwner,
+                Content = new StackPanel
+                {
+                    Margin = new Avalonia.Thickness(20),
+                    Spacing = 16,
+                    Children =
+                {
+                    new TextBlock
+                    {
+                        Text =
+                            $"Twain {update.Version} is available.",
+                        TextWrapping =
+                            Avalonia.Media.TextWrapping.Wrap
+                    },
+                    new StackPanel
+                    {
+                        Orientation =
+                            Avalonia.Layout.Orientation.Horizontal,
+                        HorizontalAlignment =
+                            Avalonia.Layout.HorizontalAlignment.Right,
+                        Spacing = 10,
+                        Children =
+                        {
+                            notesButton,
+                            updateButton,
+                            laterButton
+                        }
+                    }
+                }
+                }
+            };
+
+            notesButton.Click += async (_, _) =>
+            {
+                notesButton.IsEnabled = false;
+
+                try
+                {
+                    var notesWindow = new ReleaseNotesWindow(update);
+
+                    await notesWindow.ShowDialog(dialog);
+                }
+                catch (Exception ex)
+                {
+                    ErrorHandler.HandleException(ex);
+                }
+                finally
+                {
+                    notesButton.IsEnabled =
+                        viewModel.CanViewReleaseNotes;
+                }
+            };
+
+            updateButton.Click += (_, _) => dialog.Close(true);
+            laterButton.Click += (_, _) => dialog.Close(false);
+
+            bool install =
+                await dialog.ShowDialog<bool>(this);
+
+            if (!install || !IsVisible)
+            {
+                return;
+            }
+
+            await ShowStartupUpdateInstallationAsync(viewModel);
+        }
+        catch (Exception ex)
+        {
+            // Startup update failures must not interrupt normal use.
+            Debug.WriteLine(
+                $"Unable to display startup update notification: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Uses the existing About update controls and restart
+    /// confirmation to install the startup-discovered update.
+    /// </summary>
+    private async Task ShowStartupUpdateInstallationAsync(
+        ShellViewModel viewModel)
+    {
+        var aboutWindow = new AboutBoxWindow
+        {
+            DataContext = viewModel
+        };
+
+        aboutWindow.Opened += async (_, _) =>
+        {
+            try
+            {
+                if (viewModel.InstallUpdateCommand.CanExecute(null))
+                {
+                    await viewModel.InstallUpdateCommand.ExecuteAsync(null);
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorHandler.HandleException(ex);
+            }
+        };
+
+        await aboutWindow.ShowDialog(this);
     }
 
     private bool _talkMessageDialogVisible;
