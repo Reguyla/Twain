@@ -319,7 +319,8 @@ public partial class ArticleEditorView : UserControl
     /// </summary>
     private async Task LoadDocumentTextAsync()
     {
-        if (DataContext is not ArticleEditorViewModel viewModel)
+        if (!_monacoReady ||
+            DataContext is not ArticleEditorViewModel viewModel)
         {
             return;
         }
@@ -330,6 +331,12 @@ public partial class ArticleEditorView : UserControl
 
         bool focusAtEnd =
             viewModel.Preferences?.General.FocusAtEndOfEditBox == true;
+
+        string focusAtEndJson =
+            JsonSerializer.Serialize(focusAtEnd);
+
+        await EditorWebView.InvokeScript(
+            $"window.twainEditor.setText({jsonText}, {focusAtEndJson});");
     }
 
     /// <summary>
