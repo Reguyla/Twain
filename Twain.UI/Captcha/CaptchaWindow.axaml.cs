@@ -22,6 +22,11 @@ public partial class CaptchaWindow : Window
 
     private readonly CancellationTokenSource _imageLoadingCancellation = new();
 
+    private bool _isBrowserVerificationRunning;
+    private bool _isWindowClosed;
+
+    private CancellationTokenSource? _browserVerificationCancellation;
+
     public CaptchaWindow()
     {
         InitializeComponent();
@@ -104,6 +109,8 @@ public partial class CaptchaWindow : Window
     private async Task InitializeBrowserVerificationAsync()
     {
         if (!_webViewReady ||
+            _isWindowClosed ||
+            _isBrowserVerificationRunning ||
             _viewModel is null ||
             !_viewModel.IsBrowserChallenge ||
             _viewModel.IsSubmitting)
@@ -111,49 +118,81 @@ public partial class CaptchaWindow : Window
             return;
         }
 
-        if (_viewModel.Provider != CaptchaProvider.HCaptcha)
+        CaptchaViewModel viewModel = _viewModel;
+        CaptchaPendingEdit pendingEdit = viewModel.PendingEdit;
+
+        if (viewModel.Provider != CaptchaProvider.HCaptcha)
         {
-            _viewModel.StatusMessage =
-                $"Browser verification for {_viewModel.Provider} " +
-                "is not yet implemented.";
+            viewModel.StatusMessage =
+                "This browser-based CAPTCHA provider is not yet supported.";
 
             return;
         }
 
+        using CancellationTokenSource cancellation = new();
+
+        _browserVerificationCancellation = cancellation;
+        _isBrowserVerificationRunning = true;
+        bool initializeReplacementChallenge = false;
+
         try
         {
-            _viewModel.StatusMessage =
+            viewModel.StatusMessage =
                 "Initializing hCaptcha verification...";
 
-            HCaptchaBrowserProvider provider = new();
+            ICaptchaBrowserProvider provider =
+                new HCaptchaBrowserProvider();
 
             IReadOnlyDictionary<string, string> response =
                 await provider.CollectResponseAsync(
                     CaptchaWebView,
-                    _viewModel.PendingEdit,
-                    _imageLoadingCancellation.Token);
+                    pendingEdit,
+                    cancellation.Token);
 
-            if (_viewModel is null ||
-                _imageLoadingCancellation.IsCancellationRequested)
+            cancellation.Token.ThrowIfCancellationRequested();
+
+            if (_isWindowClosed ||
+                !ReferenceEquals(_viewModel, viewModel) ||
+                !ReferenceEquals(viewModel.PendingEdit, pendingEdit))
             {
                 return;
             }
 
-            await _viewModel.SubmitBrowserResponseAsync(
+            await viewModel.SubmitBrowserResponseAsync(
                 response,
-                _imageLoadingCancellation.Token);
+                cancellation.Token);
+
+            initializeReplacementChallenge =
+                !_isWindowClosed &&
+                !cancellation.IsCancellationRequested &&
+                ReferenceEquals(_viewModel, viewModel) &&
+                !ReferenceEquals(viewModel.PendingEdit, pendingEdit) &&
+                viewModel.IsBrowserChallenge;
         }
         catch (OperationCanceledException)
         {
-            // Closing the window cancels browser verification.
+            // Verification was cancelled.
         }
         catch (Exception)
         {
-            if (_viewModel is not null)
+            if (!_isWindowClosed &&
+                ReferenceEquals(_viewModel, viewModel))
             {
-                _viewModel.StatusMessage =
+                viewModel.StatusMessage =
                     "Unable to complete hCaptcha verification.";
             }
+        }
+        finally
+        {
+            _browserVerificationCancellation = null;
+            _isBrowserVerificationRunning = false;
+        }
+        if (initializeReplacementChallenge)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                _ = InitializeBrowserVerificationAsync();
+            });
         }
     }
 
@@ -192,7 +231,10 @@ public partial class CaptchaWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _isWindowClosed = true;
         _webViewReady = false;
+
+        _browserVerificationCancellation?.Cancel();
 
         _imageLoadingCancellation.Cancel();
         _imageLoadingCancellation.Dispose();

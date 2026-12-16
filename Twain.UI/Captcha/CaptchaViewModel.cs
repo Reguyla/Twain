@@ -35,6 +35,8 @@ public sealed partial class CaptchaViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsBrowserChallenge))]
     [NotifyPropertyChangedFor(nameof(IsUnsupportedChallenge))]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    [NotifyPropertyChangedFor(nameof(Provider))]
+    [NotifyPropertyChangedFor(nameof(BrowserSiteKey))]
     private CaptchaPendingEdit _pendingEdit;
 
     /// <summary>
