@@ -58,6 +58,12 @@
                         FontSize="14"
                         Foreground="{DynamicResource TwainTextSecondaryBrush}" />
 
+                    <Button
+                        Classes="twain-link-button"
+                        Content="Release notes"
+                        HorizontalAlignment="Left"
+                        Click="InstalledReleaseNotesButton_Click" />
+
                     <TextBlock
                         Text="A modern, cross-platform evolution of AutoWikiBrowser"
                         TextWrapping="Wrap"
@@ -80,7 +86,7 @@
 
         <Button
             Classes="twain-command-button"
-            Content="View Release Notes"
+            Content="View Update Release Notes"
             IsVisible="{Binding HasAvailableReleaseNotes}"
             IsEnabled="{Binding CanViewReleaseNotes}"
             Click="ViewReleaseNotesButton_Click" />

@@ -1,33 +1,40 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup>
-  <RootNamespace>Twain.Desktop</RootNamespace>
-  <OutputType>WinExe</OutputType>
-  <TargetFramework>net10.0-windows7.0</TargetFramework>
-  <Nullable>enable</Nullable>
-  <ImplicitUsings>enable</ImplicitUsings>
-  <ApplicationManifest>app.manifest</ApplicationManifest>
-  <ApplicationIcon>..\Twain.UI\Assets\Twainlogo.ico</ApplicationIcon>
-</PropertyGroup>
+	<PropertyGroup>
+		<RootNamespace>Twain.Desktop</RootNamespace>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0-windows7.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<ApplicationIcon>..\Twain.UI\Assets\Twainlogo.ico</ApplicationIcon>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
-    <PackageReference Include="Velopack" Version="1.2.161" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="Avalonia" Version="12.2.1" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+		<PackageReference Include="Velopack" Version="1.2.161" />
+	</ItemGroup>
 
-<ItemGroup>
-  <ProjectReference Include="..\Twain.CustomModules\Twain.CustomModules.csproj" />
-  <ProjectReference Include="..\Twain.UI\Twain.UI.csproj" />
-  <ProjectReference Include="..\Twain.Diagnostics\Twain.Diagnostics.csproj" />
-</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Twain.CustomModules\Twain.CustomModules.csproj" />
+		<ProjectReference Include="..\Twain.UI\Twain.UI.csproj" />
+		<ProjectReference Include="..\Twain.Diagnostics\Twain.Diagnostics.csproj" />
+	</ItemGroup>
 
-<ItemGroup>
-  <Content Include="..\Twain.UI\Monaco\**\*">
-    <Link>Monaco\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-  </Content>
-</ItemGroup>
+	<ItemGroup>
+		<Content Include="..\Twain.UI\Monaco\**\*">
+			<Link>Monaco\%(RecursiveDir)%(Filename)%(Extension)</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
 
+	<ItemGroup>
+		<Content Include="..\docs\ReleaseNotes\*.md">
+			<Link>ReleaseNotes\%(Filename)%(Extension)</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
 </Project>

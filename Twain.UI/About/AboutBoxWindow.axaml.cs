@@ -1,5 +1,6 @@
 using Avalonia.Interactivity;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using Twain.Core.Controls;
@@ -232,5 +233,38 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
         var window = new IssueReportWindow(reportType);
 
         await window.ShowDialog(this);
+    }
+
+    /// <summary>
+    /// Displays the bundled release notes for the installed version.
+    /// </summary>
+    private async void InstalledReleaseNotesButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        try
+        {
+            string version =
+                ApplicationVersionInfo.ReleaseVersion;
+
+            string notesPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "ReleaseNotes",
+                $"{version}.md");
+
+            string notes = File.Exists(notesPath)
+                ? await File.ReadAllTextAsync(notesPath)
+                : "Release notes are not bundled with this version of Twain.";
+
+            var window = new ReleaseNotesWindow(
+                version,
+                notes);
+
+            await window.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            Twain.Core.ErrorHandler.HandleException(ex);
+        }
     }
 }

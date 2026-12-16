@@ -21,7 +21,7 @@ public partial class ReleaseNotesWindow : Window
         InstalledVersionText.Text =
             $"Currently installed: {ApplicationVersionInfo.ReleaseVersion}";
 
-        ReleaseNotesText.Text =
+        ReleaseNotesText.Markdown =
             "No release notes are available.";
     }
 
@@ -37,13 +37,13 @@ public partial class ReleaseNotesWindow : Window
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        ReleaseVersionText.Text =
+        ReleaseNotesText.Markdown =
             $"Twain {update.Version}";
 
         Title =
             $"Twain {update.Version} Release Notes";
 
-        ReleaseNotesText.Text =
+        ReleaseNotesText.Markdown =
             string.IsNullOrWhiteSpace(update.ReleaseNotes)
                 ? "No release notes are available."
                 : update.ReleaseNotes;
@@ -57,5 +57,31 @@ public partial class ReleaseNotesWindow : Window
         RoutedEventArgs e)
     {
         Close();
+    }
+
+    /// <summary>
+    /// Displays release notes for the currently installed version.
+    /// </summary>
+    /// <param name="releaseVersion">
+    /// The installed application release version.
+    /// </param>
+    /// <param name="releaseNotes">
+    /// The bundled release notes, or an explanatory message.
+    /// </param>
+    public ReleaseNotesWindow(
+        string releaseVersion,
+        string releaseNotes)
+        : this()
+    {
+        ReleaseVersionText.Text =
+            $"Twain {releaseVersion}";
+
+        Title =
+            $"Twain {releaseVersion} Release Notes";
+
+        ReleaseNotesText.Markdown =
+             string.IsNullOrWhiteSpace(releaseNotes)
+                ? "No release notes are available for this version."
+                : releaseNotes;
     }
 }
