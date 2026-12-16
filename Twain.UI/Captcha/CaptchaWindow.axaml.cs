@@ -45,6 +45,12 @@ public partial class CaptchaWindow : Window
         CaptchaWebView.AdapterCreated +=
             CaptchaWebView_AdapterCreated;
 
+        CaptchaWebView.NewWindowRequested +=
+            CaptchaWebView_NewWindowRequested;
+
+        CaptchaWebView.NavigationStarted +=
+            CaptchaWebView_NavigationStarted;
+
         viewModel.CloseRequested +=
             ViewModel_CloseRequested;
 
@@ -63,8 +69,30 @@ public partial class CaptchaWindow : Window
         };
     }
 
+    /// <summary>
+    /// Observes navigation within the CAPTCHA browser.
+    /// </summary>
+    private void CaptchaWebView_NavigationStarted(
+        object? sender,
+        WebViewNavigationStartingEventArgs e)
+    {
+        System.Diagnostics.Debug.WriteLine(
+            $"CAPTCHA browser navigation scheme: {e.Request?.Scheme}");
+    }
+
+    /// <summary>
+    /// Prevents CAPTCHA verification from opening
+    /// unexpected browser windows.
+    /// </summary>
+    private void CaptchaWebView_NewWindowRequested(
+        object? sender,
+        WebViewNewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
     private async void ReloadCaptchaImageButton_Click(
-    object? sender,
+        object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (_viewModel is null ||
@@ -241,6 +269,12 @@ public partial class CaptchaWindow : Window
 
         CaptchaWebView.AdapterCreated -=
             CaptchaWebView_AdapterCreated;
+
+        CaptchaWebView.NewWindowRequested -=
+            CaptchaWebView_NewWindowRequested;
+
+        CaptchaWebView.NavigationStarted -=
+            CaptchaWebView_NavigationStarted;
 
         if (_viewModel is not null)
         {
