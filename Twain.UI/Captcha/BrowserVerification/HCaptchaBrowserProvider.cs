@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Text.Encodings.Web;
 using Twain.Core.API.Captcha;
 
 namespace Twain.UI.Captcha.BrowserVerification;
@@ -61,7 +60,9 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         }.Uri;
 
         string encodedSiteKey =
-            HtmlEncoder.Default.Encode(siteKey);
+            JsonSerializer.Serialize(siteKey);
+
+        string verificationId = Guid.NewGuid().ToString("N");
 
         TaskCompletionSource<IReadOnlyDictionary<string, string>>
             completion = new(
@@ -71,8 +72,13 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             object? sender,
             WebMessageReceivedEventArgs e)
         {
-            if (!ReferenceEquals(sender, webView))
+            if (!ReferenceEquals(sender, webView) ||
+                completion.Task.IsCompleted ||
+                cancellationToken.IsCancellationRequested ||
+                string.IsNullOrWhiteSpace(e.Body))
+            {
                 return;
+            }
 
             try
             {
@@ -81,53 +87,91 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
                 JsonElement root = document.RootElement;
 
-                string type =
-                    root.GetProperty("type").GetString() ?? string.Empty;
+                if (root.ValueKind != JsonValueKind.Object)
+                    return;
 
-                if (type == "success")
+                if (!root.TryGetProperty(
+                        "verificationId",
+                        out JsonElement verificationElement) ||
+                    verificationElement.ValueKind != JsonValueKind.String ||
+                    !string.Equals(
+                        verificationElement.GetString(),
+                        verificationId,
+                        StringComparison.Ordinal))
                 {
-                    string token =
-                        root.GetProperty("token").GetString()
-                        ?? string.Empty;
+                    return;
+                }
 
-                    if (string.IsNullOrWhiteSpace(token))
-                    {
+                if (!root.TryGetProperty(
+                        "type",
+                        out JsonElement typeElement) ||
+                    typeElement.ValueKind != JsonValueKind.String)
+                {
+                    return;
+                }
+
+                switch (typeElement.GetString())
+                {
+                    case "success":
+
+                        if (!root.TryGetProperty(
+                                "token",
+                                out JsonElement tokenElement) ||
+                            tokenElement.ValueKind != JsonValueKind.String)
+                        {
+                            return;
+                        }
+
+                        string? token = tokenElement.GetString();
+
+                        if (string.IsNullOrWhiteSpace(token))
+                        {
+                            completion.TrySetException(
+                                new InvalidOperationException(
+                                    "hCaptcha returned an empty verification token."));
+
+                            return;
+                        }
+
+                        completion.TrySetResult(
+                            new Dictionary<string, string>
+                            {
+                                ["captchaid"] =
+                                    pendingEdit.Challenge.Id,
+
+                                ["captchaword"] = token
+                            });
+
+                        break;
+
+                    case "initialization-error":
+
                         completion.TrySetException(
                             new InvalidOperationException(
-                                "hCaptcha returned an empty verification token."));
+                                "Unable to load or initialize the hCaptcha widget."));
 
-                        return;
-                    }
+                        break;
 
-                    completion.TrySetResult(
-                        new Dictionary<string, string>
-                        {
-                            ["captchaid"] =
-                                pendingEdit.Challenge.Id,
+                    case "error":
 
-                            ["captchaword"] = token
-                        });
-                }
-                else if (type == "error")
-                {
-                    completion.TrySetException(
-                        new InvalidOperationException(
-                            "hCaptcha verification encountered an error."));
-                }
-                else if (type == "expired")
-                {
-                    completion.TrySetException(
-                        new InvalidOperationException(
-                            "The hCaptcha verification expired. Please try again."));
+                        completion.TrySetException(
+                            new InvalidOperationException(
+                                "hCaptcha verification encountered an error."));
+
+                        break;
+
+                    case "expired":
+
+                        completion.TrySetException(
+                            new InvalidOperationException(
+                                "The hCaptcha verification expired. Please try again."));
+
+                        break;
                 }
             }
             catch (JsonException)
             {
-                // Ignore messages that are not valid provider messages.
-            }
-            catch (KeyNotFoundException)
-            {
-                // Ignore messages that do not contain the expected fields.
+                // Ignore malformed browser messages.
             }
         }
 
@@ -147,9 +191,6 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                     <meta name="viewport"
                           content="width=device-width, initial-scale=1">
 
-                    <script src="{{HCaptchaScriptUrl}}"
-                            async defer></script>
-
                     <style>
                         body {
                             font-family: sans-serif;
@@ -164,45 +205,97 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                     <div id="captcha"></div>
 
                     <script>
-                        function invokeHost(message) {
-                            if (typeof invokeCSharpAction === "function") {
-                                invokeCSharpAction(JSON.stringify(message));
-                            }
+                function invokeHost(message) {
+                    if (typeof invokeCSharpAction === "function") {
+                        message.verificationId = "{{verificationId}}";
+
+                        invokeCSharpAction(JSON.stringify(message));
+                    }
+                }
+
+                let initializationAttempts = 0;
+                const maxInitializationAttempts = 40;
+                const initializationInterval = 250;
+                let initializationFailed = false;
+
+                function reportInitializationFailure() {
+                    if (initializationFailed) {
+                        return;
+                    }
+
+                    initializationFailed = true;
+
+                    invokeHost({
+                        type: "initialization-error"
+                    });
+                }
+
+                function initializeCaptcha() {
+                    if (initializationFailed) {
+                        return;
+                    }
+
+                    if (typeof hcaptcha === "undefined" ||
+                        typeof hcaptcha.render !== "function") {
+
+                        initializationAttempts++;
+
+                        if (initializationAttempts >= maxInitializationAttempts) {
+                            reportInitializationFailure();
+                            return;
                         }
 
-                        function initializeCaptcha() {
-                            if (typeof hcaptcha === "undefined") {
-                                setTimeout(initializeCaptcha, 250);
-                                return;
+                        setTimeout(
+                            initializeCaptcha,
+                            initializationInterval);
+
+                        return;
+                    }
+
+                    try {
+                        hcaptcha.render("captcha", {
+                            sitekey: {{encodedSiteKey}},
+
+                            callback: function(token) {
+                                invokeHost({
+                                    type: "success",
+                                    token: token
+                                });
+                            },
+
+                            "error-callback": function() {
+                                invokeHost({
+                                    type: "error"
+                                });
+                            },
+
+                            "expired-callback": function() {
+                                invokeHost({
+                                    type: "expired"
+                                });
                             }
+                        });
+                    }
+                    catch {
+                        reportInitializationFailure();
+                    }
+                }
 
-                            hcaptcha.render("captcha", {
-                                sitekey: "{{encodedSiteKey}}",
+                function loadCaptchaScript() {
+                    const script = document.createElement("script");
 
-                                callback: function(token) {
-                                    invokeHost({
-                                        type: "success",
-                                        token: token
-                                    });
-                                },
+                    script.src = "{{HCaptchaScriptUrl}}";
+                    script.async = true;
+                    script.onerror = reportInitializationFailure;
 
-                                "error-callback": function() {
-                                    invokeHost({
-                                        type: "error"
-                                    });
-                                },
+                    document.head.appendChild(script);
 
-                                "expired-callback": function() {
-                                    invokeHost({
-                                        type: "expired"
-                                    });
-                                }
-                            });
-                        }
+                    initializeCaptcha();
+                }
 
-                        window.addEventListener(
-                            "load",
-                            initializeCaptcha);
+                window.addEventListener(
+                    "load",
+                    loadCaptchaScript);
                     </script>
                 </body>
                 </html>
@@ -210,7 +303,7 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
             webView.NavigateToString(html, baseUri);
 
-            return await completion.Task.ConfigureAwait(false);
+            return await completion.Task;
         }
         finally
         {
