@@ -543,6 +543,13 @@ public class RegExTypoFix
         summary = string.Empty;
         if (TypoCount == 0 || IgnoreRegex.IsMatch(articleText))
         {
+            // Clear statistics from the previous article when typo
+            // processing is bypassed before the rule groups execute.
+            foreach (TypoGroup group in Groups)
+            {
+                group.Statistics.Clear();
+            }
+
             noChange = true;
             return articleText;
         }
