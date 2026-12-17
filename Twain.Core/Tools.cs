@@ -63,20 +63,6 @@ public static class Tools
             Environment.Version);
     }
 
-    public delegate void SetProgress(int percent);
-
-    /// <summary>
-    /// Returns the version of WikiFunctions
-    /// </summary>
-    public static Version Version
-    { get { return System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; } }
-
-    /// <summary>
-    /// Returns a String including the version of WikiFunctions
-    /// </summary>
-    public static string VersionString
-    { get { return Version.ToString(); } }
-
     /// <summary>
     /// Gets the default user-agent string used for HTTP requests.
     /// </summary>
@@ -371,32 +357,6 @@ public static class Tools
         return pos < 0 ? title : title.Substring(pos + 1).Trim();
     }
 
-    /// <summary>
-    /// Normalizes a category title by removing surrounding wiki-link brackets,
-    /// removing the localized Category namespace prefix, and applying the
-    /// project's first-letter capitalization rules.
-    /// </summary>
-    /// <param name="categoryTitle">
-    /// The category title to normalize.
-    /// </param>
-    /// <returns>
-    /// The normalized category title without a Category namespace prefix.
-    /// </returns>
-    public static string NormalizeCategoryTitle(string categoryTitle)
-    {
-        string title =
-            categoryTitle.Trim('[', ']');
-
-        title =
-            Regex.Replace(
-                title,
-                "^" +
-                Variables.NamespacesCaseInsensitive[Namespace.Category],
-                "");
-
-        return TurnFirstToUpper(title);
-    }
-
     // Covered by ToolsTests.GetNamespaceString()
     /// <summary>
     /// Returns a string just including the namespace of the article
@@ -517,81 +477,6 @@ public static class Tools
     }
 
     /// <summary>
-    /// Parses a legacy HTTP response to determine whether the server has requested
-    /// that the operation be retried.
-    /// </summary>
-    /// <param name="response">
-    /// The legacy <see cref="HttpWebResponse"/> to inspect.
-    /// </param>
-    /// <returns>
-    /// The number of seconds to wait before retrying the request, or <c>-1</c>
-    /// when no retry has been requested.
-    /// </returns>
-    public static int ParseRetry(HttpWebResponse response)
-    {
-        ArgumentNullException.ThrowIfNull(response);
-
-        return ParseRetryCore(
-            response.StatusCode,
-            response.Headers["Retry-After"]);
-    }
-
-    /// <summary>
-    /// Parses an HTTP status code and optional <c>Retry-After</c> header value to
-    /// determine whether a request should be retried.
-    /// </summary>
-    /// <param name="statusCode">
-    /// The HTTP status code returned by the server.
-    /// </param>
-    /// <param name="retryAfter">
-    /// The value of the HTTP <c>Retry-After</c> response header, or
-    /// <see langword="null"/> when the header is not present.
-    /// </param>
-    /// <returns>
-    /// The number of seconds to wait before retrying the request, or <c>-1</c>
-    /// when the response does not indicate that a retry is required.
-    /// </returns>
-    /// <remarks>
-    /// This method contains the shared retry parsing logic used by both the
-    /// legacy <see cref="HttpWebResponse"/> and modern
-    /// <see cref="HttpResponseMessage"/> overloads. It supports the HTTP
-    /// <c>429 Too Many Requests</c> and <c>503 Service Unavailable</c> status
-    /// codes, as well as the standard <c>Retry-After</c> response header defined
-    /// by the HTTP specification. When the server does not provide a valid retry
-    /// interval, a default delay of 60 seconds for HTTP 503 or 5 seconds for
-    /// HTTP 429 is used.
-    /// </remarks>
-    private static int ParseRetryCore(
-        HttpStatusCode statusCode,
-        string? retryAfter)
-    {
-        int numericStatusCode = (int)statusCode;
-
-        if (numericStatusCode != 429 &&
-            numericStatusCode != 503 &&
-            retryAfter == null)
-        {
-            return -1;
-        }
-
-        if (!int.TryParse(retryAfter, out int retrySeconds))
-        {
-            if (DateTime.TryParse(retryAfter, out DateTime retryDate))
-            {
-                retrySeconds = Convert.ToInt32(
-                    (retryDate.ToUniversalTime() - DateTime.UtcNow)
-                    .TotalSeconds);
-            }
-            else
-            {
-                retrySeconds = numericStatusCode == 503 ? 60 : 5;
-            }
-        }
-
-        return Math.Max(retrySeconds, 0);
-    }
-
-    /// <summary>
     /// Downloads and parses a JSON object from the specified URL.
     /// </summary>
     /// <param name="url">
@@ -653,44 +538,6 @@ public static class Tools
 
         return jsonObject;
     }
-
-#if !MONO
-    /// <summary>
-    /// Flashes the specified window to notify the user.
-    /// </summary>
-    /// <param name="windowHandle">
-    /// A handle to the window to flash.
-    /// </param>
-    /// <param name="invert">
-    /// <see langword="true"/> to invert the window's active caption state;
-    /// otherwise, <see langword="false"/>.
-    /// </param>
-    [DllImport("user32.dll")]
-    private static extern void FlashWindow(
-        IntPtr windowHandle,
-        bool invert);
-
-    /// <summary>
-    /// Flashes the specified control's window to attract the user's attention.
-    /// </summary>
-    /// <param name="window">
-    /// The control whose window should be flashed.
-    /// </param>
-    // TODO(Twain): Review whether failures to flash the window should be
-    // logged or explicitly treated as an intentionally ignored UI operation.
-    public static void FlashWindow(Control window)
-    {
-        try
-        {
-            FlashWindow(
-                window.Handle,
-                true);
-        }
-        catch
-        {
-        }
-    }
-#endif
 
     // Covered by ToolsTests.CaseInsensitiveStringCompare()
     /// <summary>
@@ -1647,17 +1494,6 @@ public static class Tools
     }
 
     /// <summary>
-    /// Writes a message to the given file in the specified location.
-    /// </summary>
-    /// <param name="message">The message to write.</param>
-    /// <param name="file">The name of the file, e.g. "Log.txt".</param>
-    /// <param name="append"></param>
-    public static void WriteTextFileAbsolutePath(StringBuilder message, string file, bool append)
-    {
-        WriteTextFileAbsolutePath(message.ToString(), file, append);
-    }
-
-    /// <summary>
     /// Writes a message to the given file in the directory of the application.
     /// </summary>
     /// <param name="message">The message to write.</param>
@@ -1669,17 +1505,6 @@ public static class Tools
             WriteTextFileAbsolutePath(message, file, append);
         else
             WriteTextFileAbsolutePath(message, Application.StartupPath + DirectoryDelimiter() + file, append);
-    }
-
-    /// <summary>
-    /// Writes a message to the given file in the directory of the application.
-    /// </summary>
-    /// <param name="message">The message to write.</param>
-    /// <param name="file">The name of the file, e.g. "Log.txt".</param>
-    /// <param name="append"></param>
-    public static void WriteTextFile(StringBuilder message, string file, bool append)
-    {
-        WriteTextFileAbsolutePath(message.ToString(), Application.StartupPath + DirectoryDelimiter() + file, append);
     }
 
     /// <summary>
@@ -1739,23 +1564,6 @@ public static class Tools
         return WholeLine.Replace(
             text,
             m => bullet + " " + m.Groups[1].Value.TrimStart());
-    }
-
-    /// <summary>
-    /// Sound player used to play the application's notification beep.
-    /// </summary>
-    private static readonly System.Media.SoundPlayer Sound =
-        new();
-
-    /// <summary>
-    /// Plays the application's notification beep sound.
-    /// </summary>
-    public static void Beep()
-    {
-        // Public-domain sound from:
-        // http://www.partnersinrhyme.com/soundfx/PDsoundfx/beep.shtml
-        Sound.Stream = Resources.beep1;
-        Sound.Play();
     }
 
     /// <summary>
@@ -2283,42 +2091,6 @@ Message: {2}
     }
 
     #region Copy
-    /// <summary>
-    /// Copies the selected items from a list box to the clipboard as plain text.
-    /// </summary>
-    /// <param name="box">The list box containing the items to copy.</param>
-    public static void Copy(ListBox box)
-    {
-        if (box == null)
-            throw new ArgumentNullException(nameof(box));
-
-        var builder = new StringBuilder();
-
-        foreach (object item in box.SelectedItems)
-        {
-            if (item != null)
-                builder.AppendLine(item.ToString());
-        }
-
-        CopyToClipboard(builder.ToString().TrimEnd());
-    }
-
-    /// <summary>
-    /// Copies the selected items from a list view to the clipboard as plain text.
-    /// </summary>
-    /// <param name="view">The list view containing the items to copy.</param>
-    public static void Copy(ListView view)
-    {
-        if (view == null)
-            throw new ArgumentNullException(nameof(view));
-
-        var builder = new StringBuilder();
-
-        foreach (ListViewItem item in view.SelectedItems)
-            builder.AppendLine(item.Text);
-
-        CopyToClipboard(builder.ToString().TrimEnd());
-    }
 
     /// <summary>
     /// Copies text to the clipboard and keeps it available after Twain exits.
@@ -4469,71 +4241,5 @@ Message: {2}
         }
 
         return res.ToString();
-    }
-
-    /// <summary>
-    /// Builds the printable revision-history URL for the specified page.
-    /// </summary>
-    /// <param name="urlIndex">
-    /// The wiki index URL.
-    /// </param>
-    /// <param name="encodedPageName">
-    /// The URL-encoded page name.
-    /// </param>
-    /// <returns>
-    /// The printable revision-history URL.
-    /// </returns>
-    public static string BuildHistoryUrl(
-        string urlIndex,
-        string encodedPageName)
-    {
-        return urlIndex +
-            "?title=" +
-            encodedPageName +
-            "&action=history&printable=yes";
-    }
-
-    /// <summary>
-    /// Builds the printable What Links Here URL for the specified page.
-    /// </summary>
-    /// <param name="urlIndex">
-    /// The wiki index URL.
-    /// </param>
-    /// <param name="pageTitle">
-    /// The page title.
-    /// </param>
-    /// <returns>
-    /// The printable What Links Here URL.
-    /// </returns>
-    public static string BuildWhatLinksHereUrl(
-        string urlIndex,
-        string pageTitle)
-    {
-        string encodedTitle =
-            WebUtility.UrlEncode(pageTitle);
-
-        return urlIndex +
-            "?title=Special:WhatLinksHere/" +
-            encodedTitle +
-            "&printable=yes";
-    }
-
-    /// <summary>
-    /// Determines whether the supplied text should be treated as a URL rather
-    /// than as a wiki page title.
-    /// </summary>
-    /// <param name="text">
-    /// The text to evaluate.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the text should be opened as a URL;
-    /// otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool ShouldOpenAsUrl(string text)
-    {
-        return WikiRegexes.UrlValidator.IsMatch(text) ||
-            text.StartsWith(
-                "http",
-                StringComparison.OrdinalIgnoreCase);
     }
 }
