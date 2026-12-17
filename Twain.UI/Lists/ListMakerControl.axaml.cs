@@ -178,52 +178,36 @@ public partial class ListMakerControl : UserControl
     }
 
     /// <summary>
-    /// Applies the current article-list filter configuration.
+    /// Applies the current article-list filter configuration
+    /// using the shared article-list filtering processor.
     /// </summary>
     private void ApplyFilterConfiguration()
     {
-        List<Article> articles =
-            _articleList.ToList();
+        List<Article> comparisonArticles =
+            _filterConfiguration.ComparisonArticleTitles
+                .Select(title => new Article(title))
+                .ToList();
 
-        articles =
-            ArticleListFilterProcessor.FilterByNamespace(
-                articles,
-                _filterConfiguration.NamespaceIds);
-
-        articles =
-            ArticleListFilterProcessor.FilterByTitle(
-                articles,
+        List<Article> filteredArticles =
+            ArticleListFilterProcessor.Apply(
+                _articleList.ToList(),
+                comparisonArticles,
+                _filterConfiguration.NamespaceIds,
                 _filterConfiguration.ContainsText,
                 _filterConfiguration.DoesNotContainText,
-                _filterConfiguration.FilterTitlesThatContain,
-                _filterConfiguration.FilterTitlesThatDoNotContain,
-                _filterConfiguration.UseRegex);
+                _filterConfiguration.FilterTitlesThatContain &&
+                    !string.IsNullOrEmpty(
+                        _filterConfiguration.ContainsText),
+                _filterConfiguration.FilterTitlesThatDoNotContain &&
+                    !string.IsNullOrEmpty(
+                        _filterConfiguration.DoesNotContainText),
+                _filterConfiguration.UseRegex,
+                _filterConfiguration.RemoveDuplicates,
+                comparisonArticles.Count > 0,
+                _filterConfiguration.ComparisonOperation,
+                _filterConfiguration.SortAscending);
 
-        if (_filterConfiguration.ComparisonArticleTitles.Count > 0)
-        {
-            List<Article> comparisonArticles = new();
-
-            foreach (string title in
-                     _filterConfiguration.ComparisonArticleTitles)
-            {
-                comparisonArticles.Add(
-                    new Article(title));
-            }
-
-            articles =
-                ArticleListFilterProcessor.FilterByArticleSet(
-                    articles,
-                    comparisonArticles,
-                    _filterConfiguration.ComparisonOperation);
-        }
-
-        _articleList.ReplaceWith(articles);
-
-        if (_filterConfiguration.RemoveDuplicates)
-            _articleList.RemoveDuplicates();
-
-        if (_filterConfiguration.SortAscending)
-            _articleList.SortAscending();
+        _articleList.ReplaceWith(filteredArticles);
 
         RefreshArticleList();
     }

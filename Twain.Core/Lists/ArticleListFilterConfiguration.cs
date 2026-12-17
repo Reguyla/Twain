@@ -57,22 +57,6 @@ public sealed class ArticleListFilterConfiguration
         = ArticleListSetOperation.Difference;
 
     /// <summary>
-    /// Gets or sets whether the comparison operation is an intersection.
-    /// </summary>
-    /// <remarks>
-    /// Retained temporarily for compatibility with existing callers.
-    /// </remarks>
-    [Obsolete("Use ComparisonOperation instead.")]
-    public bool IntersectComparisonList
-    {
-        get => ComparisonOperation == ArticleListSetOperation.Intersection;
-
-        set => ComparisonOperation = value
-            ? ArticleListSetOperation.Intersection
-            : ArticleListSetOperation.Difference;
-    }
-
-    /// <summary>
     /// Gets or sets the article titles used by the comparison-list filter.
     /// </summary>
     public List<string> ComparisonArticleTitles { get; set; } = new();

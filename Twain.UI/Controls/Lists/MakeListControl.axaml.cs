@@ -479,8 +479,10 @@ public partial class MakeListControl : UserControl
                 configuration.NamespaceIds,
                 configuration.ContainsText,
                 configuration.DoesNotContainText,
-                configuration.FilterTitlesThatContain,
-                configuration.FilterTitlesThatDoNotContain,
+                configuration.FilterTitlesThatContain &&
+                    !string.IsNullOrEmpty(configuration.ContainsText),
+                configuration.FilterTitlesThatDoNotContain &&
+                    !string.IsNullOrEmpty(configuration.DoesNotContainText),
                 configuration.UseRegex,
                 configuration.RemoveDuplicates,
                 configuration.ComparisonArticleTitles.Count > 0,
