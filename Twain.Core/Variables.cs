@@ -925,11 +925,6 @@ public static partial class Variables
         string protocol,
         Session? session)
     {
-        bool typoReloadNeeded =
-            IsTypoReloadNeeded(
-                langCode,
-                projectName,
-                customProject);
 
         ResetProjectState();
 
@@ -963,9 +958,7 @@ public static partial class Variables
             return;
         }
 
-        FinalizeProjectConfiguration(
-            projectName,
-            typoReloadNeeded);
+        FinalizeProjectConfiguration(projectName);
     }
 
     /// <summary>
@@ -1281,12 +1274,8 @@ public static partial class Variables
     /// <param name="projectName">
     /// The project family being configured.
     /// </param>
-    /// <param name="typoReloadNeeded">
-    /// Whether the active typo-rule source should be reloaded.
-    /// </param>
     private static void FinalizeProjectConfiguration(
-        ProjectEnum projectName,
-        bool typoReloadNeeded)
+        ProjectEnum projectName)
     {
         RegenerateRegexes();
 
@@ -1296,12 +1285,6 @@ public static partial class Variables
         RetfPath =
             Namespaces[Namespace.Project] +
             "AutoWikiBrowser/Typos";
-
-        if (typoReloadNeeded &&
-            MainForm != null)
-        {
-            MainForm.LoadTypos(true);
-        }
 
         ValidateNamespaceConfiguration();
     }

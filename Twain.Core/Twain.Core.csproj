@@ -56,9 +56,6 @@
     <Compile Update="ReplaceSpecial\TemplateParamRuleControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Update="Logging\LogControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Update="Controls\AWBToolTip.cs">
       <SubType>Component</SubType>
     </Compile>
