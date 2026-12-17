@@ -8,19 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Update="Controls\ComboBoxInvoke.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Update="Controls\RichTextBoxInvoke.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Update="Controls\TypoStatsControl.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Update="Logging\ArticleActionListView.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Update="Controls\DeveloperLinkLabel.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Update="Controls\NoFlickerListView.cs">
