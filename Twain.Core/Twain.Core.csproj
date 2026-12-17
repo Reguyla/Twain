@@ -11,7 +11,7 @@
     <Compile Update="Controls\TypoStatsControl.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Update="Logging\ArticleActionListView.cs">
+    <Compile Update="Logging\.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Update="Controls\NoFlickerListView.cs">
