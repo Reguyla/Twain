@@ -40,7 +40,7 @@
             chkAutoProtect = new System.Windows.Forms.CheckBox();
             chkCascadingProtection = new System.Windows.Forms.CheckBox();
             chkNoRedirect = new System.Windows.Forms.CheckBox();
-            toolTip = new AWBToolTip(components);
+            toolTip = new System.Windows.Forms.ToolTip(components);
             chkWatch = new System.Windows.Forms.CheckBox();
             MoveDelete = new EditProtectControl();
             chkDealWithAssoc = new System.Windows.Forms.CheckBox();
@@ -233,7 +233,7 @@
         private System.Windows.Forms.CheckBox chkCascadingProtection;
         private EditProtectControl MoveDelete;
         private System.Windows.Forms.CheckBox chkNoRedirect;
-        private Twain.Core.Controls.AWBToolTip toolTip;
+        private System.Windows.Forms.ToolTip toolTip;
         private System.Windows.Forms.CheckBox chkWatch;
         private System.Windows.Forms.CheckBox chkDealWithAssoc;
     }
