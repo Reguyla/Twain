@@ -1413,7 +1413,7 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     /// <param name="skipIfNoChange">True if the article should be skipped if no changes are made</param>
     /// <param name="skipIfOnlyMinorChange"></param>
     /// <param name="onlyApplyAfter">False if "before", true if "after"</param>
-    public void PerformFindAndReplace(FindandReplace findAndReplace, SubstTemplates substTemplates,
+    public void PerformFindAndReplace(FindandReplace findAndReplace, TemplateSubstitutionProcessor substTemplates,
                                           ReplaceSpecial.ReplaceSpecial replaceSpecial, bool skipIfNoChange, bool skipIfOnlyMinorChange, bool onlyApplyAfter)
     {
         // return if no find&replace rules enabled

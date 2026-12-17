@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
+using Twain.Core.Parse;
 using Twain.Core.Plugin;
 using Twain.Core.Processing;
 using Twain.Core.ReplaceSpecial;
@@ -525,17 +526,78 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     /// </summary>
     public FindReplaceViewModel FindReplace { get; } = new();
 
-    [ObservableProperty]
-    private string[] _templateSubstitutionTemplates = [];
+    /// <summary>
+    /// Gets the template substitution processor configured
+    /// for the current workspace.
+    /// </summary>
+    public TemplateSubstitutionProcessor TemplateSubstitution { get; } =
+        new()
+        {
+            ExpandRecursively = true
+        };
 
-    [ObservableProperty]
-    private bool _templateSubstitutionExpandRecursively = true;
+    /// <summary>
+    /// Gets or sets the templates configured for substitution.
+    /// </summary>
+    public string[] TemplateSubstitutionTemplates
+    {
+        get => TemplateSubstitution.TemplateList;
+        set
+        {
+            TemplateSubstitution.TemplateList = value;
+            OnPropertyChanged();
+        }
+    }
 
-    [ObservableProperty]
-    private bool _templateSubstitutionIgnoreUnformatted;
+    /// <summary>
+    /// Gets or sets whether templates are expanded recursively.
+    /// </summary>
+    public bool TemplateSubstitutionExpandRecursively
+    {
+        get => TemplateSubstitution.ExpandRecursively;
+        set
+        {
+            if (TemplateSubstitution.ExpandRecursively == value)
+                return;
 
-    [ObservableProperty]
-    private bool _templateSubstitutionIncludeComments;
+            TemplateSubstitution.ExpandRecursively = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether unformatted text is excluded
+    /// from template substitution.
+    /// </summary>
+    public bool TemplateSubstitutionIgnoreUnformatted
+    {
+        get => TemplateSubstitution.IgnoreUnformatted;
+        set
+        {
+            if (TemplateSubstitution.IgnoreUnformatted == value)
+                return;
+
+            TemplateSubstitution.IgnoreUnformatted = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether comments are included
+    /// during recursive template expansion.
+    /// </summary>
+    public bool TemplateSubstitutionIncludeComments
+    {
+        get => TemplateSubstitution.IncludeComments;
+        set
+        {
+            if (TemplateSubstitution.IncludeComments == value)
+                return;
+
+            TemplateSubstitution.IncludeComments = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// Gets whether the file name to replace can be edited for the

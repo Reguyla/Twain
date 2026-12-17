@@ -32,7 +32,7 @@ public sealed class TemplateSubstitutionProcessor
     /// Gets or sets whether template substitution should expand templates
     /// recursively.
     /// </summary>
-    public bool ExpandRecursively { get; set; }
+    public bool ExpandRecursively { get; set; } = true;
 
     /// <summary>
     /// Gets or sets whether unformatted portions of article text should be

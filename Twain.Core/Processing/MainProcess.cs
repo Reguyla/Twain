@@ -235,7 +235,7 @@ public sealed class MainProcess
         bool mainProcess,
         MainProcessOptions options,
         FindandReplace findAndReplace,
-        SubstTemplates substTemplates,
+        TemplateSubstitutionProcessor substTemplates,
         ReplaceSpecial.ReplaceSpecial replaceSpecial,
         bool onlyApplyAfter)
     {

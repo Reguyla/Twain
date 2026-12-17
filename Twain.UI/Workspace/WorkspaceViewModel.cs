@@ -421,9 +421,6 @@ public partial class WorkspaceViewModel : ObservableObject
     private readonly FindandReplace _findAndReplace =
         new();
 
-    private readonly SubstTemplates _substTemplates =
-        new();
-
     private readonly Twain.Core.ReplaceSpecial.ReplaceSpecial
         _replaceSpecial = new();
 
@@ -1596,7 +1593,7 @@ public partial class WorkspaceViewModel : ObservableObject
             RemoveText = _removeText,
             NoParse = _noParse,
             FindAndReplace = _findAndReplace,
-            SubstTemplates = _substTemplates,
+            SubstTemplates = Options.TemplateSubstitution,
             ReplaceSpecial = _replaceSpecial,
             RegexTypos = _regexTypos?.TyposLoaded == true
                 ? _regexTypos

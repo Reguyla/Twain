@@ -26,7 +26,8 @@ public class MainProcessTests
     {
         private readonly FindandReplace _findAndReplace = new();
 
-        private readonly Twain.Core.SubstTemplates _substTemplates = new();
+        private readonly Twain.Core.Parse.TemplateSubstitutionProcessor
+            _substTemplates = new();
 
         private readonly Twain.Core.ReplaceSpecial.ReplaceSpecial
             _replaceSpecial = new();
@@ -156,7 +157,6 @@ public class MainProcessTests
         public void Dispose()
         {
             _replaceSpecial.Dispose();
-            _substTemplates.Dispose();
             _findAndReplace.Dispose();
 
             Cancellation.Dispose();

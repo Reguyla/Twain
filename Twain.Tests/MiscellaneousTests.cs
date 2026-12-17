@@ -466,7 +466,7 @@ public class SubstTemplates
     [Test]
     public void SubstTemplatesNoExpand()
     {
-        Twain.Core.SubstTemplates st = new Twain.Core.SubstTemplates();
+        Twain.Core.Parse.TemplateSubstitutionProcessor st = new();
         st.ExpandRecursively = false;
 
         Assert.That(st.SubstituteTemplates("Now {{foo}}", "test"), Is.EqualTo("Now {{foo}}"), "no change when no templates in list");

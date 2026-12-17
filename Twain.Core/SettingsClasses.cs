@@ -29,6 +29,7 @@ How to enable a new setting:
 using System.Windows.Forms;
 using System.Xml.Serialization;
 using Twain.Core.GeneralFixes;
+using Twain.Core.Parse;
 using Twain.Core.Versioning;
 
 namespace Twain.Core.TwainSettings;
@@ -227,7 +228,7 @@ public class FaRPrefs
     /// Fill the object with settings from UI
     /// </summary>
     public FaRPrefs(Parse.FindandReplace findAndReplace,
-        ReplaceSpecial.ReplaceSpecial replaceSpecial, SubstTemplates substTemplates)
+        ReplaceSpecial.ReplaceSpecial replaceSpecial, TemplateSubstitutionProcessor substTemplates)
     {
         IgnoreSomeText = findAndReplace.IgnoreLinks;
         IgnoreMoreText = findAndReplace.IgnoreMore;

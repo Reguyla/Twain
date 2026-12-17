@@ -34,7 +34,7 @@ public sealed class MainProcessDependencies
     /// <summary>
     /// Gets or initializes the configured template-substitution processor.
     /// </summary>
-    public required SubstTemplates SubstTemplates { get; init; }
+    public required TemplateSubstitutionProcessor SubstTemplates { get; init; }
 
     /// <summary>
     /// Gets or initializes the configured advanced replacement processor.

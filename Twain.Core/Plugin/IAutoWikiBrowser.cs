@@ -19,6 +19,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 using System.Windows.Forms;
 using Twain.Core.Logging;
+using Twain.Core.Parse;
 
 namespace Twain.Core.Plugin;
 
@@ -173,6 +174,6 @@ public interface IAutoWikiBrowser : IAutoWikiBrowserForm, IAutoWikiBrowserComman
     TraceManager TraceManager { get; } // implements IMyTraceListener
     bool SkipNoChanges { get; set; }
     Parse.FindandReplace FindandReplace { get; }
-    SubstTemplates SubstTemplates { get; }
+    TemplateSubstitutionProcessor SubstTemplates { get; }
     string CustomModule { get; }
 }
