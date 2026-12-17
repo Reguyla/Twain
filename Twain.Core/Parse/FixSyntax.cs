@@ -1699,7 +1699,7 @@ public partial class Parsers
 
             if (!String.IsNullOrEmpty(linkParam))
             {
-                linkParam = Controls.Lists.ListMaker.NormalizeTitleCore(linkParam);
+                linkParam = Twain.Core.Lists.ListGenerationProcessor.NormalizeTitle(linkParam);
                 linkParam = Tools.RemoveSyntax(linkParam);
 
                 // is the link target, tidied up

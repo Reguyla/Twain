@@ -560,7 +560,7 @@ public static class PluginManager
             return;
         }
 
-        Twain.Core.Controls.Lists.ListMaker.AddProvider(
+        Twain.Core.Lists.ListProviderRegistry.Add(
             listMakerPlugin);
 
         ListMakerPlugins.Add(
