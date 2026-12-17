@@ -101,6 +101,48 @@ public sealed class ArticleList : IEnumerable<Article>
     }
 
     /// <summary>
+    /// Removes articles at the specified zero-based indices while
+    /// preserving the order of the remaining articles.
+    /// </summary>
+    /// <param name="indices">
+    /// The indices of the articles to remove.
+    /// </param>
+    /// <returns>
+    /// The number of articles removed.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="indices"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// One or more indices are outside the article list.
+    /// </exception>
+    public int RemoveAtIndices(IEnumerable<int> indices)
+    {
+        ArgumentNullException.ThrowIfNull(indices);
+
+        HashSet<int> selectedIndices = new(indices);
+
+        if (selectedIndices.Count == 0)
+            return 0;
+
+        foreach (int index in selectedIndices)
+        {
+            if (index < 0 || index >= _articles.Count)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(indices),
+                    index,
+                    "An article index is outside the list.");
+            }
+        }
+
+        int currentIndex = 0;
+
+        return _articles.RemoveAll(
+            _ => selectedIndices.Contains(currentIndex++));
+    }
+
+    /// <summary>
     /// Replaces the article at the specified position.
     /// </summary>
     /// <param name="index">

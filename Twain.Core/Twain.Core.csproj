@@ -35,9 +35,6 @@
     <Compile Update="Controls\DeveloperLinkLabel.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Update="Controls\Lists\ListBox2.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Update="Controls\EditProtectControl.cs">
       <SubType>UserControl</SubType>
     </Compile>

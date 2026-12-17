@@ -140,16 +140,8 @@ public partial class ListMakerControl : UserControl
         object? sender,
         Avalonia.Interactivity.RoutedEventArgs e)
     {
-        List<int> selectedIndexes =
-            ArticleListBox.Selection.SelectedIndexes.ToList();
-
-        selectedIndexes.Sort();
-        selectedIndexes.Reverse();
-
-        foreach (int index in selectedIndexes)
-        {
-            _articleList.RemoveAt(index);
-        }
+        _articleList.RemoveAtIndices(
+            ArticleListBox.Selection.SelectedIndexes);
 
         RefreshArticleList();
     }

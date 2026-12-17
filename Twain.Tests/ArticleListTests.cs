@@ -227,4 +227,181 @@ public class ArticleListTests : RequiresInitialization
         Assert.That(articles.Count, Is.EqualTo(2));
         Assert.That(result, Is.Empty);
     }
+
+    [Test]
+    public void RemoveAtIndicesLargeContiguousSelection()
+    {
+        const int big = 70000;
+        const int selected = 5000;
+
+        ArticleList articles = new();
+
+        for (int i = 0; i < big; i++)
+            articles.Add(new Article(i.ToString()));
+
+        int removed = articles.RemoveAtIndices(
+            Enumerable.Range(big - selected, selected));
+
+        Assert.That(removed, Is.EqualTo(selected));
+        Assert.That(articles.Count, Is.EqualTo(big - selected));
+        Assert.That(
+            articles[articles.Count - 1].Name,
+            Is.EqualTo((big - selected - 1).ToString()));
+    }
+
+    [Test]
+    public void RemoveAtIndicesLargeSingleSelection()
+    {
+        const int big = 210000;
+
+        ArticleList articles = new();
+
+        for (int i = 0; i < big; i++)
+            articles.Add(new Article(i.ToString()));
+
+        int removed = articles.RemoveAtIndices(
+            new[] { 35000 });
+
+        Assert.That(removed, Is.EqualTo(1));
+        Assert.That(articles.Count, Is.EqualTo(big - 1));
+        Assert.That(articles[35000].Name, Is.EqualTo("35001"));
+    }
+
+    [TestCase(1, 3)]
+    [TestCase(1, 5)]
+    public void RemoveAtIndicesNonContiguousSelection(
+        int first,
+        int second)
+    {
+        ArticleList articles = new();
+
+        for (int i = 0; i < 10; i++)
+            articles.Add(new Article(i.ToString()));
+
+        int removed = articles.RemoveAtIndices(
+            new[] { first, second });
+
+        Assert.That(removed, Is.EqualTo(2));
+        Assert.That(articles.Count, Is.EqualTo(8));
+
+        Assert.That(
+            articles.Contains(new Article(first.ToString())),
+            Is.False);
+
+        Assert.That(
+            articles.Contains(new Article(second.ToString())),
+            Is.False);
+
+        Assert.That(
+            articles.Contains(new Article("2")),
+            Is.True);
+    }
+
+    [Test]
+    public void RemoveAtIndicesPreservesUnselectedDuplicates()
+    {
+        ArticleList articles = new();
+
+        articles.Add(new Article("A"));
+        articles.Add(new Article("A"));
+        articles.Add(new Article("B"));
+
+        articles.RemoveAtIndices(new[] { 2 });
+
+        Assert.That(articles.Count, Is.EqualTo(2));
+
+        Assert.That(
+            articles.Select(article => article.Name),
+            Is.EqualTo(new[] { "A", "A" }));
+    }
+
+    [Test]
+    public void RemoveAtIndicesRemovesCorrectDuplicateOccurrence()
+    {
+        ArticleList articles = new();
+
+        Article first = new("A");
+        Article second = new("A");
+
+        articles.Add(first);
+        articles.Add(new Article("B"));
+        articles.Add(second);
+
+        articles.RemoveAtIndices(new[] { 2 });
+
+        Assert.That(articles.Count, Is.EqualTo(2));
+        Assert.That(articles[0], Is.SameAs(first));
+        Assert.That(articles[1].Name, Is.EqualTo("B"));
+    }
+
+    [Test]
+    public void RemoveAtIndicesAllArticles()
+    {
+        ArticleList articles = new();
+
+        articles.Add(new Article("A"));
+        articles.Add(new Article("B"));
+        articles.Add(new Article("C"));
+
+        int removed = articles.RemoveAtIndices(
+            new[] { 0, 1, 2 });
+
+        Assert.That(removed, Is.EqualTo(3));
+        Assert.That(articles.Count, Is.Zero);
+    }
+
+    [Test]
+    public void RemoveAtIndicesEmptySelection()
+    {
+        ArticleList articles = new();
+
+        articles.Add(new Article("A"));
+
+        int removed = articles.RemoveAtIndices(
+            Array.Empty<int>());
+
+        Assert.That(removed, Is.Zero);
+        Assert.That(articles.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void RemoveAtIndicesRepeatedIndices()
+    {
+        ArticleList articles = new();
+
+        articles.Add(new Article("A"));
+        articles.Add(new Article("B"));
+        articles.Add(new Article("C"));
+
+        int removed = articles.RemoveAtIndices(
+            new[] { 1, 1, 1 });
+
+        Assert.That(removed, Is.EqualTo(1));
+
+        Assert.That(
+            articles.Select(article => article.Name),
+            Is.EqualTo(new[] { "A", "C" }));
+    }
+
+    [TestCase(-1)]
+    [TestCase(3)]
+    public void RemoveAtIndicesInvalidIndexDoesNotModifyList(
+        int invalidIndex)
+    {
+        ArticleList articles = new();
+
+        articles.Add(new Article("A"));
+        articles.Add(new Article("B"));
+        articles.Add(new Article("C"));
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => articles.RemoveAtIndices(
+                new[] { 0, invalidIndex }));
+
+        Assert.That(
+            articles.Select(article => article.Name),
+            Is.EqualTo(new[] { "A", "B", "C" }));
+    }
+
+
 }
