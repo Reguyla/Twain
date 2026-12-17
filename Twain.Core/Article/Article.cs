@@ -2622,7 +2622,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
 
     }
 
-
     private void ApplyArticleFormattingGeneralFixes(
         Parsers parsers,
         ISkipOptions skip,
@@ -2680,7 +2679,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
             }
         }
     }
-
 
     private void ApplyCategoryAndImageGeneralFixes(
         Parsers parsers,

@@ -19,7 +19,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 using System.Threading;
 using Twain.Core.Background;
 using Twain.Core.Lists.Providers;
-using Twain.Core.Plugin;
 
 namespace Twain.Core;
 
@@ -171,18 +170,6 @@ public static partial class Variables
     /// configuration.
     /// </remarks>
     public static string RetfPath;
-
-    // TODO: Remove the global MainForm dependency from Twain.Core by routing
-    // application interactions through focused services, events, or interfaces.
-
-    /// <summary>
-    /// Gets or sets the application's primary AutoWikiBrowser interface.
-    /// </summary>
-    /// <remarks>
-    /// This legacy global UI reference couples core functionality to the
-    /// application shell.
-    /// </remarks>
-    public static IAutoWikiBrowser MainForm { get; set; }
 
     /// <summary>
     /// Gets the shared performance profiler used by the application.
@@ -884,7 +871,8 @@ public static partial class Variables
     }
 
     /// <summary>
-    /// Configures the current wiki project and refreshes project-specific state.
+    /// Configures the current wiki project without an explicitly supplied
+    /// wiki session and refreshes project-specific state.
     /// </summary>
     /// <param name="langCode">
     /// The language code to use.
@@ -900,9 +888,8 @@ public static partial class Variables
     /// The protocol used to access the project.
     /// </param>
     /// <remarks>
-    /// This method updates shared project state, cancels outstanding background
-    /// requests, refreshes project metadata, and may defer initialization until
-    /// authentication succeeds.
+    /// Callers with an active wiki session should use the overload that
+    /// accepts the session explicitly.
     /// </remarks>
     public static void SetProject(
         string langCode,
@@ -915,7 +902,7 @@ public static partial class Variables
             projectName,
             customProject,
             protocol,
-            MainForm?.TheSession);
+            null);
     }
 
     private static void SetProject(
