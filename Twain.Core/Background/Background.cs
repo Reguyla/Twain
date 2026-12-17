@@ -20,7 +20,6 @@ using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Threading;
 using System.Windows.Forms;
-using Twain.Core.API;
 using Twain.Core.Lists.Providers;
 
 namespace Twain.Core.Background;
@@ -54,13 +53,6 @@ public delegate void ExecuteFunctionDelegate();
 /// </summary>
 public class BackgroundRequest
 {
-    /// <summary>
-    /// Handles cancellation requested through the progress dialog.
-    /// </summary>
-    private void PleaseWaitCancelRequested(object sender, EventArgs e)
-    {
-        Abort();
-    }
 
     /// <summary>
     /// Gets or sets the result produced by the background operation.
@@ -69,42 +61,16 @@ public class BackgroundRequest
 
     /// <summary>
     /// Gets a value indicating whether the background operation has completed.
-    /// If the associated progress dialog is still open, it is closed before
-    /// returning.
     /// </summary>
-    public bool Done
-    {
-        get
-        {
-            bool res = (BgThread != null && (BgThread.ThreadState == ThreadState.Stopped ||
-                BgThread.ThreadState == ThreadState.Aborted));
-
-            try
-            {
-                if (res && UI != null) UI.Close();
-            }
-            catch
-            {
-            }
-            return res;
-        }
-    }
-
-    /// <summary>
-    /// Gets or sets whether a progress dialog should be displayed while the
-    /// background operation is running.
-    /// </summary>
-    public bool HasUI = true;
+    public bool Done =>
+        BgThread != null &&
+        (BgThread.ThreadState == ThreadState.Stopped ||
+         BgThread.ThreadState == ThreadState.Aborted);
 
     /// <summary>
     /// Gets the exception thrown by the background operation, if one occurred.
     /// </summary>
     public Exception ErrorException { get; private set; }
-
-    /// <summary>
-    /// Progress dialog associated with the current background operation.
-    /// </summary>
-    private PleaseWait UI;
 
     /// <summary>
     /// Worker thread used to execute the current background operation.
@@ -187,18 +153,12 @@ public class BackgroundRequest
     /// Requests that the background operation stop cooperatively.
     /// </summary>
     /// <remarks>
-    /// Thread.Abort is unsupported on .NET 8. This method records the
-    /// cancellation request, closes any progress UI, and returns without
-    /// forcibly terminating or waiting for the worker thread.
+    /// Records the cancellation request without forcibly terminating
+    /// or waiting for the worker thread.
     /// </remarks>
     public void Abort()
     {
         _cancellationRequested = true;
-
-        if (UI != null)
-            UI.Close();
-
-        UI = null;
         Result = null;
     }
 
@@ -323,129 +283,19 @@ public class BackgroundRequest
     }
 
     /// <summary>
-    /// Bypasses all redirects in the article
+    /// Retrieves a list of articles from the specified list provider.
     /// </summary>
-    public void BypassRedirects(string article, IApiEdit editor)
-    {
-        Result = StrParam = article;
-        ObjParam1 = editor;
-
-        if (HasUI)
-        {
-            UI = new PleaseWait();
-            UI.CancelRequested += PleaseWaitCancelRequested;
-            UI.Show(Variables.MainForm as Form);
-        }
-
-        InitThread(BypassRedirectsFunc);
-    }
-
-    /// <summary>
-    /// checks wikilinks to make them bypass redirects
-    /// </summary>
-    private void BypassRedirectsFunc()
-    {
-        // Maps original link targets to their resolved destinations so links bypass redirects.
-        // TODO: Extend this logic to handle disambiguation pages.
-        var knownLinks = new Dictionary<string, string>();
-
-        IApiEdit? editor = ObjParam1 as IApiEdit;
-
-        if (editor == null)
-        {
-            Result = string.Empty;
-            InvokeOnError();
-            return;
-        }
-
-        try
-        {
-            if (HasUI) UI.Status = "Loading links";
-
-            MatchCollection links = WikiRegexes.WikiLinksOnlyPossiblePipe.Matches(StrParam);
-
-            if (HasUI)
-            {
-                UI.Status = "Processing links";
-
-                UI.SetProgress(0, links.Count);
-            }
-            int n = 0;
-
-            foreach (Match m in links)
-            {
-                string link = m.Value;
-                string article = m.Groups[1].Value.TrimStart(new[] { ':' });
-
-                // if the link is unpiped, use the target as the new link's pipe text
-                string linkText = (!string.IsNullOrEmpty(m.Groups[2].Value)) ? m.Groups[2].Value : article;
-
-                string ftu = Tools.TurnFirstToUpper(article);
-
-                string value;
-                if (!knownLinks.TryGetValue(ftu, out value))
-                {
-                    // get text
-                    string text;
-                    try
-                    {
-                        text = editor.Open(article, false); //TODO:Resolve redirects betterer
-                    }
-                    catch
-                    {
-                        continue;
-                    }
-
-                    string dest = article;
-
-                    // test if redirect
-                    if (Tools.IsRedirect(text))
-                    {
-                        dest = WebUtility.UrlDecode(Tools.RedirectTarget(text).Replace("_", " "));
-                        string directLink = "[[" + dest + "|" + linkText + "]]";
-
-                        StrParam = StrParam.Replace(link, directLink);
-                    }
-                    knownLinks.Add(ftu, Tools.TurnFirstToUpper(dest));
-                }
-                else if (value != ftu)
-                {
-                    string directLink = "[[" + value + "|" + linkText + "]]";
-
-                    StrParam = StrParam.Replace(link, directLink);
-                }
-                n++;
-                if (HasUI) UI.SetProgress(n, links.Count);
-            }
-
-            Result = StrParam;
-            InvokeOnComplete();
-            // UI.Close();
-        }
-        catch (Exception e)
-        {
-            // UI.Close();
-            ErrorException = e;
-            InvokeOnError();
-        }
-    }
-
-    /// <summary>
-    /// Returns a list of articles using GetLists.FromVariant
-    /// </summary>
-    /// <param name="what">Which source to use</param>
-    /// <param name="params1">Optional parameters, depend on source</param>
-    public void GetList(IListProvider what, params string[] params1)
+    /// <param name="what">The list provider to use.</param>
+    /// <param name="params1">
+    /// Optional parameters specific to the list provider.
+    /// </param>
+    public void GetList(
+        IListProvider what,
+        params string[] params1)
     {
         ObjParam1 = what;
         ObjParam2 = params1;
 
-        if (HasUI)
-        {
-            UI = new PleaseWait();
-            UI.CancelRequested += PleaseWaitCancelRequested;
-            UI.Show(Variables.MainForm as Form);
-        }
         InitThread(GetListFunc);
     }
 
@@ -460,17 +310,13 @@ public class BackgroundRequest
     /// </remarks>
     private void GetListFunc()
     {
-        if (HasUI)
-        {
-            UI.Status = "Getting list of pages";
-        }
-
         try
         {
             if (_cancellationRequested)
                 return;
 
-            Result = ((IListProvider)ObjParam1).MakeList((string[])ObjParam2);
+            Result = ((IListProvider)ObjParam1).MakeList(
+                (string[])ObjParam2);
 
             if (_cancellationRequested)
                 return;

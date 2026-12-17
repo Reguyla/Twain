@@ -667,10 +667,7 @@ public static partial class Variables
         }
 
         BackgroundRequest request =
-            new(UnderscoresLoaded)
-            {
-                HasUI = false
-            };
+            new(UnderscoresLoaded);
 
         lock (DelayedRequests)
         {
