@@ -274,33 +274,6 @@ public sealed class ListPrefs
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ListPrefs"/> class from
-    /// the current list-maker settings.
-    /// </summary>
-    /// <param name="listMaker">
-    /// The list-maker control whose settings are copied.
-    /// </param>
-    /// <param name="saveArticleList">
-    /// Whether the current article list should be included.
-    /// </param>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="listMaker"/> is <see langword="null"/>.
-    /// </exception>
-    public ListPrefs(
-        Controls.Lists.ListMaker listMaker,
-        bool saveArticleList)
-    {
-        ArgumentNullException.ThrowIfNull(listMaker);
-
-        ListSource = listMaker.SourceText;
-        SelectedProvider = listMaker.SelectedProvider;
-        ArticleList =
-            saveArticleList
-                ? listMaker.GetArticleList()
-                : new List<Article>();
-    }
-
-    /// <summary>
     /// Gets or sets the source text used to create the article list.
     /// </summary>
     public string ListSource { get; set; } =
