@@ -11,12 +11,6 @@
     <Compile Update="Controls\ComboBoxInvoke.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Update="Controls\PageContainsControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Update="Controls\PageNotContainsControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Update="Controls\RichTextBoxInvoke.cs">
       <SubType>Component</SubType>
     </Compile>
