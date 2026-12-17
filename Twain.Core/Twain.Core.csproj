@@ -41,9 +41,6 @@
     <Compile Update="Controls\EditProtectControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Update="Controls\Lists\ListMaker.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Update="Controls\NoFlickerListView.cs">
       <SubType>Component</SubType>
     </Compile>
