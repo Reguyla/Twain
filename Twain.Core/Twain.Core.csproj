@@ -20,9 +20,6 @@
     <Compile Update="Logging\ArticleActionListView.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Update="Controls\DeveloperLinkLabel.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Update="Controls\NoFlickerListView.cs">
       <SubType>Component</SubType>
     </Compile>
