@@ -1,6 +1,5 @@
 ﻿using System.Collections.Specialized;
 using System.Threading;
-using Twain.Core.Plugin;
 
 namespace Twain.Core.Networking
 {
@@ -32,8 +31,7 @@ namespace Twain.Core.Networking
         public static string GetString(
             string url,
             Encoding encoding,
-            out string responseUrl,
-            IAutoWikiBrowser awb = null)
+            out string responseUrl)
         {
             if (string.IsNullOrWhiteSpace(url))
                 throw new ArgumentException(
@@ -51,7 +49,7 @@ namespace Twain.Core.Networking
 
             Tools.WriteDebug("AwbHttpClient::GetString", url);
 
-            using HttpClient client = CreateClient(url, awb);
+            using HttpClient client = CreateClient();
 
             while (true)
             {
@@ -129,7 +127,7 @@ namespace Twain.Core.Networking
 
             string postData = Tools.BuildPostDataString(values);
 
-            using HttpClient client = CreateClient(url);
+            using HttpClient client = CreateClient();
 
             using StringContent content = new StringContent(
                 postData,
@@ -194,29 +192,16 @@ namespace Twain.Core.Networking
         }
 
         /// <summary>
-        /// Creates a configured <see cref="HttpClient"/> using the applications current
-        /// proxy, cookies, decompression, credentials, timeout, and user-agent
-        /// settings.
+        /// Creates a configured <see cref="HttpClient"/> using the
+        /// application's current proxy, decompression, credentials,
+        /// timeout, and default user-agent settings.
         /// </summary>
-        /// <param name="url">
-        /// The destination URL used to select the appropriate session cookies.
-        /// </param>
-        /// <param name="awb">
-        /// Optional Twain instance containing the current session.
-        /// </param>
-        /// <param name="userAgent">
-        /// Optional explicit user-agent. When omitted, the appropriate Twain
-        /// user-agent is selected from the supplied session.
-        /// </param>
-        /// <returns>A configured HTTP client.</returns>
-        private static HttpClient CreateClient(
-            string url,
-            IAutoWikiBrowser awb = null,
-            string userAgent = null)
+        /// <returns>
+        /// A configured HTTP client with an independent cookie container.
+        /// </returns>
+        private static HttpClient CreateClient()
         {
-            CookieContainer cookies = Tools.GetCookieContainer(url, awb);
-
-            HttpClientHandler handler = new HttpClientHandler
+            HttpClientHandler handler = new()
             {
                 AutomaticDecompression =
                     DecompressionMethods.GZip |
@@ -228,19 +213,16 @@ namespace Twain.Core.Networking
                 UseProxy = _systemProxy != null,
 
                 UseCookies = true,
-                CookieContainer = cookies
+                CookieContainer = new CookieContainer()
             };
 
-            HttpClient client = new HttpClient(handler)
+            HttpClient client = new(handler)
             {
                 Timeout = TimeSpan.FromSeconds(15)
             };
 
-            string requestUserAgent = string.IsNullOrEmpty(userAgent)
-                ? Tools.GetRequestUserAgent(awb)
-                : userAgent;
-
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(requestUserAgent);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(
+                Tools.DefaultUserAgentString);
 
             return client;
         }

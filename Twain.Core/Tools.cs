@@ -423,57 +423,46 @@ public static class Tools
     }
 
     /// <summary>
-    /// Gets the HTML from the given web address.
+    /// Retrieves the HTML from the specified web address using UTF-8 encoding.
     /// </summary>
     /// <param name="url">The URL of the webpage.</param>
-    /// <returns>The HTML.</returns>
+    /// <returns>The HTML returned by the request.</returns>
     public static string GetHTML(string url)
     {
         return GetHTML(url, Encoding.UTF8);
     }
 
     /// <summary>
-    /// Gets the HTML from the given web address.
+    /// Retrieves the HTML from the specified web address using the
+    /// supplied text encoding.
     /// </summary>
     /// <param name="url">The URL of the webpage.</param>
-    /// <param name="enc">The encoding to use.</param>
-    /// <returns>The HTML.</returns>
+    /// <param name="enc">The encoding used to read the response.</param>
+    /// <returns>The HTML returned by the request.</returns>
     public static string GetHTML(string url, Encoding enc)
     {
         return GetHTML(url, enc, out _);
     }
 
     /// <summary>
-    /// Legacy API to get the HTML from the given web address without authentication
-    /// </summary>
-    /// <param name="url"></param>
-    /// <param name="enc"></param>
-    /// <param name="responseURL"></param>
-    /// <returns>The HTML.</returns>
-    public static string GetHTML(string url, Encoding enc, out string responseURL)
-    {
-        return GetHTML(url, enc, out responseURL, null);
-    }
-
-    /// <summary>
-    /// Gets the HTML from the given web address.
+    /// Retrieves the HTML from the specified web address and returns
+    /// the final resolved response URL.
     /// </summary>
     /// <param name="url">The URL of the webpage.</param>
-    /// <param name="enc">The encoding to use.</param>
-    /// <param name="responseURL">The resolved URL of the webpage.</param>
-    /// <param name="awb">Optional AWB instance used for authenticated requests.</param>
-    /// <returns>The HTML.</returns>
+    /// <param name="enc">The encoding used to read the response.</param>
+    /// <param name="responseURL">
+    /// Receives the final resolved URL after redirects.
+    /// </param>
+    /// <returns>The HTML returned by the request.</returns>
     public static string GetHTML(
         string url,
         Encoding enc,
-        out string responseURL,
-        IAutoWikiBrowser awb)
+        out string responseURL)
     {
         return AwbHttpClient.GetString(
             url,
             enc,
-            out responseURL,
-            awb);
+            out responseURL);
     }
 
     /// <summary>
