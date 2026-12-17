@@ -347,11 +347,37 @@ public partial class ProfilesWindow : UserControl
             return;
         }
 
+        // Request a password when the selected profile does not
+        // contain saved credentials.
+        string password = profile.Password ?? string.Empty;
+
+        if (string.IsNullOrEmpty(password))
+        {
+            Window? owner = GetOwnerWindow();
+
+            if (owner is null)
+                return;
+
+            UserPasswordWindow passwordWindow =
+                new(profile.Username);
+
+            bool accepted =
+                await passwordWindow.ShowDialog<bool>(owner);
+
+            if (!accepted)
+                return;
+
+            password = passwordWindow.GetPassword;
+
+            if (string.IsNullOrEmpty(password))
+                return;
+        }
+
         ProfileLoginService.LoginResult result =
             ProfileLoginService.Login(
                 _session,
                 profile.Username,
-                profile.Password,
+                password,
                 Variables.LoginDomain);
 
         switch (result.Status)
