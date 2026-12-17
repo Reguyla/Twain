@@ -31,19 +31,6 @@ using Twain.Core.TalkPages;
 namespace Twain.Core;
 
 /// <summary>
-/// Represents a handler that is invoked when an article is redirected.
-/// </summary>
-/// <param name="oldTitle">
-/// The article's previous title.
-/// </param>
-/// <param name="newTitle">
-/// The article's new title.
-/// </param>
-public delegate void ArticleRedirected(
-    string oldTitle,
-    string newTitle);
-
-/// <summary>
 /// Indicates whether a wiki article is known to exist.
 /// </summary>
 public enum Exists
@@ -63,19 +50,6 @@ public enum Exists
     /// </summary>
     Unknown
 }
-
-/// <summary>
-/// Represents a handler that adds a trace listener using the specified key.
-/// </summary>
-/// <param name="key">
-/// The key associated with the listener.
-/// </param>
-/// <param name="listener">
-/// The trace listener to add.
-/// </param>
-public delegate void AddListenerDelegate(
-    string key,
-    IMyTraceListener listener);
 
 /// <summary>
 /// Represents a wiki article and its associated processing state.
@@ -575,53 +549,100 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     { Trace.TwainSkipped(reason); }
 
     /// <summary>
-    /// Returns whether any changes between current article text and parsed article text have an effect on rendering
+    /// Determines whether changes to the article are purely cosmetic
+    /// and do not affect its rendered content, categories, or
+    /// interlanguage links.
     /// </summary>
-    [XmlIgnore]
-    public bool OnlyCosmeticChanged
+    /// <param name="parser">
+    /// The authenticated API editor used to retrieve and compare
+    /// the rendered article content.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when only cosmetic changes are detected;
+    /// otherwise, <see langword="false"/>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="parser"/> is <see langword="null"/>.
+    /// </exception>
+    public bool OnlyCosmeticChanged(ApiEdit parser)
     {
-        get
+        ArgumentNullException.ThrowIfNull(parser);
+
+        if (mPage is null || !mPage.Exists)
         {
-            ApiEdit parser = Variables.MainForm.TheSession.Editor.SynchronousEditor;
-
-            if (!mPage.Exists) return false;
-
-            // Send text to parser
-            string[] parsebeforebits = parser.ParseApi(
-                new Dictionary<string, string> { { "page", mPage.Title } })
-                .Split(new[] { "</text>" },
-                    StringSplitOptions.None
-                );
-            string[] parseafterbits =
-                parser.ParseApi(
-                    new Dictionary<string, string>
-                    {{"title", mPage.Title}, {"text", mArticleText}, {"pst", null}, {"disablelimitreport", null}})
-                    .Split(new[] { "</text>" },
-                        StringSplitOptions.None
-                    );
-
-            // First half: interwiki and category links
-            // The API will churn them out in the order they go in, so we'll need to sort them ourselves
-            string[] beforecatslangs = parsebeforebits[1].Split(new[] { '<' });
-            string[] aftercatslangs = parseafterbits[1].Split(new[] { '<' });
-            Array.Sort(beforecatslangs);
-            Array.Sort(aftercatslangs);
-            if (beforecatslangs.Length != aftercatslangs.Length
-                || String.CompareOrdinal(string.Join("", beforecatslangs), string.Join("", aftercatslangs)) != 0)
-                return false;
-
-            // Second half: cosmetic changes to text (such as template redirect bypassing)
-            // We'll need to strip the text of the cache markers and metadata to make old and new comparable
-            // and then remove some common whitespace changes for good measure
-            parsebeforebits[0] = Regex.Replace(parsebeforebits[0],
-                "&lt;!--(([^&]*?)(?:NewPP limit|Transclusion expansion time) report| Saved in parser cache)([^&]*?)--&gt;", "");
-            const string whitespace1 = "&lt;p&gt;&lt;br /&gt;&lt;/p&gt;\n";
-            parsebeforebits[0] = parsebeforebits[0].Replace(whitespace1, "");
-            parseafterbits[0] = parseafterbits[0].Replace(whitespace1, "");
-
-            return
-                (String.CompareOrdinal(parsebeforebits[0].Trim(), parseafterbits[0].Trim()) == 0);
+            return false;
         }
+
+        // Retrieve the parsed content of the existing article.
+        string[] beforeParts =
+            parser.ParseApi(
+                new Dictionary<string, string>
+                {
+                    { "page", mPage.Title }
+                })
+                .Split(
+                    new[] { "</text>" },
+                    StringSplitOptions.None);
+
+        // Retrieve the parsed content of the modified article.
+        string[] afterParts =
+            parser.ParseApi(
+                new Dictionary<string, string>
+                {
+                    { "title", mPage.Title },
+                    { "text", mArticleText },
+                    { "pst", null },
+                    { "disablelimitreport", null }
+                })
+                .Split(
+                    new[] { "</text>" },
+                    StringSplitOptions.None);
+
+        // Compare categories and interlanguage links independently
+        // of the order in which the API returns them.
+        string[] beforeCategoriesAndLanguages =
+            beforeParts[1].Split('<');
+
+        string[] afterCategoriesAndLanguages =
+            afterParts[1].Split('<');
+
+        Array.Sort(beforeCategoriesAndLanguages);
+        Array.Sort(afterCategoriesAndLanguages);
+
+        if (beforeCategoriesAndLanguages.Length !=
+                afterCategoriesAndLanguages.Length ||
+            string.CompareOrdinal(
+                string.Join("", beforeCategoriesAndLanguages),
+                string.Join("", afterCategoriesAndLanguages)) != 0)
+        {
+            return false;
+        }
+
+        // Remove parser cache markers and metadata from the original
+        // rendered content before comparing it with the modified content.
+        beforeParts[0] =
+            Regex.Replace(
+                beforeParts[0],
+                "&lt;!--(([^&]*?)(?:NewPP limit|Transclusion expansion time) report| Saved in parser cache)([^&]*?)--&gt;",
+                string.Empty);
+
+        // Ignore common cosmetic whitespace differences.
+        const string cosmeticWhitespace =
+            "&lt;p&gt;&lt;br /&gt;&lt;/p&gt;\n";
+
+        beforeParts[0] =
+            beforeParts[0].Replace(
+                cosmeticWhitespace,
+                string.Empty);
+
+        afterParts[0] =
+            afterParts[0].Replace(
+                cosmeticWhitespace,
+                string.Empty);
+
+        return string.CompareOrdinal(
+            beforeParts[0].Trim(),
+            afterParts[0].Trim()) == 0;
     }
 
     /// <summary>

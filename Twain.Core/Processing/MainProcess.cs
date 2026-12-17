@@ -1,7 +1,9 @@
 ﻿using System.Threading;
+using Twain.Core.API;
 using Twain.Core.Disambiguation;
 using Twain.Core.Parse;
 using Twain.Core.Plugin;
+using static System.Collections.Specialized.BitVector32;
 
 namespace Twain.Core.Processing;
 
@@ -829,7 +831,10 @@ public sealed class MainProcess
             if (mainProcess && !article.SkipArticle)
             {
                 string? skipReason =
-                    GetArticleChangeSkipReason(article, options);
+                    GetArticleChangeSkipReason(
+                        article,
+                        options,
+                        session.Editor.SynchronousEditor);
 
                 if (skipReason is not null)
                 {
@@ -1006,13 +1011,18 @@ public sealed class MainProcess
     /// <param name="options">
     /// The processing options captured from the current application state.
     /// </param>
+    /// <param name="parser">
+    /// The authenticated API editor used to compare rendered article content
+    /// when cosmetic-change detection is enabled.
+    /// </param>
     /// <returns>
     /// The reason the article should be skipped, or <see langword="null"/> when
     /// processing should continue.
     /// </returns>
     public static string? GetArticleChangeSkipReason(
         Article article,
-        MainProcessOptions options)
+        MainProcessOptions options,
+        ApiEdit parser)
     {
         if ((options.SkipNoChanges || options.BotMode) &&
             article.NoArticleTextChanged)
@@ -1062,7 +1072,7 @@ public sealed class MainProcess
 
         if (options.SkipCosmeticChanges &&
             (article.NoArticleTextChanged ||
-             article.OnlyCosmeticChanged))
+             article.OnlyCosmeticChanged(parser)))
         {
             return "Only cosmetic changes made";
         }
