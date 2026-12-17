@@ -14,6 +14,27 @@ public abstract class ApiJsonListProviderBase : IListProvider
     public int Limit { get; set; } = 1000;
 
     /// <summary>
+    /// Stores the wiki session used to execute API requests.
+    /// </summary>
+    private Session? _session;
+
+    /// <summary>
+    /// Sets the wiki session used for API requests.
+    /// </summary>
+    /// <param name="session">
+    /// The active wiki session associated with the list generation operation.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="session"/> is <see langword="null"/>.
+    /// </exception>
+    public void SetSession(Session session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        _session = session;
+    }
+
+    /// <summary>
     /// Gets the JSON property containing the page title.
     /// </summary>
     protected virtual string WantedAttribute => "title";
@@ -33,8 +54,8 @@ public abstract class ApiJsonListProviderBase : IListProvider
     /// parsed.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the method is called while unit-test mode is enabled, because
-    /// unit tests must not make requests to Wikipedia or other MediaWiki sites.
+    /// API access is prohibited during unit testing, or no wiki session
+    /// has been assigned to the provider.
     /// </exception>
     // TODO: Determine whether haveSoFar is still required by the list-provider
     // contract. It is currently unused by ApiMakeList.
@@ -48,8 +69,16 @@ public abstract class ApiJsonListProviderBase : IListProvider
                 "Wikipedia should not be accessed during unit tests.");
         }
 
+        Session? session = _session;
+
+        if (session == null)
+        {
+            throw new InvalidOperationException(
+                "A wiki session is required to generate API lists.");
+        }
+
         ApiEdit editor =
-            Variables.MainForm.TheSession.Editor.SynchronousEditor;
+            session.Editor.SynchronousEditor;
 
         string responseJson =
             editor.QueryApiJson(url);

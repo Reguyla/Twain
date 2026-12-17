@@ -53,11 +53,20 @@ public abstract class ApiListProviderBase : IListProvider
     /// </summary>
     protected string WantedAttribute = "title";
 
+    /// <summary>
+    /// Stores the wiki session used to execute API requests.
+    /// </summary>
     private Session? _session;
 
     /// <summary>
     /// Sets the wiki session used for API requests.
     /// </summary>
+    /// <param name="session">
+    /// The active wiki session associated with the list generation operation.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="session"/> is <see langword="null"/>.
+    /// </exception>
     public void SetSession(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -74,6 +83,10 @@ public abstract class ApiListProviderBase : IListProvider
     /// The number of pages already retrieved by the current list operation.
     /// </param>
     /// <returns>The pages returned by the API.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// API access is prohibited during unit testing, or no wiki session
+    /// has been assigned to the provider.
+    /// </exception>
     public List<Article> ApiMakeList(
         string url,
         int haveSoFar)
@@ -82,8 +95,7 @@ public abstract class ApiListProviderBase : IListProvider
 
         List<Article> articles = new();
 
-        Session? session =
-            _session ?? Variables.MainForm?.TheSession;
+        Session? session = _session;
 
         if (session == null)
         {

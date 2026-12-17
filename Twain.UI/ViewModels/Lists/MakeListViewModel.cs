@@ -381,11 +381,27 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ArticleCountText));
     }
 
+    /// <summary>
+    /// Configures a list provider with the active wiki session
+    /// when the provider requires access to the MediaWiki API.
+    /// </summary>
+    /// <param name="provider">
+    /// The list provider to configure.
+    /// </param>
+    /// <remarks>
+    /// Both XML-based and JSON-based API list providers require
+    /// an explicitly assigned wiki session. Providers that do not
+    /// require API access are left unchanged.
+    /// </remarks>
     private void ConfigureProvider(IListProvider provider)
     {
         if (provider is ApiListProviderBase apiProvider)
         {
             apiProvider.SetSession(_session);
+        }
+        else if (provider is ApiJsonListProviderBase jsonProvider)
+        {
+            jsonProvider.SetSession(_session);
         }
     }
 
