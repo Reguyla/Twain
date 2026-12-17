@@ -18,10 +18,8 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
-using System.Windows.Forms;
 using System.Xml.Serialization;
 using Twain.Core.API;
-using Twain.Core.Controls;
 using Twain.Core.Disambiguation;
 using Twain.Core.GeneralFixes;
 using Twain.Core.Logging;
@@ -125,11 +123,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
         }
     }
 
-    /// <summary>
-    /// Indicates whether the article has completed preprocessing.
-    /// </summary>
-    public bool PreProcessed;
-
     #region Constructors
     /// <summary>
     /// Initializes a new instance of the <see cref="Article"/> class with an
@@ -221,73 +214,12 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     }
 
     /// <summary>
-    /// Event raised to register an article log listener with additional trace
-    /// infrastructure.
-    /// </summary>
-    private static event AddListenerDelegate addListener;
-
-    /// <summary>
-    /// Trace manager with which newly created article log listeners are registered.
-    /// </summary>
-    private static TraceManager currentTraceManager;
-
-    /// <summary>
-    /// Key used when registering article log listeners with the configured trace
-    /// infrastructure.
-    /// </summary>
-    private static string whatName;
-
-    /// <summary>
-    /// Configures the listener callback and trace manager used when article log
-    /// listeners are initialized.
-    /// </summary>
-    /// <param name="del">
-    /// The listener callback to register.
-    /// </param>
-    /// <param name="trace">
-    /// The trace manager that receives article log listeners.
-    /// </param>
-    /// <param name="what">
-    /// The key used when adding listeners to the trace manager.
-    /// </param>
-    public static void SetAddListener(
-        AddListenerDelegate del,
-        TraceManager trace,
-        string what)
-    {
-        addListener += del;
-        currentTraceManager = trace;
-        whatName = what;
-    }
-
-    /// <summary>
-    /// Initializes the article's log listener and registers it with the configured
-    /// trace infrastructure.
+    /// Initializes the article's log listener if one has not
+    /// already been created.
     /// </summary>
     public void InitialiseLogListener()
     {
-        if (mAWBLogListener != null)
-        {
-            return;
-        }
-
-        // Initialize a log listener and add it to the configured trace collections.
-        mAWBLogListener =
-            new TwainLogListener(Name);
-
-        if (currentTraceManager != null)
-        {
-            currentTraceManager.AddListener(
-                whatName,
-                mAWBLogListener);
-        }
-
-        if (addListener != null)
-        {
-            addListener(
-                whatName,
-                mAWBLogListener);
-        }
+        mAWBLogListener ??= new TwainLogListener(Name);
     }
     #endregion
 
@@ -320,13 +252,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
 
     #region Non-serialisable properties
     // Read-write properties should be marked with the [XmlIgnore] attribute
-
-    /// <summary>
-    /// TwainLogListener object representing a log entry for the underlying article
-    /// </summary>
-    [XmlIgnore]
-    public TwainLogListener LogListener
-    { get { return mAWBLogListener; } } //set { mAWBLogListener = value; } }
 
     /// <summary>
     /// The name of the article, encoded ready for use in a URL
@@ -639,13 +564,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     [XmlIgnore]
     public bool IsMissingReferencesDisplay
     { get { return Parsers.IsMissingReferencesDisplay(mArticleText); } }
-
-    /// <summary>
-    /// Returns the predominant date locale of the article (may be Undetermined)
-    /// </summary>
-    [XmlIgnore]
-    public Parsers.DateLocale DateLocale
-    { get { return Parsers.DeterminePredominantDateLocale(mArticleText); } }
     #endregion
 
     #region Twain worker subroutines
@@ -780,31 +698,6 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     public bool NoArticleTextChanged
     {
         get { return (String.CompareOrdinal(OriginalArticleText, mArticleText) == 0); }
-    }
-
-    /// <summary>
-    /// Send the article to a plugin for processing
-    /// </summary>
-    /// <param name="plugin">The plugin</param>
-    /// <param name="sender">The AWB instance</param>
-    public void SendPageToPlugin(IAWBPlugin plugin, IAutoWikiBrowser sender)
-    {
-        string strTemp = plugin.ProcessArticle(sender, this);
-
-        if (mPluginSkip)
-        {
-            if (!SkipArticle)
-                /* plugin has told us to skip but didn't log any info about reason
-                Calling Trace.SkippedArticle() should also result in SkipArticle becoming True
-                and our caller - MainForm.ProcessPage() - can check this value */
-                Trace.SkippedArticle(plugin.Name, "Skipped by plugin");
-        }
-        else
-        {
-            mAWBLogListener.Skipped = false;  // a bit of a hack, if plugin says not to skip I'm resetting the LogListener.Skipped value to False
-            PluginChangeArticleText(strTemp);
-            AppendPluginEditSummary();
-        }
     }
 
     /// <summary>
@@ -3192,133 +3085,5 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     public bool IsRedirect
     {
         get { return Tools.IsRedirect(ArticleText); }
-    }
-
-    private static string _lastMove = "", _lastDelete = "", _lastProtect = string.Empty;
-
-    /// <summary>
-    ///
-    /// </summary>
-    /// <param name="session"></param>
-    /// <param name="newTitle"></param>
-    /// <returns></returns>
-    public bool Move(Session session, out string newTitle)
-    {
-        using (ArticleActionDialog dlgArticleAction = new ArticleActionDialog(ArticleAction.Move))
-        {
-            dlgArticleAction.NewTitle = Name;
-            dlgArticleAction.Summary = _lastMove;
-
-            if (dlgArticleAction.ShowDialog() == DialogResult.OK
-                && Name != dlgArticleAction.NewTitle)
-            {
-                _lastMove = dlgArticleAction.Summary;
-
-                session.Editor.Move(
-                    Name,
-                    dlgArticleAction.NewTitle,
-                    ArticleActionSummary(dlgArticleAction),
-                    dlgArticleAction.DealWithAssocTalkPage,
-                    dlgArticleAction.NoRedirect,
-                    dlgArticleAction.Watch);
-
-                session.Editor.Wait();
-
-                if (session.Editor.State != AsyncApiEdit.EditState.Ready)
-                {
-                    newTitle = string.Empty;
-                    return false;
-                }
-
-                newTitle = dlgArticleAction.NewTitle;
-
-                return true;
-            }
-            newTitle = string.Empty;
-            return false;
-        }
-    }
-
-    /// <summary>
-    ///
-    /// </summary>
-    /// <param name="session"></param>
-    /// <returns></returns>
-    public bool Delete(Session session)
-    {
-        using (ArticleActionDialog dlgArticleAction = new ArticleActionDialog(ArticleAction.Delete))
-        {
-            dlgArticleAction.Summary = _lastDelete;
-
-            if (dlgArticleAction.ShowDialog() == DialogResult.OK)
-            {
-                _lastDelete = dlgArticleAction.Summary;
-
-                session.Editor.Delete(
-                    Name,
-                    ArticleActionSummary(dlgArticleAction),
-                    dlgArticleAction.Watch);
-
-                session.Editor.Wait();
-
-                return session.Editor.State == AsyncApiEdit.EditState.Ready;
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>
-    ///
-    /// </summary>
-    /// <param name="session"></param>
-    /// <returns></returns>
-    public bool Protect(Session session)
-    {
-        using (ArticleActionDialog dlgArticleAction = new ArticleActionDialog(ArticleAction.Protect))
-        {
-            dlgArticleAction.Summary = _lastProtect;
-
-            if (!string.IsNullOrEmpty(session.Page.EditProtection))
-            {
-                dlgArticleAction.EditProtectionLevel = session.Page.EditProtection;
-            }
-            if (!string.IsNullOrEmpty(session.Page.MoveProtection))
-            {
-                dlgArticleAction.MoveProtectionLevel = session.Page.MoveProtection;
-            }
-
-            if (dlgArticleAction.ShowDialog() == DialogResult.OK)
-            {
-                _lastProtect = dlgArticleAction.Summary;
-
-                session.Editor.Protect(
-                    Name,
-                    ArticleActionSummary(dlgArticleAction),
-                    dlgArticleAction.ProtectExpiry,
-                    dlgArticleAction.EditProtectionLevel,
-                    dlgArticleAction.MoveProtectionLevel,
-                    dlgArticleAction.CascadingProtection,
-                    dlgArticleAction.Watch);
-
-                session.Editor.Wait();
-
-                return session.Editor.State == AsyncApiEdit.EditState.Ready;
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Setting: Add "Using Twain" to the summary when deleting or protecting an article?
-    /// </summary>
-    public static bool AddUsingTwainOnArticleAction;
-
-    private static string ArticleActionSummary(ArticleActionDialog dlgArticleAction)
-    {
-        return AddUsingTwainOnArticleAction
-            ? dlgArticleAction.Summary + " (" + Variables.SummaryTag.Trim() + ")"
-            : dlgArticleAction.Summary;
     }
 }
