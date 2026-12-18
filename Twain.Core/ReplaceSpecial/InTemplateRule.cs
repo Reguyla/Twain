@@ -57,16 +57,27 @@ public class InTemplateRule : IRule
     private InTemplateRuleControl? ruleControl_;
 
     /// <summary>
-    /// Creates a copy of this rule without its associated user interface
-    /// control.
+    /// Creates a copy of this rule without retaining its associated
+    /// user interface control.
     /// </summary>
+    /// <remarks>
+    /// The template-name collection is copied so that modifications to
+    /// the cloned rule do not affect the original rule. Child rules are
+    /// cloned separately by the rule hierarchy owner.
+    /// </remarks>
     /// <returns>
-    /// A shallow copy of the current rule.
+    /// A copy of the current rule with an independent template-name
+    /// collection.
     /// </returns>
     public override object Clone()
     {
-        InTemplateRule clone = (InTemplateRule)MemberwiseClone();
+        InTemplateRule clone =
+            (InTemplateRule)MemberwiseClone();
+
         clone.ruleControl_ = null;
+
+        clone.TemplateNames_ =
+            new List<string>(TemplateNames_);
 
         return clone;
     }
