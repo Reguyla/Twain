@@ -8,12 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Update="Logging\.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Update="Controls\NoFlickerListView.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Update="ReplaceSpecial\InTemplateRuleControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
