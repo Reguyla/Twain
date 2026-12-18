@@ -7,7 +7,7 @@
     Width="720"
     Height="620"
     MinWidth="620"
-    MinHeight="520"
+    MinHeight="820"
     WindowStartupLocation="CenterOwner"
     Opened="ListFilterWindow_Opened"
     Background="{DynamicResource TwainApplicationBackgroundBrush}"
@@ -182,13 +182,6 @@
                 x:Name="SortCheckBox"
                 Content="Sort A–Z" />
         </StackPanel>
-
-        <!-- Integration placeholder -->
-        <TextBlock
-            Grid.Row="4"
-            VerticalAlignment="Top"
-            Text="List management controls will be connected during ListMaker integration."
-            TextWrapping="Wrap" />
 
         <!-- Completion commands -->
         <StackPanel
