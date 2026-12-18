@@ -222,6 +222,45 @@ public class Rule : IRule
     }
 
     /// <summary>
+    /// Applies this rule to the supplied text the configured number
+    /// of times independently of the user interface.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text, or the original text when the rule is
+    /// disabled, the input is empty, or the configured application
+    /// count is not positive.
+    /// </returns>
+    public override string Apply(
+        string text,
+        string title)
+    {
+        if (string.IsNullOrEmpty(text) || !enabled_)
+        {
+            return text;
+        }
+
+        int applyCount = Math.Min(numoftimes_, 100);
+
+        if (applyCount <= 0)
+        {
+            return text;
+        }
+
+        for (int index = 0; index < applyCount; index++)
+        {
+            text = ApplyOnce(text, title);
+        }
+
+        return text;
+    }
+
+    /// <summary>
     /// Applies this rule once using the configured rule type.
     /// </summary>
     /// <param name="tn">
@@ -254,8 +293,35 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Applies the rule independently to each template invocation found in the
-    /// supplied text, including nested template calls.
+    /// Applies this rule once using the configured rule type
+    /// independently of the user interface.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text.
+    /// </returns>
+    private string ApplyOnce(
+        string text,
+        string title)
+    {
+        if (ruletype_ == T.OnWholePage)
+        {
+            return ApplyOn(text, title);
+        }
+
+        return ruletype_ == T.InsideTemplate
+            ? ApplyInsideTemplate(text, title)
+            : text;
+    }
+
+    /// <summary>
+    /// Applies the legacy rule tree independently to each
+    /// applicable template invocation.
     /// </summary>
     /// <param name="tn">
     /// The tree node associated with the rule being applied.
@@ -267,22 +333,74 @@ public class Rule : IRule
     /// The title of the page being processed.
     /// </param>
     /// <returns>
-    /// The text after applicable template invocations have been processed.
+    /// The processed text.
     /// </returns>
     private static string ApplyInsideTemplate(
         TreeNode tn,
         string text,
         string title)
     {
+        return ApplyInsideTemplate(
+            text,
+            template => CheckIf(tn, template),
+            template => ApplyOn(tn, template, title));
+    }
+
+    /// <summary>
+    /// Applies this rule independently to each applicable
+    /// template invocation without requiring a user-interface tree.
+    /// </summary>
+    /// <param name="text">
+    /// The text containing the template invocations to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text.
+    /// </returns>
+    private string ApplyInsideTemplate(
+        string text,
+        string title)
+    {
+        return ApplyInsideTemplate(
+            text,
+            CheckIf,
+            template => ApplyOn(template, title));
+    }
+
+    /// <summary>
+    /// Processes applicable template invocations, including nested
+    /// template calls, using the supplied condition and replacement
+    /// operations.
+    /// </summary>
+    /// <param name="text">
+    /// The text containing the template invocations to process.
+    /// </param>
+    /// <param name="check">
+    /// The operation used to evaluate template conditions.
+    /// </param>
+    /// <param name="apply">
+    /// The operation used to process matching templates.
+    /// </param>
+    /// <returns>
+    /// The text after applicable template invocations have
+    /// been processed.
+    /// </returns>
+    private static string ApplyInsideTemplate(
+        string text,
+        Func<string, bool> check,
+        Func<string, string> apply)
+    {
         string result = text;
 
         foreach (string template in Parsers.GetAllTemplateDetail(text))
         {
-            if (CheckIf(tn, template))
+            if (check(template))
             {
                 result = result.Replace(
                     template,
-                    ApplyOn(tn, template, title));
+                    apply(template));
             }
         }
 
@@ -290,8 +408,8 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Determines whether the supplied text satisfies the rule's optional
-    /// contains and does-not-contain conditions.
+    /// Determines whether the supplied text satisfies the
+    /// conditions of the rule associated with the legacy tree node.
     /// </summary>
     /// <param name="tn">
     /// The tree node associated with the rule being evaluated.
@@ -300,28 +418,45 @@ public class Rule : IRule
     /// The text to evaluate.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> if all configured conditions are satisfied;
-    /// otherwise, <see langword="false"/>.
+    /// Whether all configured conditions are satisfied.
     /// </returns>
-    private static bool CheckIf(TreeNode tn, string text)
+    private static bool CheckIf(
+        TreeNode tn,
+        string text)
     {
         Rule rule = (Rule)tn.Tag;
 
+        return rule.CheckIf(text);
+    }
+
+    /// <summary>
+    /// Determines whether the supplied text satisfies this
+    /// rule's optional contains and does-not-contain conditions.
+    /// </summary>
+    /// <param name="text">
+    /// The text to evaluate.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> if all configured conditions
+    /// are satisfied; otherwise, <see langword="false"/>.
+    /// </returns>
+    private bool CheckIf(string text)
+    {
         StringComparison comparison =
-            (rule.ifRegexOptions_ & RegexOptions.IgnoreCase) != 0
+            (ifRegexOptions_ & RegexOptions.IgnoreCase) != 0
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
 
-        if (!string.IsNullOrEmpty(rule.ifContains_))
+        if (!string.IsNullOrEmpty(ifContains_))
         {
             bool contains =
-                rule.ifIsRegex_
+                ifIsRegex_
                     ? Regex.IsMatch(
                         text,
-                        rule.ifContains_,
-                        rule.ifRegexOptions_)
+                        ifContains_,
+                        ifRegexOptions_)
                     : text.IndexOf(
-                        rule.ifContains_,
+                        ifContains_,
                         comparison) >= 0;
 
             if (!contains)
@@ -330,16 +465,16 @@ public class Rule : IRule
             }
         }
 
-        if (!string.IsNullOrEmpty(rule.ifNotContains_))
+        if (!string.IsNullOrEmpty(ifNotContains_))
         {
             bool containsExcludedText =
-                rule.ifIsRegex_
+                ifIsRegex_
                     ? Regex.IsMatch(
                         text,
-                        rule.ifNotContains_,
-                        rule.ifRegexOptions_)
+                        ifNotContains_,
+                        ifRegexOptions_)
                     : text.IndexOf(
-                        rule.ifNotContains_,
+                        ifNotContains_,
                         comparison) >= 0;
 
             if (containsExcludedText)
@@ -352,8 +487,8 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Applies the configured replacement and then applies any child rules to
-    /// the resulting text.
+    /// Applies the configured replacement and then executes
+    /// child rules from the legacy rule tree.
     /// </summary>
     /// <param name="tn">
     /// The tree node associated with the rule being applied.
@@ -365,8 +500,7 @@ public class Rule : IRule
     /// The title of the page being processed.
     /// </param>
     /// <returns>
-    /// The processed text after the configured replacement and child rules
-    /// have been applied.
+    /// The processed text.
     /// </returns>
     private static string ReplaceOn(
         TreeNode tn,
@@ -375,44 +509,102 @@ public class Rule : IRule
     {
         Rule rule = (Rule)tn.Tag;
 
-        if (!string.IsNullOrEmpty(rule.replace_))
-        {
-            string pattern =
-                Tools.ApplyKeyWords(
-                    title,
-                    rule.replace_,
-                    true);
-
-            string replacement =
-                Tools.ApplyKeyWords(
-                    title,
-                    rule.with_);
-
-            if (!rule.regex_)
-            {
-                pattern = Regex.Escape(pattern);
-            }
-
-            // Convert escaped newline sequences into actual newline
-            // characters before applying the replacement.
-            replacement = replacement
-                .Replace(@"\r", "\r")
-                .Replace(@"\n", "\n");
-
-            text = Regex.Replace(
-                text,
-                pattern,
-                replacement,
-                rule.regexOptions_);
-        }
+        text = rule.ApplyReplacement(text, title);
 
         foreach (TreeNode childNode in tn.Nodes)
         {
             IRule childRule = (IRule)childNode.Tag;
-            text = childRule.Apply(childNode, text, title);
+
+            text = childRule.Apply(
+                childNode,
+                text,
+                title);
         }
 
         return text;
+    }
+
+    /// <summary>
+    /// Applies the configured replacement and then executes
+    /// child rules from the rule model.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text.
+    /// </returns>
+    private string ReplaceOn(
+        string text,
+        string title)
+    {
+        text = ApplyReplacement(text, title);
+
+        if (Children != null)
+        {
+            foreach (IRule childRule in Children)
+            {
+                text = childRule.Apply(text, title);
+            }
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// Applies the configured text replacement without
+    /// executing child rules.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The text after the configured replacement has been
+    /// applied, or the original text when no replacement
+    /// expression is configured.
+    /// </returns>
+    private string ApplyReplacement(
+        string text,
+        string title)
+    {
+        if (string.IsNullOrEmpty(replace_))
+        {
+            return text;
+        }
+
+        string pattern =
+            Tools.ApplyKeyWords(
+                title,
+                replace_,
+                true);
+
+        string replacement =
+            Tools.ApplyKeyWords(
+                title,
+                with_);
+
+        if (!regex_)
+        {
+            pattern = Regex.Escape(pattern);
+        }
+
+        // Convert escaped newline sequences into actual newline
+        // characters before applying the replacement.
+        replacement = replacement
+            .Replace(@"\r", "\r")
+            .Replace(@"\n", "\n");
+
+        return Regex.Replace(
+            text,
+            pattern,
+            replacement,
+            regexOptions_);
     }
 
     /// <summary>
@@ -439,6 +631,29 @@ public class Rule : IRule
     {
         return CheckIf(tn, text)
             ? ReplaceOn(tn, text, title)
+            : text;
+    }
+
+    /// <summary>
+    /// Applies this rule independently of the user interface
+    /// when the supplied text satisfies its configured conditions.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text when the conditions are satisfied;
+    /// otherwise, the original text.
+    /// </returns>
+    private string ApplyOn(
+        string text,
+        string title)
+    {
+        return CheckIf(text)
+            ? ReplaceOn(text, title)
             : text;
     }
 }

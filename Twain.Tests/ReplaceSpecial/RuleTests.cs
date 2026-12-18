@@ -517,31 +517,182 @@ public class RuleTests
     }
 
     /// <summary>
-    /// Executes a replacement rule using the existing legacy
-    /// rule hierarchy.
+    /// Executes a replacement rule using both the legacy and
+    /// UI-independent execution paths and verifies that their
+    /// results are identical.
     /// </summary>
+    /// <param name="rule">
+    /// The parent rule to execute.
+    /// </param>
+    /// <param name="text">
+    /// The article text to process.
+    /// </param>
+    /// <param name="children">
+    /// Optional child rules to execute after the parent rule.
+    /// </param>
+    /// <returns>
+    /// The processed article text.
+    /// </returns>
     private static string ApplyRule(
         Rule rule,
         string text,
         params IRule[] children)
+    {
+        rule.Children = new List<IRule>(children);
+
+        TreeNode node = CreateRuleNode(rule);
+
+        string legacyResult =
+            rule.Apply(node, text, "Example");
+
+        string independentResult =
+            rule.Apply(text, "Example");
+
+        Assert.That(
+            independentResult,
+            Is.EqualTo(legacyResult),
+            "UI-independent execution differs from legacy execution.");
+
+        return independentResult;
+    }
+
+    /// <summary>
+    /// Creates a legacy tree-node hierarchy from the supplied
+    /// rule and its descendants.
+    /// </summary>
+    /// <param name="rule">
+    /// The rule represented by the tree node.
+    /// </param>
+    /// <returns>
+    /// A tree node containing the rule and its descendants.
+    /// </returns>
+    private static TreeNode CreateRuleNode(IRule rule)
     {
         TreeNode node = new()
         {
             Tag = rule
         };
 
-        foreach (IRule child in children)
+        if (rule.Children != null)
         {
-            node.Nodes.Add(
-                new TreeNode
-                {
-                    Tag = child
-                });
+            foreach (IRule child in rule.Children)
+            {
+                node.Nodes.Add(CreateRuleNode(child));
+            }
         }
 
-        return rule.Apply(
-            node,
-            text,
-            "Example");
+        return node;
+    }
+
+    /// <summary>
+    /// Verifies that UI-independent execution supports rules
+    /// without an initialized child-rule collection.
+    /// </summary>
+    [Test]
+    public void Apply_NullChildren_ReplacesMatchingText()
+    {
+        Rule rule = CreateRule("old", "new");
+
+        rule.Children = null;
+
+        Assert.That(
+            rule.Apply("old text", "Example"),
+            Is.EqualTo("new text"));
+    }
+
+    /// <summary>
+    /// Verifies that a standard rule can execute an in-template
+    /// child rule after applying its own replacement.
+    /// </summary>
+    [Test]
+    public void Apply_InTemplateChild_ExecutesAfterParent()
+    {
+        Rule parent = CreateRule("old", "new");
+
+        InTemplateRule child = new()
+        {
+            TemplateNames_ = ["Example"],
+            DoReplace_ = true,
+            ReplaceWith_ = "Replacement"
+        };
+
+        string result = ApplyRule(
+            parent,
+            "{{Example|name=old}} old",
+            child);
+
+        Assert.That(
+            result,
+            Is.EqualTo("{{Replacement|name=new}} new"));
+    }
+
+    /// <summary>
+    /// Verifies that all three rule types execute correctly
+    /// within a nested rule hierarchy.
+    /// </summary>
+    [Test]
+    public void Apply_MixedNestedRules_PreservesExecutionOrder()
+    {
+        Rule parent = CreateRule("old", "new");
+
+        TemplateParamRule parameterRule = new()
+        {
+            ParamName = "name",
+            NewParamName = "label"
+        };
+
+        InTemplateRule templateRule = new()
+        {
+            TemplateNames_ = ["Example"],
+            DoReplace_ = true,
+            ReplaceWith_ = "Replacement",
+            Children = [parameterRule]
+        };
+
+        string result = ApplyRule(
+            parent,
+            "{{Example|name=old}} {{Other|name=old}}",
+            templateRule);
+
+        Assert.That(
+            result,
+            Is.EqualTo(
+                "{{Replacement|label=new}} {{Other|name=new}}"));
+    }
+
+    /// <summary>
+    /// Verifies that a standard rule can execute as a descendant
+    /// of a template parameter rule within a matching template.
+    /// </summary>
+    [Test]
+    public void Apply_StandardRuleAsDescendant_ProcessesMatchingTemplate()
+    {
+        Rule parent = CreateRule(string.Empty, string.Empty);
+
+        Rule valueRule = CreateRule("old", "new");
+
+        TemplateParamRule parameterRule = new()
+        {
+            ParamName = "name",
+            NewParamName = "label",
+            Children = [valueRule]
+        };
+
+        InTemplateRule templateRule = new()
+        {
+            TemplateNames_ = ["Example"],
+            DoReplace_ = false,
+            Children = [parameterRule]
+        };
+
+        string result = ApplyRule(
+            parent,
+            "{{Example|name=old}} {{Other|name=old}}",
+            templateRule);
+
+        Assert.That(
+            result,
+            Is.EqualTo(
+                "{{Example|label=new}} {{Other|name=old}}"));
     }
 }
