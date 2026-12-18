@@ -85,6 +85,18 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     { get; set; }
 
     /// <summary>
+    /// Requests a numeric parameter required by a list provider.
+    /// </summary>
+    /// <remarks>
+    /// The first argument indicates whether a contribution count is
+    /// being requested. The second argument specifies the maximum
+    /// permitted value. A null result indicates cancellation.
+    /// </remarks>
+    public Func<bool, int, Task<int?>>?
+        ShowLevelNumberRequestedAsync
+    { get; set; }
+
+    /// <summary>
     /// Opens the article-list filtering dialog when a handler is available.
     /// </summary>
     public void RequestShowFilter()
@@ -605,6 +617,80 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Requests any additional user configuration required by the
+    /// specified list provider before list generation begins.
+    /// </summary>
+    /// <param name="provider">
+    /// The list provider to configure.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when the provider is ready to generate
+    /// a list; otherwise, <see langword="false"/>.
+    /// </returns>
+    private async Task<bool> PrepareProviderAsync(
+        IListProvider provider)
+    {
+        switch (provider)
+        {
+            case CategoryRecursiveUserDefinedLevelListProvider
+                categoryProvider:
+
+                if (ShowLevelNumberRequestedAsync is null)
+                {
+                    StatusText =
+                        "Numeric selection dialog is unavailable.";
+
+                    return false;
+                }
+
+                int? depth =
+                    await ShowLevelNumberRequestedAsync(
+                        false,
+                        CategoryRecursiveListProvider.MaxDepth);
+
+                if (depth is null)
+                {
+                    StatusText = "List generation cancelled.";
+                    return false;
+                }
+
+                categoryProvider.Depth = depth.Value;
+
+                return true;
+
+            case UserContribUserDefinedNumberListProvider
+                contributionProvider:
+
+                if (ShowLevelNumberRequestedAsync is null)
+                {
+                    StatusText =
+                        "Numeric selection dialog is unavailable.";
+
+                    return false;
+                }
+
+                int? contributionCount =
+                    await ShowLevelNumberRequestedAsync(
+                        true,
+                        UserContribUserDefinedNumberListProvider.UpperLimit);
+
+                if (contributionCount is null)
+                {
+                    StatusText = "List generation cancelled.";
+                    return false;
+                }
+
+                contributionProvider.ContributionCount =
+                    contributionCount.Value;
+
+                return true;
+
+            default:
+                return true;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanMakeList))]
     private async Task MakeListAsync()
     {
@@ -618,6 +704,9 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
 
         try
         {
+            if (!await PrepareProviderAsync(provider))
+                return;
+
             List<Article> generatedArticles;
 
             if (provider is SpecialPageListAdapter)
@@ -701,12 +790,15 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     /// using the specified list provider and appends the results to the
     /// current article list.
     /// </summary>
-    public void AddFromSelectedArticles(
+    public async Task AddFromSelectedArticlesAsync(
         IListProvider provider,
         IEnumerable<Article> sourceArticles)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(sourceArticles);
+
+        if (IsBusy)
+            return;
 
         string[] sourceValues =
             sourceArticles
@@ -723,8 +815,11 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         {
             ConfigureProvider(provider);
 
+            if (!await PrepareProviderAsync(provider))
+                return;
+
             sourceValues =
-                ListGenerationProcessor.PrepareSourceValues(
+                        ListGenerationProcessor.PrepareSourceValues(
                     provider,
                     sourceValues);
 
@@ -734,7 +829,8 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
                     sourceValues);
 
             ListGenerationResult result =
-                ListGenerationProcessor.Generate(request);
+                await Task.Run(
+                    () => ListGenerationProcessor.Generate(request));
 
             if (!result.Succeeded)
             {

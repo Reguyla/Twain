@@ -154,31 +154,20 @@ public class CategoryRecursiveOneLevelListProvider
 /// Retrieves pages from named categories using a recursion depth selected
 /// by the user.
 /// </summary>
+/// <remarks>
+/// The calling application must configure the inherited
+/// <see cref="CategoryRecursiveListProvider.Depth"/> property before
+/// generating the list.
+/// </remarks>
 public class CategoryRecursiveUserDefinedLevelListProvider
     : CategoryRecursiveListProvider
 {
     /// <summary>
-    /// Initializes a provider whose recursion depth is selected when the
-    /// list is generated.
+    /// Initializes a provider with a default recursion depth of one level.
     /// </summary>
     public CategoryRecursiveUserDefinedLevelListProvider()
-        : base(0)
+        : base(1)
     {
-    }
-
-    /// <inheritdoc />
-    public override List<Article> MakeList(
-        params string[] searchCriteria)
-    {
-        int userDepth =
-            Tools.GetNumberFromUser(false, MaxDepth);
-
-        if (userDepth < 0)
-            return new();
-
-        Depth = userDepth;
-
-        return base.MakeList(searchCriteria);
     }
 
     /// <inheritdoc />
@@ -928,28 +917,60 @@ public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvide
 }
 
 /// <summary>
-/// Gets the specified number of user contributions for the Named Users
+/// Retrieves a user-defined number of contributions from the
+/// specified users.
 /// </summary>
-public class UserContribUserDefinedNumberListProvider : UserContribsListProvider
+/// <remarks>
+/// The calling application must configure the contribution count
+/// before generating the list.
+/// </remarks>
+public class UserContribUserDefinedNumberListProvider
+    : UserContribsListProvider
 {
-    public UserContribUserDefinedNumberListProvider()
+    /// <summary>
+    /// Maximum number of contributions that can be requested.
+    /// </summary>
+    public const int UpperLimit = 25000;
+
+    private int _contributionCount = 1;
+
+    /// <summary>
+    /// Gets or sets the requested number of contributions.
+    /// </summary>
+    /// <remarks>
+    /// Values are restricted to the range from one through
+    /// <see cref="UpperLimit"/>.
+    /// </remarks>
+    public int ContributionCount
     {
-        UpperLimit = 25000;
+        get => _contributionCount;
+        set => _contributionCount =
+            Math.Clamp(value, 1, UpperLimit);
     }
 
-    protected int UpperLimit;
-    public override List<Article> MakeList(params string[] searchCriteria)
+    /// <summary>
+    /// Initializes a provider with a default contribution count of one.
+    /// </summary>
+    public UserContribUserDefinedNumberListProvider()
     {
-        Limit = Tools.GetNumberFromUser(true, UpperLimit);
-        uclimit = Limit.ToString();
+        Limit = ContributionCount;
+    }
+
+    /// <inheritdoc />
+    public override List<Article> MakeList(
+        params string[] searchCriteria)
+    {
+        Limit = ContributionCount;
+
+        uclimit = ContributionCount.ToString(
+            System.Globalization.CultureInfo.InvariantCulture);
 
         return base.MakeList(searchCriteria);
     }
 
-    #region ListMaker properties
-    public override string DisplayText
-    { get { return "User contribs (user defined number)"; } }
-    #endregion
+    /// <inheritdoc />
+    public override string DisplayText =>
+        "User contribs (user defined number)";
 }
 
 /// <summary>

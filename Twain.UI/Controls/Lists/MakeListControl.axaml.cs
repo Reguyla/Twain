@@ -24,7 +24,7 @@ public partial class MakeListControl : UserControl
     }
 
     /// <summary>
-    /// Connects the article-list filter request to this control.
+    /// Connects the article-list dialog requests to this control.
     /// </summary>
     private void MakeListControl_DataContextChanged(
         object? sender,
@@ -36,6 +36,9 @@ public partial class MakeListControl : UserControl
 
             viewModel.ShowSpecialPageDialogRequestedAsync =
                 ShowSpecialPageDialogAsync;
+
+            viewModel.ShowLevelNumberRequestedAsync =
+                ShowLevelNumberDialogAsync;
         }
     }
 
@@ -401,8 +404,8 @@ public partial class MakeListControl : UserControl
         }
     }
 
-    private void AddSelectedFromProviderMenuItem_Click(
-    object? sender,
+    private async void AddSelectedFromProviderMenuItem_Click(
+        object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MakeListViewModel viewModel ||
@@ -418,7 +421,7 @@ public partial class MakeListControl : UserControl
         if (selectedArticles.Length == 0)
             return;
 
-        viewModel.AddFromSelectedArticles(
+        await viewModel.AddFromSelectedArticlesAsync(
             provider,
             selectedArticles);
     }
@@ -440,6 +443,40 @@ public partial class MakeListControl : UserControl
 
         return accepted
             ? dialog.CreateSelection()
+            : null;
+    }
+
+    /// <summary>
+    /// Displays the numeric selection dialog for category recursion
+    /// depth or user contribution count.
+    /// </summary>
+    /// <param name="edits">
+    /// Whether the dialog requests a contribution count rather than
+    /// a category recursion depth.
+    /// </param>
+    /// <param name="max">
+    /// The maximum permitted numeric value.
+    /// </param>
+    /// <returns>
+    /// The selected numeric value, or null when cancelled.
+    /// </returns>
+    private async Task<int?> ShowLevelNumberDialogAsync(
+        bool edits,
+        int max)
+    {
+        Window? owner = TopLevel.GetTopLevel(this) as Window;
+
+        if (owner is null)
+        {
+            return null;
+        }
+
+        LevelNumberWindow dialog = new(edits, max);
+
+        bool accepted = await dialog.ShowDialog<bool>(owner);
+
+        return accepted
+            ? dialog.Levels
             : null;
     }
 
