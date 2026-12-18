@@ -895,6 +895,7 @@ public static class FindReplace
         foreach (Replacement replacement in replacements)
         {
             if (!replacement.Enabled ||
+                string.IsNullOrEmpty(replacement.Find) ||
                 replacement.BeforeOrAfter != beforeOrAfter)
             {
                 continue;
@@ -1019,7 +1020,8 @@ public static class FindReplace
 
     /// <summary>
     /// Determines whether the collection contains an enabled replacement
-    /// configured for the requested processing stage.
+    /// with a non-empty find expression configured for the requested
+    /// processing stage.
     /// </summary>
     /// <param name="replacements">
     /// The replacement rules to inspect.
@@ -1029,8 +1031,8 @@ public static class FindReplace
     /// otherwise, checks for before-processing replacements.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when at least one enabled replacement is configured
-    /// for the requested processing stage; otherwise, <see langword="false"/>.
+    /// <see langword="true"/> when at least one applicable replacement
+    /// is configured; otherwise, <see langword="false"/>.
     /// </returns>
     public static bool HasProcessingReplacements(
         IEnumerable<Replacement> replacements,
@@ -1041,6 +1043,7 @@ public static class FindReplace
         return replacements.Any(
             replacement =>
                 replacement.Enabled &&
+                !string.IsNullOrEmpty(replacement.Find) &&
                 replacement.BeforeOrAfter == after);
     }
 
@@ -1116,20 +1119,27 @@ public static class FindReplace
     }
 
     /// <summary>
-    /// Creates replacement rules from editable replacement rows.
+    /// Creates replacement rules from editable replacement rows,
+    /// excluding rows without a find expression.
     /// </summary>
     /// <param name="rows">
     /// The editable replacement rows to convert.
     /// </param>
     /// <returns>
-    /// A new list containing the replacement rules represented by the supplied rows.
+    /// A new list containing the configured replacement rules.
     /// </returns>
+    /// <remarks>
+    /// Empty find expressions are excluded. Whitespace-only find
+    /// expressions and empty replacement values are permitted.
+    /// Disabled rules are retained.
+    /// </remarks>
     public static List<Replacement> CreateReplacements(
         IEnumerable<EditorRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
         return rows
+            .Where(row => !string.IsNullOrEmpty(row.Find))
             .Select(CreateReplacement)
             .ToList();
     }
