@@ -391,8 +391,10 @@ public class InTemplateRule : IRule
 
         // TODO: Review the template replacement regex with focused tests, including
         // comments, whitespace, underscores, pipes, and closing braces.
+        // Match the template name after the opening braces while
+        // preserving the braces, whitespace and parameter separator.
         string pattern =
-            @"^([\s]*)" +
+            @"^(\{\{\s*)" +
             Tools.FirstLetterCaseInsensitive(template) +
             @"([\s]*(?:<!--.*-->)?[\s]*(\}\}|\|))";
 
