@@ -21,14 +21,16 @@ public static class OptionsPreferencesMapper
         options.EnableTypoCorrection = preferences.Editprefs.RegexTypoFix;
 
         // Find and replace
-        options.FindAndReplaceEnabled = preferences.FindAndReplace.Enabled;
+        options.FindAndReplaceEnabled =
+            preferences.FindAndReplace.Enabled;
 
-        // Find and replace configuration
-        options.FindReplace.IgnoreLinks =
-            preferences.FindAndReplace.IgnoreSomeText;
-
+        // Restore the extended ignore option first so that
+        // the saved IgnoreLinks preference can be restored correctly.
         options.FindReplace.IgnoreMore =
             preferences.FindAndReplace.IgnoreMoreText;
+
+        options.FindReplace.IgnoreLinks =
+            preferences.FindAndReplace.IgnoreSomeText;
 
         options.FindReplace.AppendToSummary =
             preferences.FindAndReplace.AppendSummary;
