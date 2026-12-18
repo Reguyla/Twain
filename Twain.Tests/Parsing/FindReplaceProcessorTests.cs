@@ -381,4 +381,129 @@ public class FindReplaceProcessorTests
             Assert.That(majorChangesMade, Is.True);
         });
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HasProcessingReplacements_EmptyFind_ReturnsFalse(
+    bool after)
+    {
+        FindReplaceProcessor processor = new();
+
+        processor.LoadReplacements(
+        [
+            CreateReplacement(
+            find: string.Empty,
+            after: after)
+        ]);
+
+        Assert.That(
+            processor.HasProcessingReplacements(after),
+            Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MultipleFindAndReplace_EmptyFind_PreservesArticle(
+    bool after)
+    {
+        FindReplaceProcessor processor = new();
+
+        processor.LoadReplacements(
+        [
+            CreateReplacement(
+            find: string.Empty,
+            replace: "unexpected",
+            after: after)
+        ]);
+
+        string summary = "Existing summary";
+
+        string result = processor.MultipleFindAndReplace(
+            "old text",
+            "Example",
+            after,
+            ref summary,
+            out bool majorChangesMade);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo("old text"));
+            Assert.That(summary, Is.EqualTo("Existing summary"));
+            Assert.That(majorChangesMade, Is.False);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MultipleFindAndReplace_MixedRules_ExecutesOnlyValidRules(
+    bool after)
+    {
+        FindReplaceProcessor processor = new()
+        {
+            AppendToSummary = false
+        };
+
+        processor.LoadReplacements(
+        [
+            CreateReplacement(
+            find: string.Empty,
+            replace: "unexpected",
+            after: after),
+
+        CreateReplacement(
+            find: "old",
+            replace: "new",
+            after: after)
+        ]);
+
+        string summary = "Existing summary";
+
+        string result = processor.MultipleFindAndReplace(
+            "old text",
+            "Example",
+            after,
+            ref summary,
+            out bool majorChangesMade);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo("new text"));
+            Assert.That(summary, Is.EqualTo("Existing summary"));
+            Assert.That(majorChangesMade, Is.True);
+        });
+    }
+
+    [TestCase("old", " text")]
+    [TestCase(" ", "oldtext")]
+    public void MultipleFindAndReplace_EmptyReplace_RemovesMatchingText(
+    string find,
+    string expectedText)
+    {
+        FindReplaceProcessor processor = new()
+        {
+            AppendToSummary = false
+        };
+
+        processor.LoadReplacements(
+        [
+            CreateReplacement(
+            find: find,
+            replace: string.Empty)
+        ]);
+
+        string summary = string.Empty;
+
+        string result = processor.MultipleFindAndReplace(
+            "old text",
+            "Example",
+            false,
+            ref summary,
+            out bool majorChangesMade);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(expectedText));
+            Assert.That(majorChangesMade, Is.True);
+        });
+    }
 }
