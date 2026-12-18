@@ -1,9 +1,7 @@
-﻿using System;
-using System.Linq;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core.Parse;
 
-namespace Twain.Tests.Parse;
+namespace Twain.Tests.Parsing;
 
 [TestFixture]
 public class TypoStatisticsCollectorTests
