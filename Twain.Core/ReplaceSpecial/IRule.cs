@@ -161,6 +161,27 @@ public abstract class IRule : ICloneable
         string title);
 
     /// <summary>
+    /// Applies the rule to the supplied article text using the
+    /// rule model's child hierarchy independently of the user interface.
+    /// </summary>
+    /// <param name="text">
+    /// The article text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the article being processed.
+    /// </param>
+    /// <returns>
+    /// The processed article text.
+    /// </returns>
+    public virtual string Apply(
+        string text,
+        string title)
+    {
+        throw new NotSupportedException(
+            "UI-independent execution has not been implemented for this rule type.");
+    }
+
+    /// <summary>
     /// Creates a copy of the rule.
     /// </summary>
     /// <returns>

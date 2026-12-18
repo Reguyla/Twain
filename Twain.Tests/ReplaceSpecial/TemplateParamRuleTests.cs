@@ -227,8 +227,19 @@ public class TemplateParamRuleTests
     }
 
     /// <summary>
-    /// Executes a rule using the existing legacy rule hierarchy.
+    /// Executes a template parameter rule using both the legacy
+    /// and UI-independent execution paths and verifies that
+    /// their results are identical.
     /// </summary>
+    /// <param name="rule">
+    /// The rule to execute.
+    /// </param>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <returns>
+    /// The processed text.
+    /// </returns>
     private static string ApplyRule(
         TemplateParamRule rule,
         string text)
@@ -238,9 +249,175 @@ public class TemplateParamRuleTests
             Tag = rule
         };
 
-        return rule.Apply(
-            node,
-            text,
-            "Example");
+        string legacyResult =
+            rule.Apply(node, text, "Example");
+
+        string independentResult =
+            rule.Apply(text, "Example");
+
+        Assert.That(
+            independentResult,
+            Is.EqualTo(legacyResult),
+            "UI-independent execution differs from legacy execution.");
+
+        return independentResult;
+    }
+
+    /// <summary>
+    /// Verifies that UI-independent execution preserves
+    /// child-rule execution order.
+    /// </summary>
+    [Test]
+    public void Apply_IndependentExecution_PreservesChildOrder()
+    {
+        TemplateParamRule parent = new()
+        {
+            ParamName = "old",
+            NewParamName = "new"
+        };
+
+        TemplateParamRule firstChild = new()
+        {
+            ParamName = "new",
+            NewParamName = "intermediate"
+        };
+
+        TemplateParamRule secondChild = new()
+        {
+            ParamName = "intermediate",
+            NewParamName = "final"
+        };
+
+        parent.Children =
+        [
+            firstChild,
+        secondChild
+        ];
+
+        TreeNode node = new()
+        {
+            Tag = parent
+        };
+
+        node.Nodes.Add(new TreeNode { Tag = firstChild });
+        node.Nodes.Add(new TreeNode { Tag = secondChild });
+
+        const string input = "{{Example|old=value}}";
+        const string expected = "{{Example|final=value}}";
+
+        string legacyResult =
+            parent.Apply(node, input, "Example");
+
+        string independentResult =
+            parent.Apply(input, "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(legacyResult, Is.EqualTo(expected));
+            Assert.That(independentResult, Is.EqualTo(expected));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that UI-independent execution does not execute
+    /// children of a disabled parent rule.
+    /// </summary>
+    [Test]
+    public void Apply_IndependentExecution_DisabledParentSkipsChildren()
+    {
+        TemplateParamRule parent = new()
+        {
+            enabled_ = false,
+            ParamName = "old",
+            NewParamName = "new"
+        };
+
+        TemplateParamRule child = new()
+        {
+            ParamName = "old",
+            NewParamName = "final"
+        };
+
+        parent.Children = [child];
+
+        TreeNode node = new()
+        {
+            Tag = parent
+        };
+
+        node.Nodes.Add(new TreeNode { Tag = child });
+
+        const string input = "{{Example|old=value}}";
+
+        string legacyResult =
+            parent.Apply(node, input, "Example");
+
+        string independentResult =
+            parent.Apply(input, "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(legacyResult, Is.EqualTo(input));
+            Assert.That(independentResult, Is.EqualTo(input));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that UI-independent execution supports
+    /// multiple levels of nested child rules.
+    /// </summary>
+    [Test]
+    public void Apply_IndependentExecution_ProcessesNestedChildren()
+    {
+        TemplateParamRule parent = new()
+        {
+            ParamName = "old",
+            NewParamName = "new"
+        };
+
+        TemplateParamRule child = new()
+        {
+            ParamName = "new",
+            NewParamName = "intermediate"
+        };
+
+        TemplateParamRule grandchild = new()
+        {
+            ParamName = "intermediate",
+            NewParamName = "final"
+        };
+
+        parent.Children = [child];
+        child.Children = [grandchild];
+
+        TreeNode parentNode = new()
+        {
+            Tag = parent
+        };
+
+        TreeNode childNode = new()
+        {
+            Tag = child
+        };
+
+        childNode.Nodes.Add(
+            new TreeNode { Tag = grandchild });
+
+        parentNode.Nodes.Add(childNode);
+
+        const string input = "{{Example|old=value}}";
+        const string expected = "{{Example|final=value}}";
+
+        string legacyResult =
+            parent.Apply(parentNode, input, "Example");
+
+        string independentResult =
+            parent.Apply(input, "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(legacyResult, Is.EqualTo(expected));
+            Assert.That(independentResult, Is.EqualTo(expected));
+        });
     }
 }

@@ -99,4 +99,46 @@ public class TemplateParamRule : IRule
 
         return text;
     }
+
+    /// <summary>
+    /// Applies the template parameter replacement and executes
+    /// child rules in their configured order without requiring
+    /// a user-interface tree.
+    /// </summary>
+    /// <param name="text">
+    /// The text to process.
+    /// </param>
+    /// <param name="title">
+    /// The title of the article being processed.
+    /// </param>
+    /// <returns>
+    /// The processed text.
+    /// </returns>
+    public override string Apply(
+        string text,
+        string title)
+    {
+        if (string.IsNullOrEmpty(text) || !enabled_)
+            return text;
+
+        string pattern =
+            "(\\|[\\s]*)" +
+            ParamName +
+            "([\\s]*=)";
+
+        text = Regex.Replace(
+            text,
+            pattern,
+            "$1" + NewParamName + "$2");
+
+        if (Children != null)
+        {
+            foreach (IRule child in Children)
+            {
+                text = child.Apply(text, title);
+            }
+        }
+
+        return text;
+    }
 }
