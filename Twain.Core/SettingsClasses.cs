@@ -27,9 +27,9 @@ How to enable a new setting:
 */
 
 using System.Windows.Forms;
+using System.Xml;
 using System.Xml.Serialization;
 using Twain.Core.GeneralFixes;
-using Twain.Core.Parse;
 using Twain.Core.Versioning;
 
 namespace Twain.Core.TwainSettings;
@@ -169,6 +169,11 @@ public class UserPrefs
     /// </summary>
     /// <param name="prefs">The preferences to save.</param>
     /// <param name="file">The destination file path.</param>
+    /// <remarks>
+    /// Newline characters within persisted settings are entitized
+    /// where necessary to preserve their original values during
+    /// XML deserialization.
+    /// </remarks>
     public static void SavePrefs(UserPrefs prefs, string file)
     {
         ArgumentNullException.ThrowIfNull(prefs);
@@ -182,10 +187,15 @@ public class UserPrefs
             typeof(UserPrefs),
             types.ToArray());
 
-        using var writer = new StreamWriter(
-            file,
-            false,
-            Encoding.UTF8);
+        XmlWriterSettings settings = new()
+        {
+            Encoding = Encoding.UTF8,
+            Indent = true,
+            NewLineHandling = NewLineHandling.Entitize
+        };
+
+        using XmlWriter writer =
+            XmlWriter.Create(file, settings);
 
         serializer.Serialize(writer, prefs);
     }
