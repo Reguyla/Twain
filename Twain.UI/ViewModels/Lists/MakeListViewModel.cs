@@ -97,6 +97,19 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     { get; set; }
 
     /// <summary>
+    /// Requests the Advanced Regex HTML Scraper configuration dialog.
+    /// </summary>
+    /// <remarks>
+    /// Previously accepted scraper settings are supplied to the dialog.
+    /// A null result indicates cancellation.
+    /// </remarks>
+    public Func<
+        AdvancedRegexHtmlScraper.ScraperSettings?,
+        Task<AdvancedRegexHtmlScraper.ScraperSettings?>>?
+        ShowAdvancedRegexHtmlScraperRequestedAsync
+    { get; set; }
+
+    /// <summary>
     /// Opens the article-list filtering dialog when a handler is available.
     /// </summary>
     public void RequestShowFilter()
@@ -683,6 +696,30 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
 
                 contributionProvider.ContributionCount =
                     contributionCount.Value;
+
+                return true;
+
+            case AdvancedRegexHtmlScraper scraperProvider:
+
+                if (ShowAdvancedRegexHtmlScraperRequestedAsync is null)
+                {
+                    StatusText =
+                        "Advanced Regex HTML Scraper dialog is unavailable.";
+
+                    return false;
+                }
+
+                AdvancedRegexHtmlScraper.ScraperSettings? scraperSettings =
+                    await ShowAdvancedRegexHtmlScraperRequestedAsync(
+                        scraperProvider.Settings);
+
+                if (scraperSettings is null)
+                {
+                    StatusText = "List generation cancelled.";
+                    return false;
+                }
+
+                scraperProvider.Settings = scraperSettings;
 
                 return true;
 

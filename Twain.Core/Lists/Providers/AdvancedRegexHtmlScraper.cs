@@ -15,8 +15,6 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
-using System.Windows.Forms;
-
 namespace Twain.Core.Lists.Providers;
 
 /// <summary>
@@ -24,10 +22,8 @@ namespace Twain.Core.Lists.Providers;
 /// User specifies regex options and which group to take as the value of the page name.
 /// All matches of regex are extracted to a list of pages.
 /// </summary>
-public partial class AdvancedRegexHtmlScraper : Form, IListProvider
+public class AdvancedRegexHtmlScraper : IListProvider
 {
-    private ScraperSettings? _settings;
-
     /// <summary>
     /// Describes the regex configuration used by the advanced HTML scraper.
     /// </summary>
@@ -39,14 +35,13 @@ public partial class AdvancedRegexHtmlScraper : Form, IListProvider
         bool MultiLine);
 
     /// <summary>
-    /// Gets or sets the asynchronous presenter used to configure the advanced
-    /// regex HTML scraper.
+    /// Gets or sets the current scraper configuration.
     /// </summary>
-    public static Func<
-        ScraperSettings?,
-        Task<ScraperSettings?>>?
-        ShowDialogAsync
-    { get; set; }
+    /// <remarks>
+    /// The configuration is supplied by the caller before list generation.
+    /// Previously accepted settings may be reused for subsequent requests.
+    /// </remarks>
+    public ScraperSettings? Settings { get; set; }
 
     /// <summary>
     /// Creates the compiled regular expression used by the HTML scraper.
@@ -107,70 +102,37 @@ public partial class AdvancedRegexHtmlScraper : Form, IListProvider
 
         try
         {
-            _ = CreateRegex(
-                settings);
+            _ = CreateRegex(settings);
 
-            errorMessage =
-                string.Empty;
+            errorMessage = string.Empty;
 
             return true;
         }
         catch (ArgumentException exception)
         {
-            errorMessage =
-                exception.Message;
+            errorMessage = exception.Message;
 
             return false;
         }
     }
 
     /// <summary>
-    /// Reads the current scraper settings from the dialog controls.
-    /// </summary>
-    /// <returns>
-    /// The scraper configuration selected by the user.
-    /// </returns>
-    private ScraperSettings GetScraperSettings()
-    {
-        return new ScraperSettings(
-            RegexTextBox.Text,
-            (int)GroupNumber.Value,
-            CaseSensitiveCheckBox.Checked,
-            SingleLineCheckBox.Checked,
-            MultiLineCheckBox.Checked);
-    }
-
-    public AdvancedRegexHtmlScraper()
-    {
-        InitializeComponent();
-    }
-
-    /// <summary>
-    /// Displays the list-building dialog and creates articles from matches found
-    /// in the supplied web locations.
+    /// Creates articles from regular expression matches found in the
+    /// supplied web locations.
     /// </summary>
     /// <param name="searchCriteria">
     /// The URLs or host names whose HTML content should be searched.
     /// </param>
     /// <returns>
-    /// A list of articles created from matching values, or an empty list when the
-    /// dialog is cancelled, no presenter is available, or no matches are found.
+    /// A list of articles created from matching values, or an empty list
+    /// when no valid configuration is available or no matches are found.
     /// </returns>
     public List<Article> MakeList(
         params string[] searchCriteria)
     {
         ArgumentNullException.ThrowIfNull(searchCriteria);
 
-        if (ShowDialogAsync is null)
-        {
-            return new List<Article>();
-        }
-
-        ScraperSettings? settings =
-            ShowDialogAsync(
-                    _settings)
-                .GetAwaiter()
-                .GetResult();
+        ScraperSettings? settings = Settings;
 
         if (settings is null)
         {
@@ -185,11 +147,7 @@ public partial class AdvancedRegexHtmlScraper : Form, IListProvider
         }
 
         Regex regex =
-            CreateRegex(
-                settings);
-
-        _settings =
-            settings;
+            CreateRegex(settings);
 
         return ScrapeArticles(
             searchCriteria,
@@ -265,12 +223,26 @@ public partial class AdvancedRegexHtmlScraper : Form, IListProvider
         return articles;
     }
 
+    /// <summary>
+    /// Normalizes selected HTML entities and formatting in extracted
+    /// article titles.
+    /// </summary>
+    /// <param name="title">
+    /// The article title extracted from the HTML content.
+    /// </param>
+    /// <returns>
+    /// The normalized article title.
+    /// </returns>
     private static string ModifyArticleName(string title)
     {
-        title = Regex.Replace(title, @"&#0?39;|&#146;|&amp;#0?39;|&amp;#146;|[`’]", "'");
+        title = Regex.Replace(
+            title,
+            @"&#0?39;|&#146;|&amp;#0?39;|&amp;#146;|[`’]",
+            "'");
 
         title = title.Replace(@"&amp;", "&");
         title = title.Replace(@"&quot;", @"""");
+
         return title.Replace("<br />", "");
     }
 
@@ -301,66 +273,5 @@ public partial class AdvancedRegexHtmlScraper : Form, IListProvider
     public virtual bool StripUrl
     {
         get { return false; }
-    }
-
-    private void cutToolStripMenuItem_Click(object sender, EventArgs e)
-    {
-        RegexTextBox.Cut();
-    }
-
-    private void copyToolStripMenuItem_Click(object sender, EventArgs e)
-    {
-        RegexTextBox.Copy();
-    }
-
-    private void pasteToolStripMenuItem_Click(object sender, EventArgs e)
-    {
-        RegexTextBox.Paste();
-    }
-
-    /// <summary>
-    /// Legacy Find and Replace regex testing has been retired.
-    /// </summary>
-    private void copyToRegexTesterToolStripMenuItem_Click(
-        object sender, EventArgs e)
-    {
-        // TODO: LEGACY-REMOVAL - Remove this handler when
-        // the legacy Find and Replace interface is retired.
-    }
-
-    private void AdvancedRegexHtmlScraper_FormClosing(
-        object sender,
-        FormClosingEventArgs e)
-    {
-        ScraperSettings settings =
-            GetScraperSettings();
-
-        try
-        {
-            _ = CreateRegex(
-                settings);
-
-            _settings =
-                settings;
-        }
-        catch (ArgumentException exception)
-        {
-            _settings = null;
-            e.Cancel = true;
-
-            MessageBox.Show(
-                exception.Message,
-                "Bad Regex");
-        }
-    }
-
-    private void OkButton_Click(object sender, EventArgs e)
-    {
-        Close();
-    }
-
-    private void CancelButton_Click(object sender, EventArgs e)
-    {
-        Close();
     }
 }

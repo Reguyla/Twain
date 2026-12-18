@@ -3,18 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using System.Threading.Tasks;
 using Twain.Core;
-using Twain.Core.Lists.Providers;
 using Twain.Core.Updates;
 using Twain.Core.Versioning;
 using Twain.UI.BotSettings;
 using Twain.UI.ErrorHandling;
-using Twain.UI.Lists.Providers;
 using Twain.UI.Settings;
 using Twain.UI.Shell;
 using Twain.UI.Splash;
-using Twain.UI.Templates;
 using Twain.UI.Themes;
 using Twain.UI.Views.Shell;
 
@@ -161,12 +157,6 @@ public partial class App : Application
                     message,
                     title);
 
-        AdvancedRegexHtmlScraper.ShowDialogAsync =
-            settings =>
-                ShowAdvancedRegexHtmlScraperDialogAsync(
-                    desktop,
-                    settings);
-
         splash.SetProgress(100, "Ready");
 
         shell.Show();
@@ -257,84 +247,5 @@ public partial class App : Application
         }
 
         Dispatcher.UIThread.Post(Show);
-    }
-
-    /// <summary>
-    /// Displays the Advanced Regex HTML Scraper dialog using Avalonia.
-    /// </summary>
-    /// <param name="desktop">
-    /// The active desktop application lifetime.
-    /// </param>
-    /// <param name="settings">
-    /// The current scraper settings, if any.
-    /// </param>
-    /// <returns>
-    /// The selected scraper settings, or <see langword="null"/> when the dialog
-    /// is cancelled or no visible owner window is available.
-    /// </returns>
-    private static Task<AdvancedRegexHtmlScraper.ScraperSettings?>
-        ShowAdvancedRegexHtmlScraperDialogAsync(
-            IClassicDesktopStyleApplicationLifetime desktop,
-            AdvancedRegexHtmlScraper.ScraperSettings? settings)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            return ShowAdvancedRegexHtmlScraperDialogOnUiThreadAsync(
-                desktop,
-                settings);
-        }
-
-        TaskCompletionSource<
-            AdvancedRegexHtmlScraper.ScraperSettings?> completion =
-            new(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-
-        Dispatcher.UIThread.Post(
-            async () =>
-            {
-                try
-                {
-                    AdvancedRegexHtmlScraper.ScraperSettings? result =
-                        await ShowAdvancedRegexHtmlScraperDialogOnUiThreadAsync(
-                            desktop,
-                            settings);
-
-                    completion.SetResult(
-                        result);
-                }
-                catch (Exception exception)
-                {
-                    completion.SetException(
-                        exception);
-                }
-            });
-
-        return completion.Task;
-    }
-
-    /// <summary>
-    /// Displays the Advanced Regex HTML Scraper dialog on the Avalonia UI thread.
-    /// </summary>
-    private static async Task<
-        AdvancedRegexHtmlScraper.ScraperSettings?>
-        ShowAdvancedRegexHtmlScraperDialogOnUiThreadAsync(
-            IClassicDesktopStyleApplicationLifetime desktop,
-            AdvancedRegexHtmlScraper.ScraperSettings? settings)
-    {
-        if (desktop.MainWindow is not { IsVisible: true } owner)
-        {
-            return null;
-        }
-
-        AdvancedRegexHtmlScraperWindow window =
-            new(settings);
-
-        bool accepted =
-            await window.ShowDialog<bool>(
-                owner);
-
-        return accepted
-            ? window.CreateSettings()
-            : null;
     }
 }

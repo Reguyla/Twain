@@ -39,6 +39,9 @@ public partial class MakeListControl : UserControl
 
             viewModel.ShowLevelNumberRequestedAsync =
                 ShowLevelNumberDialogAsync;
+
+            viewModel.ShowAdvancedRegexHtmlScraperRequestedAsync =
+                ShowAdvancedRegexHtmlScraperDialogAsync;
         }
     }
 
@@ -477,6 +480,38 @@ public partial class MakeListControl : UserControl
 
         return accepted
             ? dialog.Levels
+            : null;
+    }
+
+    /// <summary>
+    /// Displays the Advanced Regex HTML Scraper configuration dialog.
+    /// </summary>
+    /// <param name="settings">
+    /// The previously accepted scraper settings, if available.
+    /// </param>
+    /// <returns>
+    /// The selected scraper settings, or null when cancelled
+    /// or no owner window is available.
+    /// </returns>
+    private async Task<AdvancedRegexHtmlScraper.ScraperSettings?>
+        ShowAdvancedRegexHtmlScraperDialogAsync(
+            AdvancedRegexHtmlScraper.ScraperSettings? settings)
+    {
+        Window? owner = TopLevel.GetTopLevel(this) as Window;
+
+        if (owner is null)
+        {
+            return null;
+        }
+
+        AdvancedRegexHtmlScraperWindow dialog =
+            new(settings);
+
+        bool accepted =
+            await dialog.ShowDialog<bool>(owner);
+
+        return accepted
+            ? dialog.CreateSettings()
             : null;
     }
 

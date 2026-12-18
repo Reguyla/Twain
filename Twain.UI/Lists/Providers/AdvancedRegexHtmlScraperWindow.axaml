@@ -1,13 +1,12 @@
-
 <Window
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     x:Class="Twain.UI.Lists.Providers.AdvancedRegexHtmlScraperWindow"
     Title="Advanced Regex HTML Scraper"
     Width="500"
-    Height="260"
     MinWidth="440"
-    MinHeight="240"
+    MinHeight="320"
+    SizeToContent="Height"
     CanResize="True"
     WindowStartupLocation="CenterOwner"
     Background="{DynamicResource TwainApplicationBackgroundBrush}"
@@ -34,12 +33,14 @@
 
             <TextBox
                 x:Name="RegexTextBox"
-                HorizontalAlignment="Stretch" />
+                HorizontalAlignment="Stretch"
+                ToolTip.Tip="Regular expression to match against the HTML of the target website." />
 
             <Button
                 Classes="twain-command-button"
                 HorizontalAlignment="Left"
                 Content="Open in Regex Tester"
+                ToolTip.Tip="Open the current regular expression and its options in the Regex Tester."
                 Click="OpenRegexTesterButton_Click" />
 
         </StackPanel>
@@ -59,27 +60,32 @@
             Width="100"
             Minimum="0"
             Maximum="1000"
-            Increment="1" />
+            Value="0"
+            Increment="1"
+            ToolTip.Tip="Capture group to add to the article list. Use group 0 for the complete regular expression match." />
 
         <!-- Regex options -->
         <CheckBox
             x:Name="CaseSensitiveCheckBox"
             Grid.Row="2"
             Grid.Column="1"
-            Content="Case Sensitive" />
+            Content="Case Sensitive"
+            ToolTip.Tip="Enables case-sensitive matching." />
 
         <CheckBox
             x:Name="SingleLineCheckBox"
             Grid.Row="3"
             Grid.Column="1"
-            Content="SingleLine" />
+            Content="SingleLine"
+            ToolTip.Tip="Allows the dot (.) to match all characters, including newlines." />
 
         <CheckBox
             x:Name="MultiLineCheckBox"
             Grid.Row="4"
             Grid.Column="1"
             VerticalAlignment="Top"
-            Content="MultiLine" />
+            Content="MultiLine"
+            ToolTip.Tip="Allows ^ and $ to match the beginning and end of individual lines rather than only the entire input." />
 
         <!-- Validation message -->
         <TextBlock
@@ -100,11 +106,13 @@
             <Button
                 Classes="twain-primary-button"
                 Content="OK"
+                IsDefault="True"
                 Click="OkButton_Click" />
 
             <Button
                 Classes="twain-command-button"
                 Content="Cancel"
+                IsCancel="True"
                 Click="CancelButton_Click" />
 
         </StackPanel>
