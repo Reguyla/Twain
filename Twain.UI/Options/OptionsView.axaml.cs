@@ -122,7 +122,8 @@ public partial class OptionsView : UserControl
     }
 
     /// <summary>
-    /// Opens the find and replace configuration window.
+    /// Opens the find and replace configuration dialog
+    /// using an independent working copy of the active settings.
     /// </summary>
     /// <param name="sender">
     /// The object that raised the event.
@@ -134,21 +135,49 @@ public partial class OptionsView : UserControl
         object? sender,
         RoutedEventArgs e)
     {
-        if (DataContext is not OptionsViewModel viewModel)
+        if (DataContext is not OptionsViewModel viewModel ||
+            TopLevel.GetTopLevel(this) is not Window owner)
         {
             return;
         }
+
+        FindReplaceViewModel activeSettings =
+            viewModel.FindReplace;
+
+        // Create an independent working copy of the configuration.
+        FindReplaceViewModel workingSettings = new()
+        {
+            IgnoreLinks = activeSettings.IgnoreLinks,
+            IgnoreMore = activeSettings.IgnoreMore,
+            AppendToSummary = activeSettings.AppendToSummary
+        };
+
+        workingSettings.LoadRows(
+            activeSettings.GetRows());
 
         FindReplaceWindow window =
-            new(viewModel.FindReplace);
+            new(workingSettings);
 
-        if (TopLevel.GetTopLevel(this) is Window owner)
+        bool accepted =
+            await window.ShowDialog<bool>(owner);
+
+        if (!accepted)
         {
-            await window.ShowDialog(owner);
             return;
         }
 
-        window.Show();
+        // Apply the configuration only after explicit acceptance.
+        activeSettings.LoadRows(
+            workingSettings.GetRows());
+
+        activeSettings.IgnoreLinks =
+            workingSettings.IgnoreLinks;
+
+        activeSettings.IgnoreMore =
+            workingSettings.IgnoreMore;
+
+        activeSettings.AppendToSummary =
+            workingSettings.AppendToSummary;
     }
 
     /// <summary>

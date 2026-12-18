@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace Twain.UI.FindReplace;
 
@@ -8,7 +9,8 @@ namespace Twain.UI.FindReplace;
 public partial class FindReplaceWindow : Window
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="FindReplaceWindow"/> class.
+    /// Initializes a new instance of the
+    /// <see cref="FindReplaceWindow"/> class.
     /// </summary>
     public FindReplaceWindow()
         : this(new FindReplaceViewModel())
@@ -16,11 +18,12 @@ public partial class FindReplaceWindow : Window
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="FindReplaceWindow"/> class
+    /// Initializes a new instance of the
+    /// <see cref="FindReplaceWindow"/> class
     /// using the supplied view model.
     /// </summary>
     /// <param name="viewModel">
-    /// The view model used by the window.
+    /// The working view model used by the window.
     /// </param>
     public FindReplaceWindow(
         FindReplaceViewModel viewModel)
@@ -30,5 +33,32 @@ public partial class FindReplaceWindow : Window
         InitializeComponent();
 
         DataContext = viewModel;
+    }
+
+    /// <summary>
+    /// Commits any active rule edit and accepts the
+    /// configured find and replace rules.
+    /// </summary>
+    private void OkButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (!ReplacementRulesGrid.CommitEdit())
+        {
+            return;
+        }
+
+        Close(true);
+    }
+
+    /// <summary>
+    /// Dismisses the window without accepting changes
+    /// to the find and replace configuration.
+    /// </summary>
+    private void CancelButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        Close(false);
     }
 }

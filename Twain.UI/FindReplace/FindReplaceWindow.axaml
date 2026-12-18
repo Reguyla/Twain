@@ -66,6 +66,7 @@
 
         <!-- Replacement rules -->
         <DataGrid
+            x:Name="ReplacementRulesGrid"
             Grid.Row="3"
             Classes="twain-datagrid"
             ItemsSource="{ReflectionBinding Rows}"
@@ -254,13 +255,16 @@
                 Orientation="Horizontal"
                 Spacing="{DynamicResource TwainSpacingSmall}">
 
-                <Button
-                    Classes="twain-command-button"
-                    Content="Cancel" />
+            <Button
+                Classes="twain-command-button"
+                Content="Cancel"
+                IsCancel="True"
+                Click="CancelButton_Click" />
 
-                <Button
-                    Classes="twain-primary-button"
-                    Content="OK" />
+            <Button
+                Classes="twain-primary-button"
+                Content="OK"
+                Click="OkButton_Click" />
 
             </StackPanel>
 
