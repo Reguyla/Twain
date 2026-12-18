@@ -399,8 +399,9 @@ public class InTemplateRuleTests
     }
 
     /// <summary>
-    /// Executes an in-template rule using the existing legacy
-    /// rule hierarchy.
+    /// Executes an in-template rule using both the legacy
+    /// and UI-independent execution paths and verifies that
+    /// their results are identical.
     /// </summary>
     /// <param name="rule">
     /// The parent rule to execute.
@@ -419,6 +420,8 @@ public class InTemplateRuleTests
         string text,
         params IRule[] children)
     {
+        rule.Children = new List<IRule>(children);
+
         TreeNode node = new()
         {
             Tag = rule
@@ -433,10 +436,18 @@ public class InTemplateRuleTests
                 });
         }
 
-        return rule.Apply(
-            node,
-            text,
-            "Example");
+        string legacyResult =
+            rule.Apply(node, text, "Example");
+
+        string independentResult =
+            rule.Apply(text, "Example");
+
+        Assert.That(
+            independentResult,
+            Is.EqualTo(legacyResult),
+            "UI-independent execution differs from legacy execution.");
+
+        return independentResult;
     }
 
     /// <summary>
@@ -485,5 +496,27 @@ public class InTemplateRuleTests
         string result = ApplyRule(rule, input);
 
         Assert.That(result, Is.EqualTo(expected));
+    }
+
+    /// <summary>
+    /// Verifies that UI-independent execution supports rules
+    /// without an initialized child-rule collection.
+    /// </summary>
+    [Test]
+    public void Apply_NullChildren_RenamesMatchingTemplate()
+    {
+        InTemplateRule rule = CreateRule();
+
+        rule.Children = null;
+
+        const string input =
+            "{{Example|name=value}}";
+
+        const string expected =
+            "{{Replacement|name=value}}";
+
+        Assert.That(
+            rule.Apply(input, "Example"),
+            Is.EqualTo(expected));
     }
 }
