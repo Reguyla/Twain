@@ -224,24 +224,6 @@ public class FaRPrefs
     {
     }
 
-    /// <summary>
-    /// Fill the object with settings from UI
-    /// </summary>
-    public FaRPrefs(Parse.FindandReplace findAndReplace,
-        ReplaceSpecial.ReplaceSpecial replaceSpecial, TemplateSubstitutionProcessor substTemplates)
-    {
-        IgnoreSomeText = findAndReplace.IgnoreLinks;
-        IgnoreMoreText = findAndReplace.IgnoreMore;
-        Replacements = findAndReplace.GetList();
-        AdvancedReps = replaceSpecial.GetRules();
-        AppendSummary = findAndReplace.AppendToSummary;
-
-        SubstTemplates = substTemplates.TemplateList;
-        IncludeComments = substTemplates.IncludeComments;
-        ExpandRecursively = substTemplates.ExpandRecursively;
-        IgnoreUnformatted = substTemplates.IgnoreUnformatted;
-    }
-
     public bool Enabled = false;
     public bool IgnoreSomeText = false;
     public bool IgnoreMoreText = false;
