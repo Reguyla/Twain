@@ -8,9 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Update="Controls\TypoStatsControl.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Update="Logging\.cs">
       <SubType>Component</SubType>
     </Compile>

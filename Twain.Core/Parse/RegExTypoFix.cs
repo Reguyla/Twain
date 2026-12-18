@@ -19,7 +19,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 using System.Threading;
 using Twain.Core.Background;
-using Twain.Core.Controls;
 
 namespace Twain.Core.Parse;
 
@@ -702,8 +701,6 @@ public class TypoStat
 {
     public readonly string Find, Replace;
     public int Total, SelfMatches, FalsePositives;
-
-    public TypoStatsListViewItem ListViewItem;
 
     public TypoStat(KeyValuePair<Regex, string> typo)
         : this(typo.Key.ToString(), typo.Value)
