@@ -427,4 +427,188 @@ public class OptionsPreferencesMapperTests
             replacements[0].Find,
             Is.EqualTo("valid"));
     }
+
+    /// <summary>
+    /// Verifies that Find and Replace configuration survives
+    /// XML serialization, deserialization, and view model restoration.
+    /// </summary>
+    [Test]
+    public void XmlRoundTrip_PreservesFindReplaceConfiguration()
+    {
+        string file = Path.Combine(
+            Path.GetTempPath(),
+            $"TwainSettings-{Guid.NewGuid():N}.xml");
+
+        try
+        {
+            UserPrefs original = new();
+
+            original.FindAndReplace.Enabled = true;
+            original.FindAndReplace.IgnoreSomeText = true;
+            original.FindAndReplace.IgnoreMoreText = true;
+            original.FindAndReplace.AppendSummary = false;
+
+            original.FindAndReplace.Replacements =
+            [
+                new Replacement(
+                @"\[\[Example]]",
+                "Replacement",
+                false,
+                true,
+                false,
+                false,
+                RegexOptions.None,
+                "Literal wikilink"),
+
+            new Replacement(
+                @"(foo|bar)\s+",
+                "$1",
+                true,
+                false,
+                true,
+                true,
+                RegexOptions.IgnoreCase |
+                RegexOptions.Multiline |
+                RegexOptions.Singleline,
+                "Disabled regex rule"),
+
+            new Replacement(
+                "remove",
+                string.Empty,
+                false,
+                true,
+                true,
+                false,
+                RegexOptions.None,
+                "Removal rule"),
+
+            new Replacement(
+                "newline",
+                @"first\nsecond",
+                false,
+                true,
+                false,
+                false,
+                RegexOptions.None,
+                "Escaped newline"),
+
+            new Replacement(
+                "multiline",
+                "first\r\nsecond",
+                false,
+                true,
+                false,
+                false,
+                RegexOptions.None,
+                "Actual newline")
+            ];
+
+            // Save the original configuration to XML.
+            UserPrefs.SavePrefs(original, file);
+
+            // Restore the configuration from XML.
+            UserPrefs loaded = UserPrefs.LoadPrefs(file);
+
+            // Restore the Avalonia editing options.
+            OptionsViewModel options = new();
+
+            OptionsPreferencesMapper.Load(
+                loaded,
+                options);
+
+            // Export the restored editing options.
+            UserPrefs restored = new();
+
+            OptionsPreferencesMapper.Save(
+                options,
+                restored);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    restored.FindAndReplace.Enabled,
+                    Is.True);
+
+                Assert.That(
+                    restored.FindAndReplace.IgnoreSomeText,
+                    Is.True);
+
+                Assert.That(
+                    restored.FindAndReplace.IgnoreMoreText,
+                    Is.True);
+
+                Assert.That(
+                    restored.FindAndReplace.AppendSummary,
+                    Is.False);
+            });
+
+            var expectedRules =
+                original.FindAndReplace.Replacements;
+
+            var actualRules =
+                restored.FindAndReplace.Replacements;
+
+            Assert.That(
+                actualRules,
+                Has.Count.EqualTo(expectedRules.Count));
+
+            for (int index = 0;
+                 index < expectedRules.Count;
+                 index++)
+            {
+                Replacement expected = expectedRules[index];
+                Replacement actual = actualRules[index];
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        actual.Find,
+                        Is.EqualTo(expected.Find),
+                        $"Rule {index}: Find");
+
+                    Assert.That(
+                        actual.Replace,
+                        Is.EqualTo(expected.Replace),
+                        $"Rule {index}: Replace");
+
+                    Assert.That(
+                        actual.IsRegex,
+                        Is.EqualTo(expected.IsRegex),
+                        $"Rule {index}: IsRegex");
+
+                    Assert.That(
+                        actual.Enabled,
+                        Is.EqualTo(expected.Enabled),
+                        $"Rule {index}: Enabled");
+
+                    Assert.That(
+                        actual.Minor,
+                        Is.EqualTo(expected.Minor),
+                        $"Rule {index}: Minor");
+
+                    Assert.That(
+                        actual.BeforeOrAfter,
+                        Is.EqualTo(expected.BeforeOrAfter),
+                        $"Rule {index}: BeforeOrAfter");
+
+                    Assert.That(
+                        actual.RegularExpressionOptions,
+                        Is.EqualTo(expected.RegularExpressionOptions),
+                        $"Rule {index}: Regex options");
+
+                    Assert.That(
+                        actual.Comment,
+                        Is.EqualTo(expected.Comment),
+                        $"Rule {index}: Comment");
+                });
+            }
+        }
+        finally
+        {
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+        }
+    }
 }
