@@ -24,7 +24,7 @@ public class MainProcessTests
     /// </summary>
     private sealed class ProcessingTestContext : IDisposable
     {
-        private readonly FindandReplace _findAndReplace = new();
+        private readonly FindReplaceProcessor _findAndReplace = new();
 
         private readonly Twain.Core.Parse.TemplateSubstitutionProcessor
             _substTemplates = new();
@@ -152,12 +152,11 @@ public class MainProcessTests
 
         /// <summary>
         /// Releases the cancellation source and remaining legacy
-        /// Windows Forms processing dependencies.
+        /// Windows Forms processing dependency.
         /// </summary>
         public void Dispose()
         {
             _replaceSpecial.Dispose();
-            _findAndReplace.Dispose();
 
             Cancellation.Dispose();
         }

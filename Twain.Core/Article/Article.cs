@@ -1240,7 +1240,7 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     /// Performs skip checks for find & replace
     /// </summary>
     /// <param name="findAndReplace"></param>
-    public void DoFaRSkips(FindandReplace findAndReplace)
+    public void DoFaRSkips(FindReplaceProcessor findAndReplace)
     {
         if (_before == FaRChange.MajorChange || _after == FaRChange.MajorChange)
         {
@@ -1327,7 +1327,7 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     /// <param name="skipIfNoChange">True if the article should be skipped if no changes are made</param>
     /// <param name="skipIfOnlyMinorChange"></param>
     /// <param name="onlyApplyAfter">False if "before", true if "after"</param>
-    public void PerformFindAndReplace(FindandReplace findAndReplace, TemplateSubstitutionProcessor substTemplates,
+    public void PerformFindAndReplace(FindReplaceProcessor findAndReplace, TemplateSubstitutionProcessor substTemplates,
                                           ReplaceSpecial.ReplaceSpecial replaceSpecial, bool skipIfNoChange, bool skipIfOnlyMinorChange, bool onlyApplyAfter)
     {
         // return if no find&replace rules enabled

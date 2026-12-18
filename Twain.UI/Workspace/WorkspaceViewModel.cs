@@ -418,9 +418,6 @@ public partial class WorkspaceViewModel : ObservableObject
 
     private readonly List<string> _noRetf = new();
 
-    private readonly FindandReplace _findAndReplace =
-        new();
-
     private readonly Twain.Core.ReplaceSpecial.ReplaceSpecial
         _replaceSpecial = new();
 
@@ -1579,20 +1576,31 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Captures the configured dependencies used by the Core article-processing
-    /// pipeline.
+    /// Captures the configured dependencies used by the Core
+    /// article-processing pipeline.
     /// </summary>
     /// <returns>
-    /// The dependencies associated with the current workspace processing state.
+    /// The dependencies associated with the current workspace
+    /// processing state.
     /// </returns>
     private MainProcessDependencies CreateMainProcessDependencies()
     {
+        FindReplaceProcessor findAndReplace = new()
+        {
+            IgnoreLinks = Options.FindReplace.IgnoreLinks,
+            IgnoreMore = Options.FindReplace.IgnoreMore,
+            AppendToSummary = Options.FindReplace.AppendToSummary
+        };
+
+        findAndReplace.LoadReplacements(
+            Options.FindReplace.GetReplacements());
+
         return new MainProcessDependencies
         {
             Skip = Options,
             RemoveText = _removeText,
             NoParse = _noParse,
-            FindAndReplace = _findAndReplace,
+            FindAndReplace = findAndReplace,
             SubstTemplates = Options.TemplateSubstitution,
             ReplaceSpecial = _replaceSpecial,
             RegexTypos = _regexTypos?.TyposLoaded == true

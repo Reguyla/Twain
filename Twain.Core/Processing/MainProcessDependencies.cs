@@ -29,7 +29,7 @@ public sealed class MainProcessDependencies
     /// <summary>
     /// Gets or initializes the configured find-and-replace processor.
     /// </summary>
-    public required FindandReplace FindAndReplace { get; init; }
+    public required FindReplaceProcessor FindAndReplace { get; init; }
 
     /// <summary>
     /// Gets or initializes the configured template-substitution processor.
