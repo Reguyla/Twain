@@ -15,7 +15,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 using System.Collections;
-using System.Windows.Forms;
 
 namespace Twain.Core;
 
@@ -627,25 +626,38 @@ table.diff td div {
 "; }
     }
 
-    private static string CustomStyles;
-
     /// <summary>
-    /// Returns style header, from style.css file if present, else default style
+    /// Returns the HTML style header and interactive diff script,
+    /// using a custom stylesheet when one is available.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>
+    /// The HTML containing the stylesheet and diff interaction script.
+    /// </returns>
+    /// <remarks>
+    /// Custom styles are loaded from a style.css file located
+    /// in the application's base directory.
+    ///
+    /// The default stylesheet is used when no custom stylesheet
+    /// is available or the custom stylesheet cannot be read.
+    /// </remarks>
     public static string DiffHead()
     {
         string styles = DefaultStyles;
 
+        string customStylesPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "style.css");
+
         if (!string.IsNullOrEmpty(CustomStyles))
+        {
             styles = CustomStyles;
-        else if (File.Exists(Path.Combine(Application.StartupPath, "style.css")) && CustomStyles == null)
+        }
+        else if (CustomStyles is null &&
+                 File.Exists(customStylesPath))
         {
             try
             {
-                StreamReader reader = File.OpenText(Path.Combine(Application.StartupPath, "style.css"));
-                CustomStyles = reader.ReadToEnd();
-                reader.Close();
+                CustomStyles = File.ReadAllText(customStylesPath);
                 styles = CustomStyles;
             }
             catch
@@ -654,9 +666,25 @@ table.diff td div {
             }
         }
 
-        return "<style type='text/css'>" + styles + "</style>" + WebView2Script;
+        return "<style type='text/css'>" +
+               styles +
+               "</style>" +
+               WebView2Script;
     }
 
+    /// <summary>
+    /// Stores the cached custom diff stylesheet.
+    /// </summary>
+    /// <remarks>
+    /// A null value indicates that custom styles have not
+    /// yet been loaded or that the cache has been reset.
+    /// </remarks>
+    private static string? CustomStyles;
+
+    /// <summary>
+    /// Clears the cached custom diff stylesheet so that it
+    /// can be reloaded during the next diff rendering operation.
+    /// </summary>
     public static void ResetCustomStyles()
     {
         CustomStyles = null;
