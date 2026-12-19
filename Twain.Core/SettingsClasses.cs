@@ -26,7 +26,6 @@ How to enable a new setting:
  * Add code to read the deserialised value in UserSettings.cs:LoadPrefs
 */
 
-using System.Windows.Forms;
 using System.Xml;
 using System.Xml.Serialization;
 using Twain.Core.GeneralFixes;
@@ -51,34 +50,6 @@ public class UserPrefs
         Special = new SpecialFilterPrefs();
         Tool = new ToolsPrefs();
         ExternalProgram = new ExternalProgramPrefs();
-    }
-
-    // the public constructors are used to create an object with settings from the UI
-    public UserPrefs(FaRPrefs mFaRPrefs, EditPrefs mEditprefs, ListPrefs mList, SkipPrefs mSkipOptions,
-        GeneralPrefs mGeneral, DabPrefs mDisambiguation, ModulePrefs mModule, ExternalProgramPrefs mExternalProgram, SpecialFilterPrefs mSpecial, ToolsPrefs mTool,
-        Dictionary<string, Plugin.IAWBPlugin> plugins)
-    {
-        LanguageCode = Variables.LangCode;
-        Project = Variables.Project;
-        CustomProject = Variables.CustomProject;
-        Protocol = Variables.Protocol;
-
-        FindAndReplace = mFaRPrefs;
-        Editprefs = mEditprefs;
-        List = mList;
-        SkipOptions = mSkipOptions;
-        General = mGeneral;
-        Disambiguation = mDisambiguation;
-        Module = mModule;
-        ExternalProgram = mExternalProgram;
-        Special = mSpecial;
-
-        Tool = mTool;
-
-        foreach (KeyValuePair<string, Plugin.IAWBPlugin> a in plugins)
-        {
-            Plugin.Add(new PluginPrefs(a.Key, a.Value.SaveSettings()));
-        }
     }
 
     [XmlAttribute("xml:space")]
@@ -388,12 +359,6 @@ public class GeneralPrefs
     internal GeneralPrefs()
     {
         AutoSaveEdit = new EditBoxAutoSavePrefs();
-    }
-
-    public GeneralPrefs(ComboBox.ObjectCollection mSummaries)
-    {
-        foreach (object s in mSummaries)
-            Summaries.Add(s.ToString());
     }
 
     /// <summary>
