@@ -24,6 +24,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Twain.Core.API;
 using Twain.Core.API.Authentication;
+using Twain.Core.Configuration;
 using Twain.Core.Editing;
 using Twain.Core.Parse;
 using Twain.Core.Versioning;
@@ -245,13 +246,18 @@ public class Session
     /// configuration.
     /// </summary>
     public string ConfigJSONText { get; set; }
+    #endregion
 
     /// <summary>
-    /// Gets the raw JSON text retrieved from the global version-check page.
+    /// Provides the shared global wiki configuration used
+    /// by editing sessions.
     /// </summary>
-    public string VersionCheckPage { get; private set; }
-
-    #endregion
+    /// <remarks>
+    /// Shared across sessions to avoid repeatedly downloading
+    /// the same global configuration when switching projects.
+    /// </remarks>
+    private static readonly GlobalWikiConfigurationProvider
+        GlobalConfigurationProvider = new();
 
     private readonly Control? _parentControl;
 
@@ -667,55 +673,6 @@ public class Session
         ApplicationVersionInfo.ReleaseVersion;
 
     /// <summary>
-    /// Gets the legacy URL for the current wiki's Twain configuration page.
-    /// </summary>
-    /// <remarks>
-    /// New configuration loading uses the wiki's actual project namespace.
-    /// This property is retained for compatibility with existing callers.
-    /// </remarks>
-    // TODO: Determine whether external callers still require this property.
-    // If not, remove it when legacy Project: assumptions are eliminated.
-    public static string ConfigUrl
-    {
-        get
-        {
-            return Variables.URLIndex +
-                   "?title=Project:AutoWikiBrowser/Config&action=raw";
-        }
-    }
-
-    /// <summary>
-    /// Determines whether the global version result marks the current Twain
-    /// version as disabled.
-    /// </summary>
-    /// <param name="versionStatus">
-    /// The version status flags returned by the updater.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the disabled flag is set; otherwise,
-    /// <see langword="false"/>.
-    /// </returns>
-    private static bool IsPublicAwbVersionDisabled(
-        Updater.TwainEnabledStatus versionStatus)
-    {
-        return (versionStatus & Updater.TwainEnabledStatus.Disabled) ==
-               Updater.TwainEnabledStatus.Disabled;
-    }
-
-    /// <summary>
-    /// Determines whether the legacy public Twain version gate should prevent
-    /// the current application from continuing.
-    /// </summary>
-    /// <returns>
-    /// <see langword="true"/> when the public Twain version gate should be
-    /// enforced; otherwise, <see langword="false"/>.
-    /// </returns>
-    private static bool ShouldEnforcePublicAwbVersionGate()
-    {
-        return false;
-    }
-
-    /// <summary>
     /// Attempts to parse JSON text as an object using a bounded maximum depth and
     /// reports malformed or missing content through the debug log.
     /// </summary>
@@ -1007,27 +964,26 @@ public class Session
         return true;
     }
 
-    // TODO(Twain Policy): Replace the dependency on Updater.GlobalVersionPage with
-    // a structured version-policy result supplied by the future per-wiki Twain
-    // compatibility and policy service. This helper currently reparses the raw
-    // global Wikipedia VersionJSON downloaded by the legacy version check.
     /// <summary>
-    /// Validates and parses the downloaded global version metadata.
+    /// Retrieves and parses the shared global wiki configuration.
     /// </summary>
     /// <param name="versionJson">
-    /// Contains the parsed version metadata when successful.
+    /// Contains the parsed global configuration when successful.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when the metadata was parsed successfully;
-    /// otherwise, <see langword="false"/>.
+    /// <see langword="true"/> when valid global configuration
+    /// is available; otherwise, <see langword="false"/>.
     /// </returns>
+    /// <remarks>
+    /// The legacy AWB global configuration remains the policy
+    /// source until a dedicated Twain policy service is available.
+    /// </remarks>
     private static bool TryLoadGlobalVersionJson(
         [NotNullWhen(true)] out JsonObject? versionJson)
     {
-        return TryParseJsonObject(
-            Updater.GlobalVersionPage,
-            "The global version page",
-            out versionJson);
+        return GlobalConfigurationProvider.TryLoadConfiguration(
+                   out versionJson) &&
+               versionJson is not null;
     }
 
     /// <summary>
@@ -1225,31 +1181,6 @@ public class Session
 
             Site = new SiteInfo(Editor.SynchronousEditor);
             ApplySiteInformation();
-
-            // TODO: Move update/version-policy checks out of Session when the
-            // legacy updater is replaced.
-            if (Updater.Result == Updater.TwainEnabledStatus.None)
-            {
-                Updater.CheckForUpdates();
-            }
-
-            Updater.WaitForCompletion();
-
-            Updater.TwainEnabledStatus versionStatus = Updater.Result;
-            VersionCheckPage = Updater.GlobalVersionPage;
-
-            if (IsPublicAwbVersionDisabled(versionStatus) &&
-                ShouldEnforcePublicAwbVersionGate())
-            {
-                return WikiStatusResult.OldVersion;
-            }
-
-            CheckPageJSONText = LoadCheckPageJson();
-
-            if (!User.IsLoggedIn)
-            {
-                return WikiStatusResult.NotLoggedIn;
-            }
 
             // MediaWiki no longer exposes the legacy "writeapi" user right.
             // Editing permission is validated through normal API responses.
