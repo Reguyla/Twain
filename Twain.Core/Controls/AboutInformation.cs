@@ -8,46 +8,26 @@ namespace Twain.Core.Controls;
 public static class AboutInformation
 {
     /// <summary>
-    /// Gets the GPL notice used by Twain and legacy AutoWikiBrowser components.
-    /// </summary>
-    public static string GPLNotice =>
-        Resources.GPL;
-
-    /// <summary>
-    /// Gets the description associated with the specified assembly.
-    /// </summary>
-    public static string AssemblyDescription(Assembly assembly)
-    {
-        ArgumentNullException.ThrowIfNull(assembly);
-
-        AssemblyDescriptionAttribute? attribute =
-            assembly.GetCustomAttribute<AssemblyDescriptionAttribute>();
-
-        return attribute?.Description ?? string.Empty;
-    }
-
-    /// <summary>
-    /// Gets the copyright notice associated with the specified assembly.
-    /// </summary>
-    public static string AssemblyCopyright(Assembly assembly)
-    {
-        ArgumentNullException.ThrowIfNull(assembly);
-
-        AssemblyCopyrightAttribute? attribute =
-            assembly.GetCustomAttribute<AssemblyCopyrightAttribute>();
-
-        return attribute?.Copyright ?? string.Empty;
-    }
-
-    /// <summary>
     /// Builds the detailed information displayed by About dialogs.
     /// </summary>
+    /// <param name="assembly">
+    /// The assembly whose description is included.
+    /// </param>
+    /// <returns>
+    /// The assembly description and GPL licensing notice.
+    /// </returns>
     public static string GetDetailedMessage(Assembly assembly)
     {
+        ArgumentNullException.ThrowIfNull(assembly);
+
+        string description =
+            assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()
+                ?.Description ?? string.Empty;
+
         return
-            AssemblyDescription(assembly) +
+            description +
             Environment.NewLine +
             Environment.NewLine +
-            GPLNotice;
+            Resources.GPL;
     }
 }
