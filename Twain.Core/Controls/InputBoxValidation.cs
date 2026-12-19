@@ -1,22 +1,6 @@
 ﻿namespace Twain.Core.Controls;
 
 /// <summary>
-/// Stores the result of an input-box operation.
-/// </summary>
-public class InputBoxResult
-{
-    /// <summary>
-    /// Indicates whether the input was accepted.
-    /// </summary>
-    public bool OK;
-
-    /// <summary>
-    /// Contains the text entered by the user.
-    /// </summary>
-    public string Text;
-}
-
-/// <summary>
 /// Provides data for input-box validation.
 /// </summary>
 public class InputBoxValidatingArgs : EventArgs

@@ -23,6 +23,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Forms;
 using Twain.Core.API;
+using Twain.Core.API.Authentication;
 using Twain.Core.Editing;
 using Twain.Core.Parse;
 using Twain.Core.Versioning;
@@ -254,6 +255,28 @@ public class Session
 
     private readonly Control? _parentControl;
 
+    private IAuthenticationCodeProvider? _authenticationCodeProvider;
+
+    /// <summary>
+    /// Gets or sets the authentication-code provider used by
+    /// the current and subsequently created API editors.
+    /// </summary>
+    public IAuthenticationCodeProvider? AuthenticationCodeProvider
+    {
+        get => _authenticationCodeProvider;
+
+        set
+        {
+            _authenticationCodeProvider = value;
+
+            if (Editor is not null)
+            {
+                Editor.SynchronousEditor.AuthenticationCodeProvider =
+                    value;
+            }
+        }
+    }
+
     /// <summary>
     /// Initializes a new editing session without a WinForms parent control.
     /// </summary>
@@ -323,6 +346,9 @@ public class Session
             _parentControl is null
                 ? new AsyncApiEdit(wikiUrl)
                 : new AsyncApiEdit(wikiUrl, _parentControl);
+
+        edit.SynchronousEditor.AuthenticationCodeProvider =
+            _authenticationCodeProvider;
 
         edit.NewMessageThrows = false;
 

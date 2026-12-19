@@ -19,9 +19,9 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Xml;
+using Twain.Core.API.Authentication;
 using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
-using Twain.Core.Controls;
 using Twain.Core.Versioning;
 
 namespace Twain.Core.API;
@@ -69,6 +69,20 @@ public class ApiEdit : IApiEdit
     public ApiEdit(string url)
         : this(url, false)
     {
+    }
+
+    /// <summary>
+    /// Gets or sets the provider used to request verification codes
+    /// during authentication.
+    /// </summary>
+    /// <remarks>
+    /// The provider allows authentication to request user input
+    /// independently of the application's user interface framework.
+    /// </remarks>
+    public IAuthenticationCodeProvider? AuthenticationCodeProvider
+    {
+        get;
+        set;
     }
 
     // TODO (MediaWiki Compatibility):
@@ -1787,15 +1801,12 @@ public class ApiEdit : IApiEdit
         Match emailMatch,
         Dictionary<string, string> postparams)
     {
-        // The complete server message is too long for InputBox. Continue using
-        // the email-address text extracted from the message.
-        InputBoxResult coderesult = InputBox.Show(
-            $"Enter the code sent to your email {emailMatch.Value}.",
-            "Enter One-Time-Code",
-            string.Empty,
-            ClientLoginValidator);
+        // Continue using the email-address text extracted from
+        // the authentication response.
+        string? code =
+            RequestEmailAuthenticationCode(emailMatch.Value);
 
-        if (!coderesult.OK)
+        if (code is null)
             throw new LoginException(this, "Login cancelled");
 
         postparams.Add("logintoken", token);
@@ -1808,7 +1819,7 @@ public class ApiEdit : IApiEdit
             {
                 { "action", "clientlogin" },
                 { "logincontinue", "1" },
-                { "token", coderesult.Text }
+                { "token", code }
             },
             postparams);
 
@@ -1833,26 +1844,77 @@ public class ApiEdit : IApiEdit
         new(@"^\d{6}$", RegexOptions.Compiled);
 
     /// <summary>
-    /// Validates the one-time code entered during client login.
+    /// Validates a one-time code entered during client login.
     /// </summary>
-    /// <param name="sender">
-    /// The control that raised the validation event.
+    /// <param name="code">
+    /// The verification code to validate.
     /// </param>
-    /// <param name="e">
-    /// Contains the entered text and allows the validation to be canceled.
-    /// </param>
-    /// <remarks>
-    /// The one-time code must consist of exactly six numeric digits.
-    /// </remarks>
-    private static void ClientLoginValidator(
-        object sender,
-        InputBoxValidatingArgs e)
+    /// <returns>
+    /// A validation error message if the code is invalid;
+    /// otherwise, null.
+    /// </returns>
+    private static string? ValidateClientLoginCode(string? code)
     {
-        if (e.Text == null || !ClientLoginCodeRegex.IsMatch(e.Text))
-        {
-            e.Cancel = true;
-            e.Message = "Code must be six digits";
-        }
+        if (code is null || !ClientLoginCodeRegex.IsMatch(code))
+            return "Code must be six digits";
+
+        return null;
+    }
+
+    /// <summary>
+    /// Requests and validates an email authentication verification code
+    /// using the configured authentication-code provider.
+    /// </summary>
+    /// <param name="emailAddress">
+    /// The email-address text supplied by the authentication response.
+    /// </param>
+    /// <returns>
+    /// The validated authentication code, or <see langword="null"/>
+    /// when the user cancels the request.
+    /// </returns>
+    /// <exception cref="LoginException">
+    /// Thrown when the provider returns an invalid verification code.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// Thrown when the authentication operation is cancelled.
+    /// </exception>
+    internal string? RequestEmailAuthenticationCode(
+        string emailAddress)
+    {
+        AuthenticationCodeRequest request = new(
+            $"Enter the code sent to your email {emailAddress}.",
+            "Enter One-Time-Code",
+            string.Empty,
+            ValidateClientLoginCode);
+
+        CancellationToken cancellationToken =
+            GetActiveCancellationToken();
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IAuthenticationCodeProvider provider =
+            AuthenticationCodeProvider ??
+            throw new LoginException(
+                this,
+                "Email authentication requires an authentication-code provider.");
+
+        string? code = provider
+            .RequestCodeAsync(request, cancellationToken)
+            .GetAwaiter()
+            .GetResult();
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (code is null)
+            return null;
+
+        string? validationError =
+            ValidateClientLoginCode(code);
+
+        if (validationError is not null)
+            throw new LoginException(this, validationError);
+
+        return code;
     }
 
     // TODO (Token Modernization):

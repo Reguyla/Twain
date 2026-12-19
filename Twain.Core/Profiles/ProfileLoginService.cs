@@ -37,64 +37,6 @@ public static class ProfileLoginService
         string Title = "");
 
     /// <summary>
-    /// Attempts to log in to the specified session.
-    /// </summary>
-    /// <param name="session">
-    /// The wiki session to authenticate.
-    /// </param>
-    /// <param name="username">
-    /// The username to use for authentication.
-    /// </param>
-    /// <param name="password">
-    /// The password to use for authentication.
-    /// </param>
-    /// <param name="loginDomain">
-    /// The optional login domain.
-    /// </param>
-    /// <returns>The result of the login attempt.</returns>
-    public static LoginResult Login(
-        Session session,
-        string username,
-        string password,
-        string loginDomain)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-
-        if (session.IsBusy)
-        {
-            return new LoginResult(
-                LoginStatus.SessionBusy,
-                "Cannot log in because the session is busy.\r\n\r\n" +
-                "Please wait for the current page-saving operation to complete.",
-                "Session busy");
-        }
-
-        try
-        {
-            session.Editor.SynchronousEditor.Login(
-                username,
-                password,
-                loginDomain);
-
-            return new LoginResult(LoginStatus.Success);
-        }
-        catch (UriChangedException ex)
-        {
-            return new LoginResult(
-                LoginStatus.UriChanged,
-                ex.Message,
-                ex.Header);
-        }
-        catch (LoginException ex)
-        {
-            return new LoginResult(
-                LoginStatus.LoginFailed,
-                ex.Message,
-                "Login failed");
-        }
-    }
-
-    /// <summary>
     /// Asynchronously attempts to log in to the specified session.
     /// </summary>
     /// <param name="session">

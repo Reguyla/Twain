@@ -8,6 +8,7 @@ using Twain.Core;
 using Twain.Core.Disambiguation;
 using Twain.Core.Workspaces.Panes;
 using Twain.UI.About;
+using Twain.UI.Authentication;
 using Twain.UI.BotSettings;
 using Twain.UI.Captcha;
 using Twain.UI.Controls;
@@ -64,6 +65,9 @@ public partial class ShellWindow : Window
     {
         if (_subscribedShellViewModel is not null)
         {
+            _subscribedShellViewModel.Session
+                .AuthenticationCodeProvider = null;
+
             _subscribedShellViewModel.NewTalkMessagesDetected -=
                 ShellViewModel_NewTalkMessagesDetected;
 
@@ -83,6 +87,9 @@ public partial class ShellWindow : Window
         {
             return;
         }
+
+        viewModel.Session.AuthenticationCodeProvider =
+            new AvaloniaAuthenticationCodeProvider(() => this);
 
         viewModel.Workspace.ConfirmShutdownRequested =
             ConfirmShutdownAsync;
