@@ -39,7 +39,7 @@ public sealed class MainProcessDependencies
     /// <summary>
     /// Gets or initializes the configured advanced replacement processor.
     /// </summary>
-    public required ReplaceSpecial.ReplaceSpecial ReplaceSpecial { get; init; }
+    public required ReplaceSpecial.ReplaceSpecialProcessor ReplaceSpecial { get; init; }
 
     public RegExTypoFix? RegexTypos { get; init; }
 

@@ -29,7 +29,7 @@ public class MainProcessTests
         private readonly Twain.Core.Parse.TemplateSubstitutionProcessor
             _substTemplates = new();
 
-        private readonly Twain.Core.ReplaceSpecial.ReplaceSpecial
+        private readonly Twain.Core.ReplaceSpecial.ReplaceSpecialProcessor
             _replaceSpecial = new();
 
         public Article Article { get; } =
@@ -156,8 +156,6 @@ public class MainProcessTests
         /// </summary>
         public void Dispose()
         {
-            _replaceSpecial.Dispose();
-
             Cancellation.Dispose();
         }
     }

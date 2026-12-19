@@ -238,7 +238,7 @@ public sealed class MainProcess
         MainProcessOptions options,
         FindReplaceProcessor findAndReplace,
         TemplateSubstitutionProcessor substTemplates,
-        ReplaceSpecial.ReplaceSpecial replaceSpecial,
+        ReplaceSpecial.ReplaceSpecialProcessor replaceSpecial,
         bool onlyApplyAfter)
     {
         if (!options.FindAndReplaceEnabled)

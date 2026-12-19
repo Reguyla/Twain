@@ -418,9 +418,6 @@ public partial class WorkspaceViewModel : ObservableObject
 
     private readonly List<string> _noRetf = new();
 
-    private readonly Twain.Core.ReplaceSpecial.ReplaceSpecial
-        _replaceSpecial = new();
-
     /// <summary>
     /// Tracks activity completed during the current processing session.
     /// </summary>
@@ -1595,6 +1592,11 @@ public partial class WorkspaceViewModel : ObservableObject
         findAndReplace.LoadReplacements(
             Options.FindReplace.GetReplacements());
 
+        Twain.Core.ReplaceSpecial.ReplaceSpecialProcessor replaceSpecial = new();
+
+        replaceSpecial.LoadRules(
+            Options.AdvancedFindReplaceRules);
+
         return new MainProcessDependencies
         {
             Skip = Options,
@@ -1602,7 +1604,7 @@ public partial class WorkspaceViewModel : ObservableObject
             NoParse = _noParse,
             FindAndReplace = findAndReplace,
             SubstTemplates = Options.TemplateSubstitution,
-            ReplaceSpecial = _replaceSpecial,
+            ReplaceSpecial = replaceSpecial,
             RegexTypos = _regexTypos?.TyposLoaded == true
                 ? _regexTypos
                 : null,

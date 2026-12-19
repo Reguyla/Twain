@@ -26,6 +26,7 @@ using Twain.Core.Logging;
 using Twain.Core.Parse;
 using Twain.Core.Plugin;
 using Twain.Core.Processing;
+using Twain.Core.ReplaceSpecial;
 using Twain.Core.TalkPages;
 
 namespace Twain.Core;
@@ -1328,7 +1329,7 @@ public class Article : IProcessArticleEventArgs, IComparable<Article>
     /// <param name="skipIfOnlyMinorChange"></param>
     /// <param name="onlyApplyAfter">False if "before", true if "after"</param>
     public void PerformFindAndReplace(FindReplaceProcessor findAndReplace, TemplateSubstitutionProcessor substTemplates,
-                                          ReplaceSpecial.ReplaceSpecial replaceSpecial, bool skipIfNoChange, bool skipIfOnlyMinorChange, bool onlyApplyAfter)
+                                          ReplaceSpecial.ReplaceSpecialProcessor replaceSpecial, bool skipIfNoChange, bool skipIfOnlyMinorChange, bool onlyApplyAfter)
     {
         // return if no find&replace rules enabled
         if (!findAndReplace.HasProcessingReplacements(onlyApplyAfter) && !replaceSpecial.HasRules && !substTemplates.HasSubstitutions)
