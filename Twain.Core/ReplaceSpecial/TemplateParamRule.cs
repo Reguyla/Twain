@@ -24,59 +24,23 @@ public class TemplateParamRule : IRule
 {
     public string ParamName = "", NewParamName = string.Empty;
 
-    TemplateParamRuleControl ruleControl_;
-
-    public override Object Clone()
+    /// <summary>
+    /// Creates a shallow copy of this template parameter rule.
+    /// </summary>
+    /// <remarks>
+    /// Child rules are cloned separately by the rule hierarchy owner.
+    /// </remarks>
+    /// <returns>
+    /// A shallow copy of the current rule.
+    /// </returns>
+    public override object Clone()
     {
-        TemplateParamRule res = (TemplateParamRule)MemberwiseClone();
-        res.ruleControl_ = null;
-        return res;
+        return MemberwiseClone();
     }
 
     public TemplateParamRule()
     {
         Name = "Template Parameter Rule";
-    }
-
-    public override Control GetControl()
-    {
-        return ruleControl_;
-    }
-
-    public override void ForgetControl()
-    {
-        ruleControl_ = null;
-    }
-
-    public override Control CreateControl(IRuleControlOwner owner, Control.ControlCollection collection, System.Drawing.Point pos)
-    {
-        TemplateParamRuleControl rc = new TemplateParamRuleControl(owner) { Location = pos };
-        rc.RestoreFromRule(this);
-        DisposeControl();
-        ruleControl_ = rc;
-        collection.Add(rc);
-        return rc;
-    }
-
-    public override void Save()
-    {
-        if (ruleControl_ == null)
-            return;
-        ruleControl_.SaveToRule(this);
-    }
-
-    public override void Restore()
-    {
-        if (ruleControl_ == null)
-            return;
-        ruleControl_.RestoreFromRule(this);
-    }
-
-    public override void SelectName()
-    {
-        if (ruleControl_ == null)
-            return;
-        ruleControl_.SelectName();
     }
 
     public override string Apply(TreeNode tn, string text, string title)

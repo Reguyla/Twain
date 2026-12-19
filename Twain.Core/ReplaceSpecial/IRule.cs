@@ -20,9 +20,8 @@ using System.Windows.Forms;
 
 namespace Twain.Core.ReplaceSpecial;
 
-// TODO: Separate rule behavior from WinForms control and TreeNode management.
-// The rule model currently creates, owns, and manipulates UI controls directly,
-// which prevents ReplaceSpecial rules from being UI-framework independent.
+// TODO: Remove legacy TreeNode execution and cloning methods once all
+// callers and regression tests have migrated to UI-independent rule execution.
 //
 // TODO: Consider renaming IRule during a future compatibility-breaking cleanup.
 // Despite the "I" prefix, this type is an abstract base class rather than an
@@ -34,11 +33,12 @@ namespace Twain.Core.ReplaceSpecial;
 
 /// <summary>
 /// Defines the base behavior for a ReplaceSpecial rule, including rule
-/// persistence, cloning, application, and its associated editor control.
+/// configuration, cloning, and text processing.
 /// </summary>
 /// <remarks>
-/// Derived rule types provide both the text-processing behavior of the rule and
-/// the WinForms controls used to configure it.
+/// Derived rule types provide their own text-processing behavior.
+/// Legacy TreeNode-based execution and cloning are temporarily retained
+/// for compatibility during the migration to UI-independent rule processing.
 /// </remarks>
 [System.Xml.Serialization.XmlInclude(typeof(Rule))]
 [System.Xml.Serialization.XmlInclude(typeof(TemplateParamRule))]
@@ -66,79 +66,6 @@ public abstract class IRule : ICloneable
     /// Gets or sets the display name of the rule.
     /// </summary>
     public string Name { get; set; }
-
-    /// <summary>
-    /// Gets the WinForms control currently associated with the rule.
-    /// </summary>
-    /// <returns>
-    /// The rule's associated control, or <see langword="null"/> when no control
-    /// has been created.
-    /// </returns>
-    public abstract Control GetControl();
-
-    /// <summary>
-    /// Removes the rule's reference to its associated control without
-    /// disposing the control.
-    /// </summary>
-    public abstract void ForgetControl();
-
-    /// <summary>
-    /// Selects or focuses the portion of the rule editor used to edit the
-    /// rule name.
-    /// </summary>
-    public abstract void SelectName();
-
-    /// <summary>
-    /// Saves the current editable state of the rule.
-    /// </summary>
-    public abstract void Save();
-
-    /// <summary>
-    /// Restores the rule to its previously saved state.
-    /// </summary>
-    public abstract void Restore();
-
-    /// <summary>
-    /// Creates the WinForms control used to configure the rule.
-    /// </summary>
-    /// <param name="owner">
-    /// The object that owns and coordinates the rule control.
-    /// </param>
-    /// <param name="collection">
-    /// The control collection to which the new rule control should be added.
-    /// </param>
-    /// <param name="pos">
-    /// The position at which the control should be created.
-    /// </param>
-    /// <returns>
-    /// The newly created rule control.
-    /// </returns>
-    public abstract Control CreateControl(
-        IRuleControlOwner owner,
-        Control.ControlCollection collection,
-        System.Drawing.Point pos);
-
-    /// <summary>
-    /// Detaches and disposes the WinForms control associated with this rule.
-    /// </summary>
-    public void DisposeControl()
-    {
-        Control control = GetControl();
-
-        if (control == null)
-            return;
-
-        ForgetControl();
-
-        control.Hide();
-
-        if (control.Parent != null)
-        {
-            control.Parent.Controls.Remove(control);
-        }
-
-        control.Dispose();
-    }
 
     /// <summary>
     /// Applies the rule to the supplied text.

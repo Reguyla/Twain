@@ -59,8 +59,6 @@ public class Rule : IRule
     public RegexOptions ifRegexOptions_ = RegexOptions.None;
     public RegexOptions regexOptions_ = RegexOptions.None;
 
-    private RuleControl? ruleControl_;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="Rule"/> class.
     /// </summary>
@@ -70,113 +68,17 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Creates a shallow copy of this rule without retaining its associated
-    /// user interface control.
+    /// Creates a shallow copy of this rule.
     /// </summary>
+    /// <remarks>
+    /// Child rules are cloned separately by the rule hierarchy owner.
+    /// </remarks>
     /// <returns>
     /// A shallow copy of the current rule.
     /// </returns>
     public override object Clone()
     {
-        Rule clone = (Rule)MemberwiseClone();
-        clone.ruleControl_ = null;
-
-        return clone;
-    }
-
-    /// <summary>
-    /// Gets the user interface control currently associated with this rule.
-    /// </summary>
-    /// <returns>
-    /// The associated rule control, or <see langword="null"/> if no control is
-    /// currently associated with the rule.
-    /// </returns>
-    public override Control GetControl()
-    {
-        return ruleControl_;
-    }
-
-    /// <summary>
-    /// Removes the association between this rule and its current user
-    /// interface control.
-    /// </summary>
-    public override void ForgetControl()
-    {
-        ruleControl_ = null;
-    }
-
-    /// <summary>
-    /// Creates and initializes the user interface control for this rule.
-    /// </summary>
-    /// <param name="owner">
-    /// The owner responsible for hosting the rule control.
-    /// </param>
-    /// <param name="collection">
-    /// The control collection that will contain the created control.
-    /// </param>
-    /// <param name="pos">
-    /// The initial location of the control.
-    /// </param>
-    /// <returns>
-    /// The newly created rule control.
-    /// </returns>
-    public override Control CreateControl(
-        IRuleControlOwner owner,
-        Control.ControlCollection collection,
-        System.Drawing.Point pos)
-    {
-        RuleControl control = new(owner)
-        {
-            Location = pos
-        };
-
-        control.RestoreFromRule(this);
-
-        DisposeControl();
-
-        ruleControl_ = control;
-        collection.Add(control);
-
-        return control;
-    }
-
-    /// <summary>
-    /// Saves the current rule-control values to this rule.
-    /// </summary>
-    public override void Save()
-    {
-        if (ruleControl_ is null)
-        {
-            return;
-        }
-
-        ruleControl_.SaveToRule(this);
-    }
-
-    /// <summary>
-    /// Restores this rule's values to the associated rule control.
-    /// </summary>
-    public override void Restore()
-    {
-        if (ruleControl_ is null)
-        {
-            return;
-        }
-
-        ruleControl_.RestoreFromRule(this);
-    }
-
-    /// <summary>
-    /// Selects the rule name in the associated rule control.
-    /// </summary>
-    public override void SelectName()
-    {
-        if (ruleControl_ is null)
-        {
-            return;
-        }
-
-        ruleControl_.SelectName();
+        return MemberwiseClone();
     }
 
     /// <summary>
