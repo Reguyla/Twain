@@ -157,6 +157,15 @@ public sealed class GlobalWikiConfigurationProvider
                     return false;
                 }
 
+                if (!IsValidConfiguration(jsonObject))
+                {
+                    Tools.WriteDebug(
+                        nameof(GlobalWikiConfigurationProvider),
+                        "The global configuration contains missing or invalid policy properties.");
+
+                    return false;
+                }
+
                 _cachedConfiguration = configurationText;
 
                 configuration = jsonObject;
@@ -178,6 +187,77 @@ public sealed class GlobalWikiConfigurationProvider
                 return false;
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether the global configuration contains
+    /// the policy information required by Twain.
+    /// </summary>
+    /// <param name="configuration">
+    /// The parsed global wiki configuration.
+    /// </param>
+    /// <returns>
+    /// True when the required policy properties are present
+    /// and structurally valid; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    /// Legacy AWB updater and version authorization properties
+    /// are not required by Twain.
+    ///
+    /// Unknown properties are permitted to preserve compatibility
+    /// with future configuration changes.
+    /// </remarks>
+    private static bool IsValidConfiguration(
+        JsonObject configuration)
+    {
+        if (!IsValidStringArray(configuration["globalusers"]))
+        {
+            return false;
+        }
+
+        if (!IsValidStringArray(configuration["badnames"]))
+        {
+            return false;
+        }
+
+        if (configuration.ContainsKey("messages") &&
+            configuration["messages"] is not JsonArray)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Determines whether a JSON node is an array containing
+    /// only non-empty string values.
+    /// </summary>
+    /// <param name="node">
+    /// The JSON node to validate.
+    /// </param>
+    /// <returns>
+    /// True when the node is a valid string array,
+    /// including an empty array; otherwise, false.
+    /// </returns>
+    private static bool IsValidStringArray(JsonNode? node)
+    {
+        if (node is not JsonArray array)
+        {
+            return false;
+        }
+
+        foreach (JsonNode? item in array)
+        {
+            if (item is not JsonValue value ||
+                !value.TryGetValue<string>(out string? text) ||
+                string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

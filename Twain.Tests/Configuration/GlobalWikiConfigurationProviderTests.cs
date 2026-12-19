@@ -131,12 +131,14 @@ public sealed class GlobalWikiConfigurationProviderTests
     public void TryLoadConfiguration_PreservesUnknownProperties()
     {
         const string json = """
-            {
-                "futureproperty": {
-                    "enabled": true
-                }
+        {
+            "globalusers": [],
+            "badnames": [],
+            "futureproperty": {
+                "enabled": true
             }
-            """;
+        }
+        """;
 
         var provider = new GlobalWikiConfigurationProvider(
             _ => json);
@@ -152,7 +154,7 @@ public sealed class GlobalWikiConfigurationProviderTests
     }
 
     [Test]
-    public void TryLoadConfiguration_EmptyJsonObject_IsAccepted()
+    public void TryLoadConfiguration_EmptyJsonObject_IsRejected()
     {
         var provider = new GlobalWikiConfigurationProvider(
             _ => "{}");
@@ -162,9 +164,10 @@ public sealed class GlobalWikiConfigurationProviderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result, Is.True);
-            Assert.That(configuration, Is.Not.Null);
-            Assert.That(provider.IsLoaded, Is.True);
+            Assert.That(result, Is.False);
+            Assert.That(configuration, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
         });
     }
 
@@ -372,8 +375,20 @@ public sealed class GlobalWikiConfigurationProviderTests
                 downloadCount++;
 
                 return downloadCount == 1
-                    ? """{"revision": 1}"""
-                    : """{"revision": 2}""";
+                    ? """
+        {
+            "globalusers": [],
+            "badnames": [],
+            "revision": 1
+        }
+        """
+                    : """
+        {
+            "globalusers": [],
+            "badnames": [],
+            "revision": 2
+        }
+        """;
             });
 
         Assert.That(
@@ -435,6 +450,231 @@ public sealed class GlobalWikiConfigurationProviderTests
             Assert.That(results, Is.All.True);
             Assert.That(downloadCount, Is.EqualTo(1));
             Assert.That(provider.IsLoaded, Is.True);
+        });
+    }
+
+    [Test]
+    public void TryLoadConfiguration_MinimumValidPolicy_IsAccepted()
+    {
+        const string json = """
+        {
+            "globalusers": [],
+            "badnames": []
+        }
+        """;
+
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(configuration, Is.Not.Null);
+            Assert.That(provider.IsLoaded, Is.True);
+            Assert.That(
+                provider.CachedConfiguration,
+                Is.EqualTo(json));
+        });
+    }
+
+    [TestCase("""{"globalusers": []}""")]
+    [TestCase("""{"badnames": []}""")]
+    [TestCase("""{"messages": []}""")]
+    [TestCase("""{"enabledversions": []}""")]
+    [TestCase("""{"updaterversion": "2.5.0.0"}""")]
+    public void TryLoadConfiguration_MissingPolicyProperties_IsRejected(
+    string json)
+    {
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(configuration, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
+        });
+    }
+
+    [TestCase("""{"globalusers": null, "badnames": []}""")]
+    [TestCase("""{"globalusers": {}, "badnames": []}""")]
+    [TestCase("""{"globalusers": true, "badnames": []}""")]
+    [TestCase("""{"globalusers": 123, "badnames": []}""")]
+    [TestCase("""{"globalusers": "ExampleUser", "badnames": []}""")]
+    [TestCase("""{"globalusers": [], "badnames": null}""")]
+    [TestCase("""{"globalusers": [], "badnames": {}}""")]
+    [TestCase("""{"globalusers": [], "badnames": true}""")]
+    [TestCase("""{"globalusers": [], "badnames": 123}""")]
+    [TestCase("""{"globalusers": [], "badnames": "Blocked.*"}""")]
+    public void TryLoadConfiguration_InvalidPolicyPropertyType_IsRejected(
+    string json)
+    {
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(configuration, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
+        });
+    }
+
+    [TestCase("""{"globalusers": [null], "badnames": []}""")]
+    [TestCase("""{"globalusers": [123], "badnames": []}""")]
+    [TestCase("""{"globalusers": [true], "badnames": []}""")]
+    [TestCase("""{"globalusers": [{}], "badnames": []}""")]
+    [TestCase("""{"globalusers": [[]], "badnames": []}""")]
+    [TestCase("""{"globalusers": [""], "badnames": []}""")]
+    [TestCase("""{"globalusers": [" "], "badnames": []}""")]
+    [TestCase("""{"globalusers": [], "badnames": [null]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [123]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [true]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [{}]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [[]]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [""]}""")]
+    [TestCase("""{"globalusers": [], "badnames": [" "]}""")]
+    [TestCase("""{"globalusers": ["ValidUser", null], "badnames": []}""")]
+    [TestCase("""{"globalusers": [], "badnames": ["Blocked.*", 123]}""")]
+    public void TryLoadConfiguration_InvalidPolicyArrayEntry_IsRejected(
+    string json)
+    {
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(configuration, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
+        });
+    }
+
+    [TestCase("""{"globalusers": [], "badnames": [], "messages": null}""")]
+    [TestCase("""{"globalusers": [], "badnames": [], "messages": {}}""")]
+    [TestCase("""{"globalusers": [], "badnames": [], "messages": true}""")]
+    [TestCase("""{"globalusers": [], "badnames": [], "messages": 123}""")]
+    [TestCase("""{"globalusers": [], "badnames": [], "messages": "text"}""")]
+    public void TryLoadConfiguration_InvalidMessagesProperty_IsRejected(
+    string json)
+    {
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(configuration, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
+        });
+    }
+
+    [Test]
+    public void TryLoadConfiguration_InvalidPolicy_IsNotCachedAndCanRetry()
+    {
+        int downloadCount = 0;
+
+        var provider = new GlobalWikiConfigurationProvider(
+            _ =>
+            {
+                downloadCount++;
+
+                return downloadCount == 1
+                    ? """{"globalusers": []}"""
+                    : ValidConfiguration;
+            });
+
+        Assert.That(
+            provider.TryLoadConfiguration(out JsonObject? first),
+            Is.False);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.Null);
+            Assert.That(provider.IsLoaded, Is.False);
+            Assert.That(provider.CachedConfiguration, Is.Null);
+        });
+
+        Assert.That(
+            provider.TryLoadConfiguration(out JsonObject? second),
+            Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second, Is.Not.Null);
+            Assert.That(provider.IsLoaded, Is.True);
+            Assert.That(downloadCount, Is.EqualTo(2));
+            Assert.That(
+                provider.CachedConfiguration,
+                Is.EqualTo(ValidConfiguration));
+        });
+    }
+
+    [Test]
+    public void TryLoadConfiguration_LegacyAwbConfiguration_IsAccepted()
+    {
+        const string json = """
+        {
+            "updaterversion": "2.5.0.0",
+            "enabledversions": [
+                {
+                    "version": "6.5.1.1",
+                    "dotnetversion": ">=4.8.1",
+                    "dev": true
+                },
+                {
+                    "version": "6.5.1.0",
+                    "releasedate": "2026-11-23",
+                    "released": true,
+                    "dotnetversion": ">=4.8.1"
+                }
+            ],
+            "messages": [
+                {
+                    "version": "6.1.0.2",
+                    "text": "A manual update will be needed."
+                }
+            ],
+            "globalusers": [
+                "ExampleUser"
+            ],
+            "badnames": []
+        }
+        """;
+
+        var provider = new GlobalWikiConfigurationProvider(
+            _ => json);
+
+        bool result = provider.TryLoadConfiguration(
+            out JsonObject? configuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(configuration, Is.Not.Null);
+            Assert.That(provider.IsLoaded, Is.True);
+            Assert.That(
+                provider.CachedConfiguration,
+                Is.EqualTo(json));
         });
     }
 }
