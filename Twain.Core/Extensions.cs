@@ -1,8 +1,4 @@
-﻿
-using System.Text.Json.Nodes;
-using System.Windows.Forms;
-
-namespace Twain.Core;
+﻿namespace Twain.Core;
 
 /// <summary>
 /// Provides extension methods for commonly used collection operations.
@@ -42,95 +38,6 @@ public static class Extensions
     }
 
     /// <summary>
-    /// Adds the supplied collection to the list when the collection is not
-    /// <see langword="null"/>.
-    /// </summary>
-    /// <typeparam name="T">
-    /// The type of items contained in the list.
-    /// </typeparam>
-    /// <param name="list">
-    /// The list to update.
-    /// </param>
-    /// <param name="collection">
-    /// The collection to add, or <see langword="null"/> when there are no
-    /// items to add.
-    /// </param>
-    public static void AddRangeIfNotNull<T>(
-        this List<T> list,
-        IEnumerable<T>? collection)
-    {
-        if (collection is not null)
-        {
-            list.AddRange(collection);
-        }
-    }
-
-    /// <summary>
-    /// Determines whether the value equals any of the supplied possible
-    /// values using the default equality comparer for <typeparamref name="T"/>.
-    /// </summary>
-    /// <typeparam name="T">
-    /// The type of value being compared.
-    /// </typeparam>
-    /// <param name="this">
-    /// The value to locate.
-    /// </param>
-    /// <param name="possibles">
-    /// The possible matching values.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> if the value matches one of the supplied
-    /// possibilities; otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool IsIn<T>(
-        this T @this,
-        params T[] possibles)
-    {
-        return Array.IndexOf(possibles, @this) >= 0;
-    }
-
-    /// <summary>
-    /// Moves the caret to a specific line of a textbox
-    /// </summary>
-    /// <param name="t"></param>
-    /// <param name="lineNumber"></param>
-    public static void GoToLine(this TextBoxBase t, int lineNumber)
-    {
-        int i = 1;
-        int intStart = 0;
-        int intEnd = 0;
-
-        foreach (Match m in Regex.Matches(t.Text, "^.*?$", RegexOptions.Multiline))
-        {
-            if (i == lineNumber)
-            {
-                intStart = m.Index;
-                intEnd = intStart + m.Length;
-                break;
-            }
-
-            i++;
-        }
-
-        t.Select(intStart, intEnd - intStart);
-        t.ScrollToCaret();
-        t.Focus();
-    }
-
-    /// <summary>
-    /// Resets any custom formatting of text (if copied from syntax highlighted text in edit box etc.),
-    /// restoring cursor position
-    /// </summary>
-    public static void ResetFormatting(this RichTextBox rtb)
-    {
-        string a = rtb.Text;
-        int i = rtb.SelectionStart;
-        rtb.ResetText();
-        rtb.Text = a;
-        rtb.Select(i, 0);
-    }
-
-    /// <summary>
     /// Returns a sorted dictionary whose key order follows the specified key
     /// sequence.
     /// </summary>
@@ -160,36 +67,4 @@ public static class Extensions
             dictionary,
             sorter);
     }
-
-    /// <summary>
-    /// Determines whether the specified string is <see langword="null"/> or empty.
-    /// </summary>
-    /// <param name="str">
-    /// The string to test.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> if <paramref name="str"/> is
-    /// <see langword="null"/> or empty; otherwise, <see langword="false"/>.
-    /// </returns>
-    public static bool IsNullOrEmpty(this string? str) =>
-        string.IsNullOrEmpty(str);
-
-    /// <summary>
-    /// Returns the distinct string representations of the node's immediate
-    /// child values.
-    /// </summary>
-    /// <param name="node">
-    /// The JSON node whose child values are inspected.
-    /// </param>
-    /// <returns>
-    /// A list containing the distinct string representations of the node's
-    /// immediate children.
-    /// </returns>
-    public static List<string> DistinctList(this JsonNode node) =>
-        node
-            .AsArray()
-            .Where(item => item != null)
-            .Select(item => item!.ToString())
-            .Distinct()
-            .ToList();
 }
