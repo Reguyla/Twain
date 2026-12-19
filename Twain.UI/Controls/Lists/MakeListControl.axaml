@@ -48,12 +48,22 @@
                 Command="{Binding MakeListCommand}" />
         </Grid>
 
-        <!-- Source input -->
-        <TextBox
-            Grid.Row="1"
-            Text="{Binding SourceText}"
-            PlaceholderText="{Binding SourcePrompt}"
-            IsEnabled="{Binding IsSourceTextEnabled}" />
+        <!-- Source input and provider-specific options -->
+        <Grid Grid.Row="1">
+
+            <TextBox
+                Text="{Binding SourceText}"
+                PlaceholderText="{Binding SourcePrompt}"
+                IsEnabled="{Binding IsSourceTextEnabled}"
+                IsVisible="{Binding !IsTextFileProviderSelected}" />
+
+            <CheckBox
+                Content="Validate article titles"
+                IsChecked="{Binding ValidateTextFileTitles, Mode=TwoWay}"
+                IsVisible="{Binding IsTextFileProviderSelected}"
+                ToolTip.Tip="Validate article titles and extract wikilinks when loading text files." />
+
+        </Grid>
 
             <!-- Article list and manual entry -->
             <Grid

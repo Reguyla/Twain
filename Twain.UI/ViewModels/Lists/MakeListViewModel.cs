@@ -120,6 +120,16 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     { get; set; }
 
     /// <summary>
+    /// Requests selection of one or more local article-list files.
+    /// </summary>
+    /// <remarks>
+    /// A null or empty result indicates that no files were selected.
+    /// </remarks>
+    public Func<Task<string[]?>>?
+        SelectTextFilesRequestedAsync
+    { get; set; }
+
+    /// <summary>
     /// Opens the article-list filtering dialog when a handler is available.
     /// </summary>
     public void RequestShowFilter()
@@ -161,6 +171,7 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     /// Gets or sets the currently selected list provider.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTextFileProviderSelected))]
     private IListProvider? _selectedProvider;
 
     /// <summary>
@@ -176,6 +187,20 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private bool _isSourceTextEnabled;
+
+    /// <summary>
+    /// Gets or sets whether article titles should be validated
+    /// when loading text files.
+    /// </summary>
+    [ObservableProperty]
+    private bool _validateTextFileTitles = true;
+
+    /// <summary>
+    /// Gets whether the selected provider loads articles
+    /// from local text files.
+    /// </summary>
+    public bool IsTextFileProviderSelected =>
+        SelectedProvider is TextFileListProviderUFT8;
 
     private readonly Session _session;
 
@@ -806,10 +831,36 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
                 generatedArticles = await Task.Run(
                     () => service.MakeList(selection));
             }
+            else if (provider is TextFileListProviderUFT8 textFileProvider)
+            {
+                if (SelectTextFilesRequestedAsync is null)
+                {
+                    StatusText =
+                        "Text file selection dialog is unavailable.";
+
+                    return;
+                }
+
+                string[]? fileNames =
+                    await SelectTextFilesRequestedAsync();
+
+                if (fileNames is null || fileNames.Length == 0)
+                {
+                    StatusText = "List generation cancelled.";
+                    return;
+                }
+
+                bool validateTitles = ValidateTextFileTitles;
+
+                generatedArticles = await Task.Run(
+                    () => textFileProvider.MakeList(
+                        fileNames,
+                        validateTitles));
+            }
             else
             {
                 string[] sourceValues =
-                    ListGenerationProcessor.ParseSourceValues(SourceText);
+                                ListGenerationProcessor.ParseSourceValues(SourceText);
 
                 sourceValues =
                     ListGenerationProcessor.PrepareSourceValues(

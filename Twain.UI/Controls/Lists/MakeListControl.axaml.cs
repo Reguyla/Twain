@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -45,6 +46,9 @@ public partial class MakeListControl : UserControl
 
             viewModel.ShowProtectionLevelRequestedAsync =
                 ShowProtectionLevelDialogAsync;
+
+            viewModel.SelectTextFilesRequestedAsync =
+                SelectTextFilesAsync;
         }
     }
 
@@ -515,6 +519,60 @@ public partial class MakeListControl : UserControl
 
         return accepted
             ? dialog.CreateSettings()
+            : null;
+    }
+
+    /// <summary>
+    /// Opens a file picker for selecting one or more local
+    /// article-list files.
+    /// </summary>
+    /// <returns>
+    /// The selected local file paths, or null when no files
+    /// are selected or the file picker is unavailable.
+    /// </returns>
+    private async Task<string[]?> SelectTextFilesAsync()
+    {
+        TopLevel? topLevel = TopLevel.GetTopLevel(this);
+
+        if (topLevel is null ||
+            !topLevel.StorageProvider.CanOpen)
+        {
+            return null;
+        }
+
+        IReadOnlyList<IStorageFile> files =
+            await topLevel.StorageProvider.OpenFilePickerAsync(
+                new FilePickerOpenOptions
+                {
+                    Title = "Open article list",
+                    AllowMultiple = true,
+                    FileTypeFilter =
+                    [
+                        new FilePickerFileType("Text files")
+                    {
+                        Patterns = ["*.txt"]
+                    },
+                    FilePickerFileTypes.All
+                    ]
+                });
+
+        if (files.Count == 0)
+            return null;
+
+        List<string> fileNames = new();
+
+        foreach (IStorageFile file in files)
+        {
+            string? fileName = file.TryGetLocalPath();
+
+            if (!string.IsNullOrEmpty(fileName))
+            {
+                fileNames.Add(fileName);
+            }
+        }
+
+        return fileNames.Count > 0
+            ? fileNames.ToArray()
             : null;
     }
 

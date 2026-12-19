@@ -1,25 +1,4 @@
-﻿/*
-Copyright (C) 2007 Martin Richards
-(C) 2008 Stephen Kennedy, Sam Reed
-
-This program is free software; you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation; either version 2 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program; if not, write to the Free Software
-Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
-*/
-
-using System.Windows.Forms;
-
-namespace Twain.Core.Lists.Providers;
+﻿namespace Twain.Core.Lists.Providers;
 
 /// <summary>
 /// Retrieves article titles by scraping line-based content from the body
@@ -317,36 +296,7 @@ public class TextFileListProviderUFT8 : IListProvider
             @"\[\[:?([^\|[\]]+)(?:\]\]|\|)",
             RegexOptions.Compiled);
 
-    private static readonly OpenFileDialog OpenListDialog = new();
-
     protected Encoding TargetEncoding = Encoding.UTF8;
-
-    static TextFileListProviderUFT8()
-    {
-        OpenListDialog.Filter =
-            "Text files|*.txt|" +
-            "Text files (no validation)|*.txt|" +
-            "All files|*.*";
-
-        OpenListDialog.Multiselect = true;
-    }
-
-    /// <summary>
-    /// Creates a list from pipe-delimited text-file paths.
-    /// </summary>
-    /// <param name="searchCriteria">
-    /// Pipe-delimited paths to the files to load.
-    /// </param>
-    /// <returns>The articles loaded from the specified files.</returns>
-    public List<Article> MakeList(string searchCriteria)
-    {
-        ArgumentNullException.ThrowIfNull(searchCriteria);
-
-        return MakeList(
-            searchCriteria.Split(
-                '|',
-                StringSplitOptions.RemoveEmptyEntries));
-    }
 
     /// <summary>
     /// Creates an article list from the specified text files.
@@ -402,38 +352,29 @@ public class TextFileListProviderUFT8 : IListProvider
     }
 
     /// <summary>
-    /// Opens the file-selection dialog and creates an article list from
-    /// the selected files.
+    /// Creates an article list from the supplied text-file paths
+    /// with article title validation enabled.
     /// </summary>
-    /// <returns>The articles loaded from the selected files.</returns>
-    public List<Article> MakeList() =>
-        MakeList(Array.Empty<string>());
-
-    /// <inheritdoc />
-    /// <inheritdoc />
+    /// <param name="searchCriteria">
+    /// The paths of the text files to load.
+    /// </param>
+    /// <returns>
+    /// The articles loaded from the specified files.
+    /// </returns>
+    /// <remarks>
+    /// File selection is the responsibility of the calling
+    /// application. An empty collection of file paths produces
+    /// an empty article list.
+    ///
+    /// Call the overload accepting a validation argument to
+    /// load files without article title validation.
+    /// </remarks>
     public List<Article> MakeList(
         params string[] searchCriteria)
     {
-        try
-        {
-            if (searchCriteria.Length == 0 &&
-                OpenListDialog.ShowDialog() == DialogResult.OK)
-            {
-                searchCriteria = OpenListDialog.FileNames;
-            }
-
-            bool validateTitles =
-                OpenListDialog.FilterIndex != 2;
-
-            return MakeList(
-                searchCriteria,
-                validateTitles);
-        }
-        catch (Exception ex)
-        {
-            ErrorHandler.HandleException(ex);
-            return new List<Article>();
-        }
+        return MakeList(
+            searchCriteria,
+            validateTitles: true);
     }
 
     private static void AddUnvalidatedLines(
