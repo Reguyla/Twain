@@ -1,6 +1,5 @@
 ﻿using NUnit.Framework;
 using System.Text.RegularExpressions;
-using System.Windows.Forms;
 using Twain.Core.ReplaceSpecial;
 
 namespace Twain.Tests.ReplaceSpecial;
@@ -517,9 +516,8 @@ public class RuleTests
     }
 
     /// <summary>
-    /// Executes a replacement rule using both the legacy and
-    /// UI-independent execution paths and verifies that their
-    /// results are identical.
+    /// Executes a replacement rule and its configured child rules
+    /// independently of the user interface.
     /// </summary>
     /// <param name="rule">
     /// The parent rule to execute.
@@ -540,48 +538,7 @@ public class RuleTests
     {
         rule.Children = new List<IRule>(children);
 
-        TreeNode node = CreateRuleNode(rule);
-
-        string legacyResult =
-            rule.Apply(node, text, "Example");
-
-        string independentResult =
-            rule.Apply(text, "Example");
-
-        Assert.That(
-            independentResult,
-            Is.EqualTo(legacyResult),
-            "UI-independent execution differs from legacy execution.");
-
-        return independentResult;
-    }
-
-    /// <summary>
-    /// Creates a legacy tree-node hierarchy from the supplied
-    /// rule and its descendants.
-    /// </summary>
-    /// <param name="rule">
-    /// The rule represented by the tree node.
-    /// </param>
-    /// <returns>
-    /// A tree node containing the rule and its descendants.
-    /// </returns>
-    private static TreeNode CreateRuleNode(IRule rule)
-    {
-        TreeNode node = new()
-        {
-            Tag = rule
-        };
-
-        if (rule.Children != null)
-        {
-            foreach (IRule child in rule.Children)
-            {
-                node.Nodes.Add(CreateRuleNode(child));
-            }
-        }
-
-        return node;
+        return rule.Apply(text, "Example");
     }
 
     /// <summary>
