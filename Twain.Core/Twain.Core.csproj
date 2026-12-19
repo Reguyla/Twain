@@ -8,9 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Update="ReplaceSpecial\InTemplateRuleControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Update="ReplaceSpecial\TemplateParamRuleControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
