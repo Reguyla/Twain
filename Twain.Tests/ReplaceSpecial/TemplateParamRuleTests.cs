@@ -1,5 +1,4 @@
 ﻿using NUnit.Framework;
-using System.Windows.Forms;
 using Twain.Core.ReplaceSpecial;
 
 namespace Twain.Tests.ReplaceSpecial;
@@ -105,19 +104,9 @@ public class TemplateParamRuleTests
             NewParamName = "final"
         };
 
-        TreeNode parentNode = new()
-        {
-            Tag = parent
-        };
-
-        parentNode.Nodes.Add(
-            new TreeNode
-            {
-                Tag = child
-            });
+        parent.Children = [child];
 
         string result = parent.Apply(
-            parentNode,
             "{{Example|old=value}}",
             "Example");
 
@@ -143,22 +132,12 @@ public class TemplateParamRuleTests
             NewParamName = "changed"
         };
 
-        TreeNode parentNode = new()
-        {
-            Tag = parent
-        };
-
-        parentNode.Nodes.Add(
-            new TreeNode
-            {
-                Tag = child
-            });
+        parent.Children = [child];
 
         const string input =
             "{{Example|old=value|other=test}}";
 
         string result = parent.Apply(
-            parentNode,
             input,
             "Example");
 
@@ -186,25 +165,13 @@ public class TemplateParamRuleTests
             NewParamName = "final"
         };
 
-        TreeNode parentNode = new()
-        {
-            Tag = parent
-        };
-
-        parentNode.Nodes.Add(
-            new TreeNode
-            {
-                Tag = firstChild
-            });
-
-        parentNode.Nodes.Add(
-            new TreeNode
-            {
-                Tag = secondChild
-            });
+        parent.Children =
+        [
+            firstChild,
+        secondChild
+        ];
 
         string result = parent.Apply(
-            parentNode,
             "{{Example|old=value}}",
             "Example");
 
@@ -227,9 +194,8 @@ public class TemplateParamRuleTests
     }
 
     /// <summary>
-    /// Executes a template parameter rule using both the legacy
-    /// and UI-independent execution paths and verifies that
-    /// their results are identical.
+    /// Executes a template parameter rule independently
+    /// of the user interface.
     /// </summary>
     /// <param name="rule">
     /// The rule to execute.
@@ -244,23 +210,7 @@ public class TemplateParamRuleTests
         TemplateParamRule rule,
         string text)
     {
-        TreeNode node = new()
-        {
-            Tag = rule
-        };
-
-        string legacyResult =
-            rule.Apply(node, text, "Example");
-
-        string independentResult =
-            rule.Apply(text, "Example");
-
-        Assert.That(
-            independentResult,
-            Is.EqualTo(legacyResult),
-            "UI-independent execution differs from legacy execution.");
-
-        return independentResult;
+        return rule.Apply(text, "Example");
     }
 
     /// <summary>
@@ -294,28 +244,12 @@ public class TemplateParamRuleTests
         secondChild
         ];
 
-        TreeNode node = new()
-        {
-            Tag = parent
-        };
-
-        node.Nodes.Add(new TreeNode { Tag = firstChild });
-        node.Nodes.Add(new TreeNode { Tag = secondChild });
-
         const string input = "{{Example|old=value}}";
         const string expected = "{{Example|final=value}}";
 
-        string legacyResult =
-            parent.Apply(node, input, "Example");
+        string result = parent.Apply(input, "Example");
 
-        string independentResult =
-            parent.Apply(input, "Example");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(legacyResult, Is.EqualTo(expected));
-            Assert.That(independentResult, Is.EqualTo(expected));
-        });
+        Assert.That(result, Is.EqualTo(expected));
     }
 
     /// <summary>
@@ -340,26 +274,11 @@ public class TemplateParamRuleTests
 
         parent.Children = [child];
 
-        TreeNode node = new()
-        {
-            Tag = parent
-        };
-
-        node.Nodes.Add(new TreeNode { Tag = child });
-
         const string input = "{{Example|old=value}}";
 
-        string legacyResult =
-            parent.Apply(node, input, "Example");
+        string result = parent.Apply(input, "Example");
 
-        string independentResult =
-            parent.Apply(input, "Example");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(legacyResult, Is.EqualTo(input));
-            Assert.That(independentResult, Is.EqualTo(input));
-        });
+        Assert.That(result, Is.EqualTo(input));
     }
 
     /// <summary>
@@ -390,34 +309,11 @@ public class TemplateParamRuleTests
         parent.Children = [child];
         child.Children = [grandchild];
 
-        TreeNode parentNode = new()
-        {
-            Tag = parent
-        };
-
-        TreeNode childNode = new()
-        {
-            Tag = child
-        };
-
-        childNode.Nodes.Add(
-            new TreeNode { Tag = grandchild });
-
-        parentNode.Nodes.Add(childNode);
-
         const string input = "{{Example|old=value}}";
         const string expected = "{{Example|final=value}}";
 
-        string legacyResult =
-            parent.Apply(parentNode, input, "Example");
+        string result = parent.Apply(input, "Example");
 
-        string independentResult =
-            parent.Apply(input, "Example");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(legacyResult, Is.EqualTo(expected));
-            Assert.That(independentResult, Is.EqualTo(expected));
-        });
+        Assert.That(result, Is.EqualTo(expected));
     }
 }
