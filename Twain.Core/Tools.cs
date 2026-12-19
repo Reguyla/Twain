@@ -2417,21 +2417,6 @@ Message: {2}
     }
 
     /// <summary>
-    /// Shows the user an input box to select a number
-    /// </summary>
-    /// <param name="edits">Is the thing being counted, user edits?</param>
-    /// <param name="max">The maximum value the user can choose</param>
-    /// <returns>-1 if cancel clicked, else the number they chose</returns>
-    public static int GetNumberFromUser(bool edits, int max)
-    {
-        using (Controls.LevelNumber num = new Controls.LevelNumber(edits, max))
-        {
-            if (num.ShowDialog() != DialogResult.OK) return -1;
-            return num.Levels;
-        }
-    }
-
-    /// <summary>
     /// Replaces the values of all matches with spaces
     /// </summary>
     /// <param name="input">The article text to update</param>
