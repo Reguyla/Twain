@@ -110,6 +110,16 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     { get; set; }
 
     /// <summary>
+    /// Requests the protection type and level selection dialog.
+    /// </summary>
+    /// <remarks>
+    /// A null result indicates that the selection was cancelled.
+    /// </remarks>
+    public Func<Task<(string Type, string Level)?>>?
+        ShowProtectionLevelRequestedAsync
+    { get; set; }
+
+    /// <summary>
     /// Opens the article-list filtering dialog when a handler is available.
     /// </summary>
     public void RequestShowFilter()
@@ -720,6 +730,33 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
                 }
 
                 scraperProvider.Settings = scraperSettings;
+
+                return true;
+
+            case ProtectedPagesSpecialPageProvider protectionProvider:
+
+                if (ShowProtectionLevelRequestedAsync is null)
+                {
+                    StatusText =
+                        "Protection selection dialog is unavailable.";
+
+                    return false;
+                }
+
+                (string Type, string Level)? protectionSelection =
+                    await ShowProtectionLevelRequestedAsync();
+
+                if (protectionSelection is null)
+                {
+                    StatusText = "List generation cancelled.";
+                    return false;
+                }
+
+                protectionProvider.ProtectionType =
+                    protectionSelection.Value.Type;
+
+                protectionProvider.ProtectionLevel =
+                    protectionSelection.Value.Level;
 
                 return true;
 

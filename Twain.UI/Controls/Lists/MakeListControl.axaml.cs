@@ -42,6 +42,9 @@ public partial class MakeListControl : UserControl
 
             viewModel.ShowAdvancedRegexHtmlScraperRequestedAsync =
                 ShowAdvancedRegexHtmlScraperDialogAsync;
+
+            viewModel.ShowProtectionLevelRequestedAsync =
+                ShowProtectionLevelDialogAsync;
         }
     }
 
@@ -513,6 +516,38 @@ public partial class MakeListControl : UserControl
         return accepted
             ? dialog.CreateSettings()
             : null;
+    }
+
+    /// <summary>
+    /// Displays the protection type and level selection dialog.
+    /// </summary>
+    /// <returns>
+    /// The selected protection type and level, or null when
+    /// cancelled or no owner window is available.
+    /// </returns>
+    private async Task<(string Type, string Level)?>
+        ShowProtectionLevelDialogAsync()
+    {
+        Window? owner = TopLevel.GetTopLevel(this) as Window;
+
+        if (owner is null)
+        {
+            return null;
+        }
+
+        ProtectionLevelWindow dialog = new();
+
+        bool accepted =
+            await dialog.ShowDialog<bool>(owner);
+
+        if (!accepted ||
+            string.IsNullOrEmpty(dialog.Type) ||
+            string.IsNullOrEmpty(dialog.Level))
+        {
+            return null;
+        }
+
+        return (dialog.Type, dialog.Level);
     }
 
     private async void FilterMenuItem_Click(

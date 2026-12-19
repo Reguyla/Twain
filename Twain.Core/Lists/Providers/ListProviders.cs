@@ -1,24 +1,5 @@
-﻿/*
-Copyright (C) 2007 Martin Richards
-(C) 2008 Stephen Kennedy, Sam Reed
-
-This program is free software; you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation; either version 2 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program; if not, write to the Free Software
-Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
-*/
-
+﻿
 using System.Xml;
-using Twain.Core.Controls.Lists;
 
 namespace Twain.Core.Lists.Providers;
 
@@ -1408,29 +1389,60 @@ public class AllPagesNoRedirectsSpecialPageProvider : AllPagesSpecialPageProvide
 }
 
 /// <summary>
-/// Returns a list of protected pages
+/// Retrieves pages matching the configured protection types
+/// and protection levels.
 /// </summary>
-public class ProtectedPagesSpecialPageProvider : AllPagesSpecialPageProvider
+/// <remarks>
+/// The calling application may configure the protection criteria
+/// before generating the list.
+/// </remarks>
+public class ProtectedPagesSpecialPageProvider
+    : AllPagesSpecialPageProvider
 {
-    private readonly ProtectionLevel Protlevel = new ProtectionLevel();
+    /// <summary>
+    /// Gets or sets the protection types used to filter pages.
+    /// Multiple types may be separated by a pipe character.
+    /// </summary>
+    public string ProtectionType { get; set; } = "edit";
 
-    public override List<Article> MakeList(params string[] searchCriteria)
+    /// <summary>
+    /// Gets or sets the protection levels used to filter pages.
+    /// Multiple levels may be separated by a pipe character.
+    /// </summary>
+    public string ProtectionLevel { get; set; } = "autoconfirmed";
+
+    /// <inheritdoc />
+    public override List<Article> MakeList(
+        params string[] searchCriteria)
     {
-        return MakeList(Namespace.Article, searchCriteria);
+        return MakeList(
+            Namespace.Article,
+            searchCriteria);
     }
 
-    public override List<Article> MakeList(int Namespace, params string[] searchCriteria)
+    /// <inheritdoc />
+    public override List<Article> MakeList(
+        int Namespace,
+        params string[] searchCriteria)
     {
-        Protlevel.ShowDialog();
-        Extra = "&apprtype=" + Protlevel.Type + "&apprlevel=" + Protlevel.Level;
-        return base.MakeList(Namespace, searchCriteria);
+        Extra =
+            "&apprtype=" +
+            WebUtility.UrlEncode(ProtectionType) +
+            "&apprlevel=" +
+            WebUtility.UrlEncode(ProtectionLevel);
+
+        return base.MakeList(
+            Namespace,
+            searchCriteria);
     }
 
-    public override string DisplayText
-    { get { return "Protected Pages"; } }
+    /// <inheritdoc />
+    public override string DisplayText =>
+        "Protected Pages";
 
-    public override string UserInputTextBoxText
-    { get { return "Pages:"; } }
+    /// <inheritdoc />
+    public override string UserInputTextBoxText =>
+        "Pages:";
 }
 
 /// <summary>
