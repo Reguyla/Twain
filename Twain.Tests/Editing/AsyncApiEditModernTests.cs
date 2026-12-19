@@ -949,6 +949,243 @@ public class AsyncApiEditModernTests
             Is.EqualTo(AsyncApiEditModern.EditState.Ready));
     }
 
+    [TestCase("")]
+    [TestCase("ExampleDomain")]
+    public void LoginAsync_ForwardsAuthenticationArguments(
+    string loginDomain)
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            LoginHandler = (_, _, _, _, _) => { }
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        editor.LoginAsync(
+            "TestUser",
+            "TestPassword",
+            loginDomain,
+            CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+
+        Assert.That(operations.LoginCallCount, Is.EqualTo(1));
+
+        Assert.That(
+            operations.LoginUsername,
+            Is.EqualTo("TestUser"));
+
+        Assert.That(
+            operations.LoginPassword,
+            Is.EqualTo("TestPassword"));
+
+        Assert.That(
+            operations.LoginDomain,
+            Is.EqualTo(loginDomain));
+
+        Assert.That(
+            operations.LoginEditor,
+            Is.SameAs(editor.SynchronousEditor));
+
+        Assert.That(
+            operations.LoginCancellationToken.CanBeCanceled,
+            Is.True);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LoginAsync_WithoutDomain_UsesEmptyDomain(
+    bool supplyCancellationToken)
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            LoginHandler = (_, _, _, _, _) => { }
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task loginTask = supplyCancellationToken
+            ? editor.LoginAsync(
+                "TestUser",
+                "TestPassword",
+                CancellationToken.None)
+            : editor.LoginAsync(
+                "TestUser",
+                "TestPassword");
+
+        loginTask.GetAwaiter().GetResult();
+
+        Assert.That(operations.LoginCallCount, Is.EqualTo(1));
+        Assert.That(operations.LoginDomain, Is.Empty);
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [Test]
+    public void LoginAsync_WhenOperationFails_PropagatesException()
+    {
+        InvalidOperationException expectedException =
+            new("Controlled login failure.");
+
+        FakeApiEditModernOperations operations = new()
+        {
+            LoginHandler = (_, _, _, _, _) =>
+                throw expectedException
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task loginTask = editor.LoginAsync(
+            "TestUser",
+            "TestPassword",
+            "ExampleDomain",
+            CancellationToken.None);
+
+        Action waitForLogin = () =>
+        {
+            loginTask.GetAwaiter().GetResult();
+        };
+
+        Exception actualException =
+            Assert.Throws<InvalidOperationException>(
+                () => waitForLogin());
+
+        Assert.That(
+            actualException,
+            Is.SameAs(expectedException));
+
+        Assert.That(operations.LoginCallCount, Is.EqualTo(1));
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Failed));
+    }
+
+    [Test]
+    public void LoginAsync_WhenTokenIsAlreadyCanceled_DoesNotInvokeLogin()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            LoginHandler = (_, _, _, _, _) => { }
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        using CancellationTokenSource cancellation = new();
+
+        cancellation.Cancel();
+
+        Task loginTask = editor.LoginAsync(
+            "TestUser",
+            "TestPassword",
+            "ExampleDomain",
+            cancellation.Token);
+
+        Assert.That(loginTask.IsCanceled, Is.True);
+        Assert.That(operations.LoginCallCount, Is.Zero);
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    [Test]
+    public void ActiveLogin_RejectsConcurrentOperationsAndSupportsCancellation()
+    {
+        using ManualResetEventSlim loginStarted = new(false);
+        using ManualResetEventSlim allowLoginToComplete = new(false);
+        using CancellationTokenSource cancellation = new();
+
+        FakeApiEditModernOperations operations = new()
+        {
+            LoginHandler = (_, _, _, _, token) =>
+            {
+                loginStarted.Set();
+
+                if (!allowLoginToComplete.Wait(
+                    TimeSpan.FromSeconds(10)))
+                {
+                    throw new TimeoutException(
+                        "The test did not release the login operation.");
+                }
+
+                token.ThrowIfCancellationRequested();
+            }
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Task loginTask = editor.LoginAsync(
+            "TestUser",
+            "TestPassword",
+            "ExampleDomain",
+            cancellation.Token);
+
+        try
+        {
+            Assert.That(
+                loginStarted.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The login operation did not start.");
+
+            Assert.That(editor.IsActive, Is.True);
+
+            Assert.That(
+                editor.State,
+                Is.EqualTo(AsyncApiEditModern.EditState.Working));
+
+            Action startSecondOperation = () =>
+            {
+                editor.LoginAsync(
+                    "OtherUser",
+                    "OtherPassword");
+            };
+
+            Assert.That(
+                startSecondOperation,
+                Throws.TypeOf<InvocationException>());
+
+            cancellation.Cancel();
+
+            Assert.That(
+                operations.LoginCancellationToken
+                    .IsCancellationRequested,
+                Is.True);
+        }
+        finally
+        {
+            allowLoginToComplete.Set();
+        }
+
+        Action waitForLogin = () =>
+        {
+            loginTask.GetAwaiter().GetResult();
+        };
+
+        Assert.That(
+            waitForLogin,
+            Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(loginTask.IsCanceled, Is.True);
+        Assert.That(operations.LoginCallCount, Is.EqualTo(1));
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Aborted));
+    }
+
     [Test]
     public void WatchAsync_CallsInjectedOperationsAdapter()
     {

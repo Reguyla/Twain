@@ -1531,6 +1531,46 @@ public class AsyncApiEdit
         CallEvent(StateChanged, this);
     }
 
+    /// <summary>
+    /// Authenticates the current API editor asynchronously.
+    /// </summary>
+    /// <param name="username">
+    /// The username to use for authentication.
+    /// </param>
+    /// <param name="password">
+    /// The password to use for authentication.
+    /// </param>
+    /// <param name="loginDomain">
+    /// The optional login domain.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the login operation.
+    /// </param>
+    /// <returns>
+    /// A task representing the authentication operation.
+    /// </returns>
+    /// <remarks>
+    /// Reuses the existing asynchronous operation infrastructure.
+    /// Authentication failures are returned to the awaiting caller
+    /// without invoking the legacy operation failure handler.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    public Task LoginAsync(
+        string username,
+        string password,
+        string loginDomain,
+        CancellationToken cancellationToken = default)
+    {
+        return StartDirectModernOperation(
+            () => ModernEditor.LoginAsync(
+                username,
+                password,
+                loginDomain,
+                cancellationToken));
+    }
+
     public void Logout()
     {
         InvokeModernAction(

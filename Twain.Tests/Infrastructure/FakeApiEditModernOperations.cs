@@ -122,6 +122,24 @@ internal sealed class FakeApiEditModernOperations
 
     public CancellationToken SaveCancellationToken { get; private set; }
 
+    public int LoginCallCount { get; private set; }
+
+    public ApiEdit LoginEditor { get; private set; }
+
+    public string LoginUsername { get; private set; }
+
+    public string LoginPassword { get; private set; }
+
+    public string LoginDomain { get; private set; }
+
+    public CancellationToken LoginCancellationToken { get; private set; }
+
+    /// <summary>
+    /// Optional controlled implementation of a login operation.
+    /// </summary>
+    public Action<ApiEdit, string, string, string, CancellationToken>?
+        LoginHandler
+    { get; set; }
     public int WatchCallCount { get; private set; }
 
     public ApiEdit WatchEditor { get; private set; }
@@ -330,14 +348,36 @@ internal sealed class FakeApiEditModernOperations
         return PreviewResult;
     }
 
+    /// <summary>
+    /// Records an authentication request and invokes the
+    /// configured login behavior.
+    /// </summary>
     public void Login(
         ApiEdit editor,
         string username,
         string password,
+        string loginDomain,
         CancellationToken cancellationToken)
     {
-        throw new NotSupportedException(
-            "Login was not configured for this test.");
+        LoginCallCount++;
+        LoginEditor = editor;
+        LoginUsername = username;
+        LoginPassword = password;
+        LoginDomain = loginDomain;
+        LoginCancellationToken = cancellationToken;
+
+        if (LoginHandler is null)
+        {
+            throw new NotSupportedException(
+                "Login was not configured for this test.");
+        }
+
+        LoginHandler(
+            editor,
+            username,
+            password,
+            loginDomain,
+            cancellationToken);
     }
 
     public SaveInfo Save(

@@ -1,4 +1,5 @@
-﻿using Twain.Core.API;
+﻿using System.Threading;
+using Twain.Core.API;
 
 namespace Twain.Core.Profiles;
 
@@ -74,6 +75,73 @@ public static class ProfileLoginService
                 username,
                 password,
                 loginDomain);
+
+            return new LoginResult(LoginStatus.Success);
+        }
+        catch (UriChangedException ex)
+        {
+            return new LoginResult(
+                LoginStatus.UriChanged,
+                ex.Message,
+                ex.Header);
+        }
+        catch (LoginException ex)
+        {
+            return new LoginResult(
+                LoginStatus.LoginFailed,
+                ex.Message,
+                "Login failed");
+        }
+    }
+
+    /// <summary>
+    /// Asynchronously attempts to log in to the specified session.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session to authenticate.
+    /// </param>
+    /// <param name="username">
+    /// The username to use for authentication.
+    /// </param>
+    /// <param name="password">
+    /// The password to use for authentication.
+    /// </param>
+    /// <param name="loginDomain">
+    /// The optional login domain.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the login operation.
+    /// </param>
+    /// <returns>
+    /// The result of the login attempt.
+    /// </returns>
+    public static async Task<LoginResult> LoginAsync(
+        Session session,
+        string username,
+        string password,
+        string loginDomain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (session.IsBusy)
+        {
+            return new LoginResult(
+                LoginStatus.SessionBusy,
+                "Cannot log in because the session is busy.\r\n\r\n" +
+                "Please wait for the current page-saving operation to complete.",
+                "Session busy");
+        }
+
+        try
+        {
+            await session.Editor.LoginAsync(
+                username,
+                password,
+                loginDomain,
+                cancellationToken).ConfigureAwait(false);
 
             return new LoginResult(LoginStatus.Success);
         }

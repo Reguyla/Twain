@@ -514,6 +514,10 @@ public class AsyncApiEditModern
             cancellationToken);
     }
 
+    /// <summary>
+    /// Authenticates the current API editor asynchronously
+    /// without specifying a login domain or cancellation token.
+    /// </summary>
     public Task LoginAsync(
         string username,
         string password)
@@ -529,18 +533,35 @@ public class AsyncApiEditModern
         string password,
         CancellationToken cancellationToken)
     {
+        return LoginAsync(
+            username,
+            password,
+            string.Empty,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Authenticates the current API editor asynchronously
+    /// using an optional login domain.
+    /// </summary>
+    public Task LoginAsync(
+        string username,
+        string password,
+        string loginDomain,
+        CancellationToken cancellationToken)
+    {
         return RunOperation(
             "Login",
             delegate (CancellationToken token)
             {
-                ApiOperations.Login(SynchronousEditor, username, password, token);
+                ApiOperations.Login(
+                    SynchronousEditor,
+                    username,
+                    password,
+                    loginDomain,
+                    token);
             },
             cancellationToken);
-    }
-
-    public Task LogoutAsync()
-    {
-        return LogoutAsync(CancellationToken.None);
     }
 
     public Task LogoutAsync(CancellationToken cancellationToken)

@@ -52,6 +52,7 @@ internal interface IAsyncApiEditModernOperations
         ApiEdit editor,
         string username,
         string password,
+        string loginDomain,
         CancellationToken cancellationToken);
 
     void Logout(
@@ -256,6 +257,7 @@ internal sealed class ApiEditModernOperations
         ApiEdit editor,
         string username,
         string password,
+        string loginDomain,
         CancellationToken cancellationToken)
     {
         ExecuteWithCancellation(
@@ -263,7 +265,10 @@ internal sealed class ApiEditModernOperations
             cancellationToken,
             delegate
             {
-                editor.Login(username, password);
+                editor.Login(
+                    username,
+                    password,
+                    loginDomain);
             });
     }
 
