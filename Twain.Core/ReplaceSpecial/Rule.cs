@@ -1,24 +1,4 @@
-﻿/*
-Derived from Autowikibrowser
-Copyright (C) 2007 Martin Richards
-
-This program is free software; you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation; either version 2 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program; if not, write to the Free Software
-Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
-*/
-
-using System.Windows.Forms;
-using Twain.Core.Parse;
+﻿using Twain.Core.Parse;
 
 namespace Twain.Core.ReplaceSpecial;
 
@@ -82,50 +62,8 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Applies this rule to the supplied text the configured number of times.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text, or the original text when the rule is disabled,
-    /// the input is empty, or the configured application count is not
-    /// positive.
-    /// </returns>
-    public override string Apply(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        if (string.IsNullOrEmpty(text) || !enabled_)
-        {
-            return text;
-        }
-
-        int applyCount = Math.Min(numoftimes_, 100);
-
-        if (applyCount <= 0)
-        {
-            return text;
-        }
-
-        for (int index = 0; index < applyCount; index++)
-        {
-            text = ApplyOnce(tn, text, title);
-        }
-
-        return text;
-    }
-
-    /// <summary>
     /// Applies this rule to the supplied text the configured number
-    /// of times independently of the user interface.
+    /// of times.
     /// </summary>
     /// <param name="text">
     /// The text to process.
@@ -165,39 +103,6 @@ public class Rule : IRule
     /// <summary>
     /// Applies this rule once using the configured rule type.
     /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text.
-    /// </returns>
-    private static string ApplyOnce(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        Rule rule = (Rule)tn.Tag;
-
-        if (rule.ruletype_ == T.OnWholePage)
-        {
-            return ApplyOn(tn, text, title);
-        }
-
-        return rule.ruletype_ == T.InsideTemplate
-            ? ApplyInsideTemplate(tn, text, title)
-            : text;
-    }
-
-    /// <summary>
-    /// Applies this rule once using the configured rule type
-    /// independently of the user interface.
-    /// </summary>
     /// <param name="text">
     /// The text to process.
     /// </param>
@@ -222,35 +127,8 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Applies the legacy rule tree independently to each
-    /// applicable template invocation.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text containing the template invocations to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text.
-    /// </returns>
-    private static string ApplyInsideTemplate(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        return ApplyInsideTemplate(
-            text,
-            template => CheckIf(tn, template),
-            template => ApplyOn(tn, template, title));
-    }
-
-    /// <summary>
     /// Applies this rule independently to each applicable
-    /// template invocation without requiring a user-interface tree.
+    /// template invocation.
     /// </summary>
     /// <param name="text">
     /// The text containing the template invocations to process.
@@ -307,28 +185,6 @@ public class Rule : IRule
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Determines whether the supplied text satisfies the
-    /// conditions of the rule associated with the legacy tree node.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being evaluated.
-    /// </param>
-    /// <param name="text">
-    /// The text to evaluate.
-    /// </param>
-    /// <returns>
-    /// Whether all configured conditions are satisfied.
-    /// </returns>
-    private static bool CheckIf(
-        TreeNode tn,
-        string text)
-    {
-        Rule rule = (Rule)tn.Tag;
-
-        return rule.CheckIf(text);
     }
 
     /// <summary>
@@ -390,45 +246,7 @@ public class Rule : IRule
 
     /// <summary>
     /// Applies the configured replacement and then executes
-    /// child rules from the legacy rule tree.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text.
-    /// </returns>
-    private static string ReplaceOn(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        Rule rule = (Rule)tn.Tag;
-
-        text = rule.ApplyReplacement(text, title);
-
-        foreach (TreeNode childNode in tn.Nodes)
-        {
-            IRule childRule = (IRule)childNode.Tag;
-
-            text = childRule.Apply(
-                childNode,
-                text,
-                title);
-        }
-
-        return text;
-    }
-
-    /// <summary>
-    /// Applies the configured replacement and then executes
-    /// child rules from the rule model.
+    /// child rules in their configured order.
     /// </summary>
     /// <param name="text">
     /// The text to process.
@@ -510,35 +328,8 @@ public class Rule : IRule
     }
 
     /// <summary>
-    /// Applies this rule when the supplied text satisfies its configured
-    /// conditions.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text when the conditions are satisfied; otherwise, the
-    /// original text.
-    /// </returns>
-    private static string ApplyOn(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        return CheckIf(tn, text)
-            ? ReplaceOn(tn, text, title)
-            : text;
-    }
-
-    /// <summary>
-    /// Applies this rule independently of the user interface
-    /// when the supplied text satisfies its configured conditions.
+    /// Applies this rule when the supplied text satisfies its
+    /// configured conditions.
     /// </summary>
     /// <param name="text">
     /// The text to process.

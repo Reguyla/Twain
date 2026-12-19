@@ -1,24 +1,4 @@
-﻿/*
-    Copyright (C) 2007 Martin Richards
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
-*/
-
-using System.Windows.Forms;
-
-namespace Twain.Core.ReplaceSpecial;
+﻿namespace Twain.Core.ReplaceSpecial;
 
 /// <summary>
 /// Defines a replacement rule that operates within one or more specified
@@ -80,46 +60,8 @@ public class InTemplateRule : IRule
     }
 
     /// <summary>
-    /// Applies this rule to the supplied text for each configured template name.
-    /// </summary>
-    /// <param name="tn">
-    /// The tree node associated with the rule being applied.
-    /// </param>
-    /// <param name="text">
-    /// The text to process.
-    /// </param>
-    /// <param name="title">
-    /// The title of the page being processed.
-    /// </param>
-    /// <returns>
-    /// The processed text, or the original text when the rule is disabled or the
-    /// input text is empty.
-    /// </returns>
-    public override string Apply(
-        TreeNode tn,
-        string text,
-        string title)
-    {
-        if (!enabled_ || string.IsNullOrEmpty(text))
-        {
-            return text;
-        }
-
-        foreach (string template in TemplateNames_)
-        {
-            text = ApplyInsideTemplate(
-                template,
-                tn,
-                text,
-                title);
-        }
-
-        return text;
-    }
-
-    /// <summary>
     /// Applies this rule to the supplied text for each configured
-    /// template name independently of the user interface.
+    /// template name.
     /// </summary>
     /// <param name="text">
     /// The text to process.
@@ -196,24 +138,6 @@ public class InTemplateRule : IRule
             result_;
 
         /// <summary>
-        /// Applies the supplied legacy rule tree to each matching
-        /// template invocation.
-        /// </summary>
-        /// <param name="tn">
-        /// The tree node containing the rules to apply.
-        /// </param>
-        public void Parse(TreeNode tn)
-        {
-            Parse(
-                (template, text, title) =>
-                    ReplaceOn(
-                        template,
-                        tn,
-                        text,
-                        title));
-        }
-
-        /// <summary>
         /// Processes each matching template invocation using the
         /// supplied replacement operation.
         /// </summary>
@@ -250,186 +174,111 @@ public class InTemplateRule : IRule
     }
 
     /// <summary>
-    /// Parses the supplied text within the context of the specified template and
-    /// applies the rule tree to the parsed template content.
+    /// Checks the input text for the input template
+    /// </summary>
+    /// <param name="template">The template name</param>
+    /// <param name="text">The template text</param>
+    /// <returns>whether the input template name is used in the input text</returns>
+    public static bool TemplateUsedInText(string template, string text)
+    {
+        if (string.IsNullOrEmpty(template))
+            return true;
+
+        // allow match on spaces or underscores
+        string pattern = @"^\s*" + Tools.FirstLetterCaseInsensitive(template).Replace(" ", "[ _]+") + @"\s*(?:}}|\|)";
+
+        // don't match on comments
+        text = WikiRegexes.Comments.Replace(text, "");
+
+        return Regex.IsMatch(text, pattern);
+    }
+
+    /// <summary>
+    /// Applies child rules and optionally replaces the matched
+    /// template name.
     /// </summary>
     /// <param name="template">
-    /// The template name to locate and process.
-    /// </param>
-    /// <param name="tn">
-    /// The tree node containing the rules to apply.
+    /// The template name to replace.
     /// </param>
     /// <param name="text">
-    /// The text containing the template invocation.
+    /// The text being processed.
     /// </param>
     /// <param name="title">
     /// The title of the page being processed.
     /// </param>
     /// <returns>
-    /// The processed text returned by the template parser.
+    /// The processed template text.
     /// </returns>
-    private static string ApplyInsideTemplate(
+    private string ReplaceOn(
         string template,
-        TreeNode tn,
         string text,
         string title)
+    {
+        if (Children != null)
         {
-            ParseTemplate parser = new(template, text, title);
-
-            parser.Parse(tn);
-
-            return parser.Result;
-        }
-
-        /// <summary>
-        /// Checks the input text for the input template
-        /// </summary>
-        /// <param name="template">The template name</param>
-        /// <param name="text">The template text</param>
-        /// <returns>whether the input template name is used in the input text</returns>
-        public static bool TemplateUsedInText(string template, string text)
-        {
-            if (string.IsNullOrEmpty(template))
-                return true;
-
-            // allow match on spaces or underscores
-            string pattern = @"^\s*" + Tools.FirstLetterCaseInsensitive(template).Replace(" ", "[ _]+") + @"\s*(?:}}|\|)";
-
-            // don't match on comments
-            text = WikiRegexes.Comments.Replace(text, "");
-
-            return Regex.IsMatch(text, pattern);
-        }
-
-        /// <summary>
-        /// Applies child rules from the legacy rule tree and
-        /// optionally replaces the matched template name.
-        /// </summary>
-        /// <param name="template">
-        /// The template name to replace.
-        /// </param>
-        /// <param name="tn">
-        /// The tree node associated with the current rule.
-        /// </param>
-        /// <param name="text">
-        /// The text being processed.
-        /// </param>
-        /// <param name="title">
-        /// The title of the page being processed.
-        /// </param>
-        /// <returns>
-        /// The processed template text.
-        /// </returns>
-        private static string ReplaceOn(
-            string template,
-            TreeNode tn,
-            string text,
-            string title)
-        {
-            InTemplateRule rule = (InTemplateRule)tn.Tag;
-
-            foreach (TreeNode childNode in tn.Nodes)
+            foreach (IRule childRule in Children)
             {
-                IRule childRule = (IRule)childNode.Tag;
-
                 text = childRule.Apply(
-                    childNode,
                     text,
                     title);
             }
-
-            return rule.ReplaceTemplateName(
-                template,
-                text,
-                title);
         }
 
-        /// <summary>
-        /// Applies child rules from the rule model and optionally
-        /// replaces the matched template name.
-        /// </summary>
-        /// <param name="template">
-        /// The template name to replace.
-        /// </param>
-        /// <param name="text">
-        /// The text being processed.
-        /// </param>
-        /// <param name="title">
-        /// The title of the page being processed.
-        /// </param>
-        /// <returns>
-        /// The processed template text.
-        /// </returns>
-        private string ReplaceOn(
-            string template,
-            string text,
-            string title)
-        {
-            if (Children != null)
-            {
-                foreach (IRule childRule in Children)
-                {
-                    text = childRule.Apply(
-                        text,
-                        title);
-                }
-            }
-
-            return ReplaceTemplateName(
-                template,
-                text,
-                title);
-        }
-
-        /// <summary>
-        /// Replaces the matched template name when template
-        /// replacement is enabled.
-        /// </summary>
-        /// <param name="template">
-        /// The existing template name.
-        /// </param>
-        /// <param name="text">
-        /// The template invocation being processed.
-        /// </param>
-        /// <param name="title">
-        /// The title of the page being processed.
-        /// </param>
-        /// <returns>
-        /// The template invocation with its name replaced,
-        /// or the original text when replacement is disabled.
-        /// </returns>
-        private string ReplaceTemplateName(
-            string template,
-            string text,
-            string title)
-        {
-            if (!DoReplace_ ||
-                string.IsNullOrEmpty(ReplaceWith_) ||
-                string.IsNullOrEmpty(template))
-            {
-                return text;
-            }
-
-            // TODO: Review the template replacement regex with focused tests, including
-            // comments, whitespace, underscores, pipes, and closing braces.
-            // Match the template name after the opening braces while
-            // preserving the braces, whitespace and parameter separator.
-            string pattern =
-                @"^(\{\{\s*)" +
-                Tools.FirstLetterCaseInsensitive(template) +
-                @"([\s]*(?:<!--.*-->)?[\s]*(\}\}|\|))";
-
-            pattern = pattern.Replace(" ", "[ _]+");
-
-            string replacement =
-                Tools.ApplyKeyWords(
-                    title,
-                    ReplaceWith_,
-                    false);
-
-            return Regex.Replace(
-                text,
-                pattern,
-                "$1" + replacement + "$2");
-        }
+        return ReplaceTemplateName(
+            template,
+            text,
+            title);
     }
+
+    /// <summary>
+    /// Replaces the matched template name when template
+    /// replacement is enabled.
+    /// </summary>
+    /// <param name="template">
+    /// The existing template name.
+    /// </param>
+    /// <param name="text">
+    /// The template invocation being processed.
+    /// </param>
+    /// <param name="title">
+    /// The title of the page being processed.
+    /// </param>
+    /// <returns>
+    /// The template invocation with its name replaced,
+    /// or the original text when replacement is disabled.
+    /// </returns>
+    private string ReplaceTemplateName(
+            string template,
+            string text,
+            string title)
+    {
+        if (!DoReplace_ ||
+            string.IsNullOrEmpty(ReplaceWith_) ||
+            string.IsNullOrEmpty(template))
+        {
+            return text;
+        }
+
+        // TODO: Review the template replacement regex with focused tests, including
+        // comments, whitespace, underscores, pipes, and closing braces.
+        // Match the template name after the opening braces while
+        // preserving the braces, whitespace and parameter separator.
+        string pattern =
+            @"^(\{\{\s*)" +
+            Tools.FirstLetterCaseInsensitive(template) +
+            @"([\s]*(?:<!--.*-->)?[\s]*(\}\}|\|))";
+
+        pattern = pattern.Replace(" ", "[ _]+");
+
+        string replacement =
+            Tools.ApplyKeyWords(
+                title,
+                ReplaceWith_,
+                false);
+
+        return Regex.Replace(
+            text,
+            pattern,
+            "$1" + replacement + "$2");
+    }
+}
