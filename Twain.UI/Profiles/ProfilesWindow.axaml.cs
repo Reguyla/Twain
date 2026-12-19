@@ -25,6 +25,11 @@ public partial class ProfilesWindow : UserControl
     private Session? _session;
 
     /// <summary>
+    /// Indicates whether profile authentication is currently in progress.
+    /// </summary>
+    private bool _isLoginInProgress;
+
+    /// <summary>
     /// Raised when the user requests to leave the Profiles view.
     /// The boolean indicates whether login succeeded.
     /// </summary>
@@ -314,11 +319,38 @@ public partial class ProfilesWindow : UserControl
         _session = session;
     }
 
+    /// <summary>
+    /// Authenticates the specified account asynchronously while
+    /// preventing interaction with the profiles control.
+    /// </summary>
+    private async Task<ProfileLoginService.LoginResult> AuthenticateAsync(
+        Session session,
+        string username,
+        string password)
+    {
+        _isLoginInProgress = true;
+        IsEnabled = false;
+
+        try
+        {
+            return await ProfileLoginService.LoginAsync(
+                session,
+                username,
+                password,
+                Variables.LoginDomain);
+        }
+        finally
+        {
+            _isLoginInProgress = false;
+            IsEnabled = true;
+        }
+    }
+
     private async void LoginButton_Click(
         object? sender,
         RoutedEventArgs e)
     {
-        if (_session is null)
+        if (_session is null || _isLoginInProgress)
             return;
 
         ProfileListItem? selectedProfile = SelectedProfile;
@@ -374,11 +406,10 @@ public partial class ProfilesWindow : UserControl
         }
 
         ProfileLoginService.LoginResult result =
-            ProfileLoginService.Login(
+            await AuthenticateAsync(
                 _session,
                 profile.Username,
-                password,
-                Variables.LoginDomain);
+                password);
 
         switch (result.Status)
         {
@@ -501,7 +532,7 @@ public partial class ProfilesWindow : UserControl
         object? sender,
         RoutedEventArgs e)
     {
-        if (_session is null)
+        if (_session is null || _isLoginInProgress)
             return;
 
         string username =
@@ -519,11 +550,10 @@ public partial class ProfilesWindow : UserControl
         }
 
         ProfileLoginService.LoginResult result =
-            ProfileLoginService.Login(
+            await AuthenticateAsync(
                 _session,
                 username,
-                password,
-                Variables.LoginDomain);
+                password);
 
         switch (result.Status)
         {
