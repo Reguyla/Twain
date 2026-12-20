@@ -17,25 +17,28 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 using System.Globalization;
-using System.Windows.Forms;
 
 namespace Twain.Core.Logging;
 
 /// <summary>
-/// Represents a log entry for an article processed by AutoWikiBrowser.
+/// Represents a log entry for an article processed by Twain.
 /// </summary>
 /// <remarks>
-/// The listener receives processing information through the Twain logging
-/// interfaces and formats that information as a <see cref="ListViewItem"/>
-/// suitable for display in the processed or skipped article lists.
-///
-/// TODO: Separate the logging data model from the WinForms
-/// <see cref="ListViewItem"/> representation so that core logging does not
-/// depend on UI-specific types.
+/// Collects article processing information, skip reasons,
+/// timestamps and action messages independently of the
+/// user interface.
 /// </remarks>
 [Serializable]
-public class TwainLogListener : ListViewItem, ITwainTraceListener
+public class TwainLogListener : ITwainTraceListener
 {
+    /// <summary>
+    /// Gets the accumulated processing messages for this article.
+    /// </summary>
+    /// <remarks>
+    /// The most recent message appears first.
+    /// </remarks>
+    public string LogMessages { get; private set; } = string.Empty;
+
     /// <summary>
     /// Default edit summary used when adding an individual log entry.
     /// </summary>
@@ -105,7 +108,6 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     /// </param>
     public TwainLogListener(string articleTitle)
     {
-        Text = articleTitle;
         ArticleTitle = articleTitle;
     }
 
@@ -160,43 +162,12 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     }
 
     /// <summary>
-    /// Adds a timestamp to this entry and inserts it at the beginning of the
-    /// specified list view.
+    /// Records the current date and time for this log entry.
     /// </summary>
-    /// <param name="listView">
-    /// The list view to which the log entry should be added.
-    /// </param>
-    public void AddAndDateStamp(ListView listView)
+    public void DateStamp()
     {
-        var dateStamp = new ListViewSubItem
-        {
-            Text = DateTime.Now.ToString(CultureInfo.InvariantCulture)
-        };
-
-        base.SubItems.Insert(1, dateStamp);
-
-        // Historical issue:
-        // https://en.wikipedia.org/wiki/Wikipedia_talk:AutoWikiBrowser/Bugs/Archive_11#ArgumentException_in_AWBLogListener.AddAndDateStamp
-        //
-        // TODO: Determine and prevent the underlying ListView insertion
-        // failure rather than suppressing the exception.
-        listView.BeginUpdate();
-
-        try
-        {
-            listView.Items.Insert(0, this);
-        }
-        catch (ArgumentException)
-        {
-            // Preserve legacy behavior until the underlying insertion
-            // condition can be identified and prevented.
-        }
-        finally
-        {
-            listView.EndUpdate();
-        }
-
-        Datestamped = true;
+        TimeStamp = DateTime.Now.ToString(
+            CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -228,7 +199,7 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
                         "\r\n";
                 }
 
-                return output + ToolTipText + "\r\n";
+                return output + LogMessages + "\r\n";
 
             case LogFileType.PlainText:
                 return ArticleTitle;
@@ -249,27 +220,18 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     /// <summary>
     /// Gets or sets the reason the article was skipped.
     /// </summary>
-    public string SkipReason
-    {
-        get => GetSubItemText(SubItem.SkippedReason);
-        protected set => SetSubItemText(SubItem.SkippedReason, value);
-    }
+    public string SkipReason { get; protected set; } = string.Empty;
 
     /// <summary>
     /// Gets the timestamp associated with this log entry.
     /// </summary>
-    public string TimeStamp =>
-        GetSubItemText(SubItem.TimeStamp);
+    public string TimeStamp { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the component or user that caused the article to be
-    /// skipped.
+    /// Gets or sets the component or user that caused the
+    /// article to be skipped.
     /// </summary>
-    public string SkippedBy
-    {
-        get => GetSubItemText(SubItem.SkippedBy);
-        protected set => SetSubItemText(SubItem.SkippedBy, value);
-    }
+    public string SkippedBy { get; protected set; } = string.Empty;
 
     #endregion
 
@@ -370,25 +332,25 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     }
 
     /// <summary>
-    /// Adds text to the log entry's tooltip.
+    /// Adds a processing message to the log entry.
     /// </summary>
-    /// <param name="text">The text to add.</param>
+    /// <param name="text">The message to add.</param>
     /// <remarks>
-    /// New log messages are prepended so that the most recent message appears
-    /// first.
+    /// New log messages are prepended so that the most recent
+    /// message appears first.
     /// </remarks>
     public void Write(string text)
     {
-        if (string.IsNullOrWhiteSpace(ToolTipText))
+        if (string.IsNullOrWhiteSpace(LogMessages))
         {
-            ToolTipText = text;
+            LogMessages = text;
         }
         else
         {
-            ToolTipText =
+            LogMessages =
                 text +
                 Environment.NewLine +
-                ToolTipText;
+                LogMessages;
         }
     }
 
@@ -406,92 +368,6 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     }
 
     #endregion
-
-    private enum SubItem
-    {
-        SkippedBy,
-        SkippedReason,
-        TimeStamp
-    }
-
-    /// <summary>
-    /// Returns the <see cref="ListViewItem.SubItems"/> index for the specified
-    /// piece of log information.
-    /// </summary>
-    /// <param name="subItem">
-    /// The logical subitem whose index should be returned.
-    /// </param>
-    /// <returns>
-    /// The subitem index, or <c>-1</c> when the requested subitem does not
-    /// exist.
-    /// </returns>
-    private int GetSubItemNumber(SubItem subItem)
-    {
-        switch (subItem)
-        {
-            case SubItem.SkippedBy:
-                return Datestamped ? 2 : 1;
-
-            case SubItem.SkippedReason:
-                return Datestamped ? 3 : 2;
-
-            case SubItem.TimeStamp:
-                return Datestamped ? 1 : -1;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(subItem));
-        }
-    }
-
-    /// <summary>
-    /// Returns the text for the specified subitem.
-    /// </summary>
-    /// <param name="subItem">
-    /// The subitem whose text should be returned.
-    /// </param>
-    /// <returns>
-    /// The subitem text, or <see cref="string.Empty"/> when the requested
-    /// information is not available.
-    /// </returns>
-    private string GetSubItemText(SubItem subItem)
-    {
-        switch (subItem)
-        {
-            case SubItem.SkippedBy:
-            case SubItem.SkippedReason:
-                return HaveSkipInfo
-                    ? base.SubItems[GetSubItemNumber(subItem)].Text
-                    : string.Empty;
-
-            case SubItem.TimeStamp:
-                return Datestamped
-                    ? base.SubItems[1].Text
-                    : string.Empty;
-
-            default:
-                return base.SubItems[GetSubItemNumber(subItem)].Text;
-        }
-    }
-
-    /// <summary>
-    /// Stores text for the specified logical log subitem.
-    /// </summary>
-    /// <param name="subItem">The subitem to update.</param>
-    /// <param name="value">The value to store.</param>
-    private void SetSubItemText(SubItem subItem, string value)
-    {
-        if ((subItem == SubItem.SkippedBy ||
-             subItem == SubItem.SkippedReason) &&
-            !HaveSkipInfo)
-        {
-            base.SubItems.Add("SkippedBy");
-            base.SubItems.Add("SkipReason");
-            HaveSkipInfo = true;
-        }
-
-        base.SubItems[GetSubItemNumber(subItem)].Text = value;
-    }
-
     /// <summary>
     /// Marks the article as skipped and records the source and reason.
     /// </summary>
@@ -503,23 +379,11 @@ public class TwainLogListener : ListViewItem, ITwainTraceListener
     /// </param>
     protected void Skip(string mSkippedBy, string mSkipReason)
     {
-        SetSubItemText(SubItem.SkippedBy, mSkippedBy);
-        SetSubItemText(SubItem.SkippedReason, mSkipReason);
+        SkippedBy = mSkippedBy;
+        SkipReason = mSkipReason;
 
         WriteLine(SkipReason, SkippedBy);
 
         Skipped = true;
     }
-
-    /// <summary>
-    /// Prevents consumers of <see cref="TwainLogListener"/> from directly
-    /// accessing the underlying subitem collection.
-    /// </summary>
-    /// <exception cref="NotImplementedException">
-    /// Always thrown because callers should use the strongly named log
-    /// properties instead.
-    /// </exception>
-    public static new ListViewSubItemCollection SubItems =>
-        throw new NotImplementedException(
-            "The SubItems property should not be accessed directly");
 }
