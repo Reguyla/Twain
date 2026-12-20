@@ -21,7 +21,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 */
 
 using System.Reflection;
-using System.Windows.Forms;
 
 namespace Twain.Core.Plugin;
 
@@ -376,15 +375,10 @@ public static class PluginManager
         Exception exception)
     {
         ErrorHandler.HandleException(exception);
+
         Tools.WriteDebug(
             nameof(LoadPlugins),
             exception.ToString());
-
-        MessageBox.Show(
-            exception.Message,
-            "Problem loading plugins",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Error);
     }
 
     // TODO (Plugin Modernization):
@@ -481,7 +475,7 @@ public static class PluginManager
 
         if (AWBPlugins.ContainsKey(awbPlugin.Name))
         {
-            ShowDuplicatePluginMessage(
+            ReportDuplicatePlugin(
                 awbPlugin.Name,
                 pluginFile,
                 "Plugin");
@@ -517,7 +511,7 @@ public static class PluginManager
         if (AWBBasePlugins.ContainsKey(
                 awbBasePlugin.Name))
         {
-            ShowDuplicatePluginMessage(
+            ReportDuplicatePlugin(
                 awbBasePlugin.Name,
                 pluginFile,
                 "Base Plugin");
@@ -552,7 +546,7 @@ public static class PluginManager
         if (ListMakerPlugins.ContainsKey(
                 listMakerPlugin.Name))
         {
-            ShowDuplicatePluginMessage(
+            ReportDuplicatePlugin(
                 listMakerPlugin.Name,
                 pluginFile,
                 "ListMaker Plugin");
@@ -655,22 +649,28 @@ public static class PluginManager
     }
 
     /// <summary>
-    /// Displays a warning when two plugins use the same name.
+    /// Reports a warning when two plugins use the same name.
     /// </summary>
-    private static void ShowDuplicatePluginMessage(
+    /// <param name="pluginName">
+    /// The name of the duplicate plugin.
+    /// </param>
+    /// <param name="pluginFile">
+    /// The assembly path of the duplicate plugin.
+    /// </param>
+    /// <param name="pluginType">
+    /// The category of plugin being loaded.
+    /// </param>
+    private static void ReportDuplicatePlugin(
         string pluginName,
         string pluginFile,
         string pluginType)
     {
-        MessageBox.Show(
-            $"A plugin with the name \"{pluginName}\" has already " +
-            "been added.\r\n" +
-            "Please remove old duplicates from your Twain " +
-            "directory and restart the application.\r\n" +
-            $"The duplicate was loaded from \"{pluginFile}\".",
-            $"Duplicate {pluginType}",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Warning);
+        Tools.WriteDebug(
+            nameof(PluginManager),
+            $"Duplicate {pluginType}: " +
+            $"A plugin with the name \"{pluginName}\" " +
+            "has already been registered. " +
+            $"Duplicate assembly: \"{pluginFile}\".");
     }
 
     /// <summary>
