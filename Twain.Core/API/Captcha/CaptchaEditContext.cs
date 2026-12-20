@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.API.Captcha;
+﻿namespace Twain.Core.API.Captcha;
 
 /// <summary>
 /// Represents the original wiki, authentication, page, and revision

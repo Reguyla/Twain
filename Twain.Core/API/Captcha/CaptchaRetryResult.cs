@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.API.Captcha;
+﻿namespace Twain.Core.API.Captcha;
 
 /// <summary>
 /// Represents the outcome of a CAPTCHA verification

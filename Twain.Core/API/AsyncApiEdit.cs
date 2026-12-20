@@ -1838,33 +1838,33 @@ public class AsyncApiEdit
                 cancellationToken));
     }
 
-/// <summary>
-/// Requests cancellation of the active API operation.
-/// Preserves legacy operation tracking while supporting
-/// operations started directly through the task-based editor.
-/// </summary>
-/// <remarks>
-/// Cancellation is asynchronous. This method does not
-/// wait for the active operation to finish.
-/// </remarks>
-public void Abort()
-{
-    // Handle operations started through the legacy wrapper.
-    if (TryCancelTrackedModernOperation())
+    /// <summary>
+    /// Requests cancellation of the active API operation.
+    /// Preserves legacy operation tracking while supporting
+    /// operations started directly through the task-based editor.
+    /// </summary>
+    /// <remarks>
+    /// Cancellation is asynchronous. This method does not
+    /// wait for the active operation to finish.
+    /// </remarks>
+    public void Abort()
     {
-        return;
-    }
+        // Handle operations started through the legacy wrapper.
+        if (TryCancelTrackedModernOperation())
+        {
+            return;
+        }
 
-    // Handle operations started directly through the task-based
-    // editor, including Save, Watch, Unwatch, and API queries.
-    if (ModernEditor.CancelCurrentOperation())
-    {
-        return;
-    }
+        // Handle operations started directly through the task-based
+        // editor, including Save, Watch, Unwatch, and API queries.
+        if (ModernEditor.CancelCurrentOperation())
+        {
+            return;
+        }
 
-    // No operation is currently active.
-    NotifyIdleAbort();
-}
+        // No operation is currently active.
+        NotifyIdleAbort();
+    }
 
     /// <summary>
     /// Requests cancellation of an operation started through

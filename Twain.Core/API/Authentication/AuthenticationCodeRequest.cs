@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.API.Authentication;
+﻿namespace Twain.Core.API.Authentication;
 
 /// <summary>
 /// Describes a request for an authentication verification code

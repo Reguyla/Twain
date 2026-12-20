@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Twain.Core.API.Capabilities;
+﻿namespace Twain.Core.API.Capabilities;
 
 /// <summary>
 /// Represents an immutable snapshot of the parameters

@@ -3,7 +3,6 @@ using Twain.Core.API;
 using Twain.Core.Disambiguation;
 using Twain.Core.Parse;
 using Twain.Core.Plugin;
-using static System.Collections.Specialized.BitVector32;
 
 namespace Twain.Core.Processing;
 

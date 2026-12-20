@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-
-namespace Twain.Core.Parse;
+﻿namespace Twain.Core.Parse;
 
 /// <summary>
 /// Represents an immutable snapshot of statistics for an individual

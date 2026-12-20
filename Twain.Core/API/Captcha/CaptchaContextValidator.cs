@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Twain.Core.API.Captcha;
+﻿namespace Twain.Core.API.Captcha;
 
 /// <summary>
 /// Validates whether the current API editing context still
