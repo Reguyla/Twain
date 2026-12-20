@@ -29,10 +29,29 @@
             BorderThickness="1"
             CornerRadius="{DynamicResource TwainControlCornerRadius}">
 
-            <TextBlock
-                x:Name="MessageTextBlock"
-                Foreground="{DynamicResource TwainTextPrimaryBrush}"
-                TextWrapping="Wrap" />
+            <StackPanel
+                Spacing="{DynamicResource TwainSpacingSmall}">
+
+                <TextBlock
+                    x:Name="SeverityTextBlock"
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource TwainTextPrimaryBrush}"
+                    IsVisible="False" />
+
+                <ScrollViewer
+                    MaxHeight="420"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+
+                    <SelectableTextBlock
+                        x:Name="MessageTextBlock"
+                        Foreground="{DynamicResource TwainTextPrimaryBrush}"
+                        TextWrapping="Wrap" />
+
+                </ScrollViewer>
+
+            </StackPanel>
 
         </Border>
 

@@ -21,7 +21,6 @@ using System.Security.Authentication;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
-using System.Windows.Forms;
 using Twain.Core.API;
 using Twain.Core.API.Authentication;
 using Twain.Core.Configuration;
@@ -48,10 +47,6 @@ namespace Twain.Core;
 /// </remarks>
 public class Session
 {
-    // TODO: Remove the remaining WinForms message box dependencies.
-    // Move user-facing notifications to events or another UI-neutral
-    // abstraction so this class can remain in Twain.Core.
-
     // TODO: Reduce Session's direct dependency on global Variables state.
     // Site and project configuration should eventually be represented by
     // explicit session/configuration objects that can be passed to consumers.
@@ -391,6 +386,25 @@ public class Session
     public event AsyncEventHandler Aborted;
 
     /// <summary>
+    /// Publishes a user-facing session notification.
+    /// </summary>
+    /// <param name="title">The notification title.</param>
+    /// <param name="message">The notification content.</param>
+    /// <param name="severity">The notification severity.</param>
+    private void PublishNotification(
+        string title,
+        string message,
+        SessionNotificationSeverity severity)
+    {
+        NotificationRequested?.Invoke(
+            this,
+            new SessionNotificationEventArgs(
+                title,
+                message,
+                severity));
+    }
+
+    /// <summary>
     /// Forwards an editor open-complete event to session subscribers.
     /// </summary>
     /// <param name="sender">
@@ -491,6 +505,16 @@ public class Session
     private void OnAborted(AsyncApiEdit sender) =>
         Aborted?.Invoke(sender);
 
+    /// <summary>
+    /// Occurs when the session generates a user-facing notification.
+    /// </summary>
+    /// <remarks>
+    /// Subscribers are responsible for presenting notifications
+    /// and marshaling them to the appropriate UI thread when necessary.
+    /// </remarks>
+    public event EventHandler<SessionNotificationEventArgs>?
+        NotificationRequested;
+
     #endregion
 
     /// <summary>
@@ -575,11 +599,10 @@ public class Session
             // HTTP -> HTTPS), offer to update the configured wiki URL,
             // recreate the editor using the redirected URI, and retry
             // project initialization before reporting a failure.
-            MessageBox.Show(
-                ex.Message,
+            PublishNotification(
                 ex.Header,
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+                ex.Message,
+                SessionNotificationSeverity.Error);
 
             return false;
         }
@@ -1318,7 +1341,7 @@ public class Session
     /// <param name="messagesNode">
     /// The JSON node expected to contain the configured message array.
     /// </param>
-    private static void JSONMessages(JsonNode? messagesNode)
+    internal void JSONMessages(JsonNode? messagesNode)
     {
         if (messagesNode is not JsonArray messages)
         {
@@ -1421,7 +1444,7 @@ public class Session
     /// <param name="message">
     /// The JSON object describing the automated message.
     /// </param>
-    private static void JSONMessage(
+    private void JSONMessage(
         string versionString,
         JsonObject message)
     {
@@ -1451,13 +1474,10 @@ public class Session
             return;
         }
 
-        // TODO: Replace the direct MessageBox dependency with a Session
-        // event handled by the application UI.
-        MessageBox.Show(
-            text.Trim(),
+        PublishNotification(
             "Automated message",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
+            text.Trim(),
+            SessionNotificationSeverity.Information);
     }
 
     /// <summary>
@@ -1538,17 +1558,16 @@ public class Session
     /// <param name="exception">
     /// The HTTP request exception to report.
     /// </param>
-    private static void ShowProjectLoadHttpException(
+    internal void ShowProjectLoadHttpException(
         HttpRequestException exception)
     {
         if (exception.StatusCode == HttpStatusCode.Unauthorized)
             return;
 
-        MessageBox.Show(
-            BuildProjectLoadHttpExceptionMessage(exception),
+        PublishNotification(
             "Error connecting to wiki",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Error);
+            BuildProjectLoadHttpExceptionMessage(exception),
+            SessionNotificationSeverity.Error);
     }
 
     /// <summary>
@@ -1583,7 +1602,7 @@ public class Session
     /// <param name="exception">
     /// The exception to report.
     /// </param>
-    private static void ShowProjectLoadException(
+    internal void ShowProjectLoadException(
         Exception exception)
     {
         (string message, string guidance) =
@@ -1593,11 +1612,10 @@ public class Session
             nameof(LoadProjectOptions),
             exception.ToString());
 
-        MessageBox.Show(
-            $"{guidance}\r\n\r\nError description: {message}",
+        PublishNotification(
             "Error connecting to wiki",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Error);
+            $"{guidance}\r\n\r\nError description: {message}",
+            SessionNotificationSeverity.Error);
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -44,6 +46,21 @@ public partial class ShellWindow : Window
     private ShellViewModel? _subscribedShellViewModel;
 
     /// <summary>
+    /// Stores pending session notifications in display order.
+    /// Accessed exclusively on the UI thread.
+    /// </summary>
+    private readonly Queue<(
+        Session Session,
+        SessionNotificationEventArgs Notification)>
+        _pendingSessionNotifications = new();
+
+    /// <summary>
+    /// Indicates whether session notifications are
+    /// currently being displayed.
+    /// </summary>
+    private bool _displayingSessionNotifications;
+
+    /// <summary>
     /// Tracks the elapsed time since the application shell was created.
     /// </summary>
     private readonly Stopwatch _applicationSessionTimer =
@@ -68,6 +85,9 @@ public partial class ShellWindow : Window
             _subscribedShellViewModel.Session
                 .AuthenticationCodeProvider = null;
 
+            _subscribedShellViewModel.Session.NotificationRequested -=
+                Session_NotificationRequested;
+
             _subscribedShellViewModel.NewTalkMessagesDetected -=
                 ShellViewModel_NewTalkMessagesDetected;
 
@@ -91,6 +111,9 @@ public partial class ShellWindow : Window
         viewModel.Session.AuthenticationCodeProvider =
             new AvaloniaAuthenticationCodeProvider(() => this);
 
+        viewModel.Session.NotificationRequested +=
+            Session_NotificationRequested;
+
         viewModel.Workspace.ConfirmShutdownRequested =
             ConfirmShutdownAsync;
 
@@ -113,6 +136,91 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>
+    /// Queues a session notification for presentation
+    /// on the Avalonia UI thread.
+    /// </summary>
+    /// <param name="sender">
+    /// The session that generated the notification.
+    /// </param>
+    /// <param name="e">
+    /// The notification to display.
+    /// </param>
+    private void Session_NotificationRequested(
+        object? sender,
+        SessionNotificationEventArgs e)
+    {
+        if (sender is not Session session)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(
+                    _subscribedShellViewModel?.Session,
+                    session))
+            {
+                return;
+            }
+
+            _pendingSessionNotifications.Enqueue((session, e));
+
+            _ = DisplayPendingSessionNotificationsAsync();
+        });
+    }
+
+    /// <summary>
+    /// Displays pending session notifications sequentially.
+    /// </summary>
+    /// <remarks>
+    /// Must be called on the UI thread. Notifications belonging
+    /// to a previously active session are discarded.
+    /// </remarks>
+    private async Task DisplayPendingSessionNotificationsAsync()
+    {
+        if (_displayingSessionNotifications || !IsVisible)
+        {
+            return;
+        }
+
+        _displayingSessionNotifications = true;
+
+        try
+        {
+            while (IsVisible &&
+                   _pendingSessionNotifications.Count > 0)
+            {
+                var pending =
+                    _pendingSessionNotifications.Dequeue();
+
+                if (!ReferenceEquals(
+                        _subscribedShellViewModel?.Session,
+                        pending.Session))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    MessageDialogWindow dialog =
+                        new(pending.Notification);
+
+                    await dialog.ShowDialog<bool>(this);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"Unable to display session notification: {ex}");
+                }
+            }
+        }
+        finally
+        {
+            _displayingSessionNotifications = false;
+        }
+    }
+
+    /// <summary>
     /// Checks for updates after the main shell opens.
     /// </summary>
     private async void ShellWindow_Opened(
@@ -120,6 +228,7 @@ public partial class ShellWindow : Window
         EventArgs e)
     {
         Opened -= ShellWindow_Opened;
+        await DisplayPendingSessionNotificationsAsync();
 
         if (DataContext is not ShellViewModel viewModel)
         {
