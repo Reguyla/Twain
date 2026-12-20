@@ -1,9 +1,6 @@
-﻿using System;
+﻿using NUnit.Framework;
 using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Xml;
-using NUnit.Framework;
 using Twain.Core.API;
 using Twain.Core.API.Capabilities;
 using Twain.Tests.Infrastructure;

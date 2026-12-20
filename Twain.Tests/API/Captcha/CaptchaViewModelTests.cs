@@ -1,7 +1,4 @@
-﻿using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media.Imaging;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using System.Xml;
 using Twain.Core;
 using Twain.Core.API;

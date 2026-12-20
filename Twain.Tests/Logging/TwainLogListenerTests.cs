@@ -1,5 +1,4 @@
-﻿using System;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core.Logging;
 
 namespace Twain.Tests.Logging;

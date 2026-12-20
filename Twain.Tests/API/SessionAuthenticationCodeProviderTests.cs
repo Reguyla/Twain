@@ -1,6 +1,4 @@
 ﻿using NUnit.Framework;
-using System.Threading;
-using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.API.Authentication;

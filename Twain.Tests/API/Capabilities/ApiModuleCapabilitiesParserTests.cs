@@ -1,6 +1,4 @@
-﻿using System;
-using System.Text.Json;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core.API.Capabilities;
 
 namespace Twain.Tests.API.Capabilities;

@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core.API;
 
 namespace Twain.Tests.API.Diagnostics;
