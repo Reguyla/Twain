@@ -1,12 +1,7 @@
-﻿using System.Configuration;
-using System.Reflection;
+﻿using System.Reflection;
 using System.Threading;
 using Twain.Core.API;
 using Twain.Core.Versioning;
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-/* Don't use anything WikiFunctions-specific here, for source-compatibility with Updater  */
-//////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace Twain.Core
 {
@@ -183,14 +178,16 @@ namespace Twain.Core
         }
 
         /// <summary>
-        /// Determines whether an exception represents an I/O failure directly or
-        /// through a configuration exception.
+        /// Determines whether an exception represents a direct I/O failure.
         /// </summary>
+        /// <param name="ex">The exception to evaluate.</param>
+        /// <returns>
+        /// <see langword="true"/> when the exception represents an I/O failure;
+        /// otherwise, <see langword="false"/>.
+        /// </returns>
         private static bool IsIoException(Exception ex)
         {
-            return ex is IOException ||
-                   ex is ConfigurationErrorsException &&
-                   ex.InnerException?.InnerException is IOException;
+            return ex is IOException;
         }
 
         /// <summary>
