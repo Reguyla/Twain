@@ -60,14 +60,64 @@ public static class ProfileLoginService
     /// <returns>
     /// The result of the login attempt.
     /// </returns>
-    public static async Task<LoginResult> LoginAsync(
+    public static Task<LoginResult> LoginAsync(
         Session session,
         string username,
         string password,
         string loginDomain,
         CancellationToken cancellationToken = default)
     {
+        return LoginAsync(
+            session,
+            username,
+            password,
+            loginDomain,
+            static (wikiSession, token) =>
+                Task.Run(wikiSession.Update, token),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Authenticates a wiki session using the supplied
+    /// registration verification operation.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session to authenticate.
+    /// </param>
+    /// <param name="username">
+    /// The username to use for authentication.
+    /// </param>
+    /// <param name="password">
+    /// The password to use for authentication.
+    /// </param>
+    /// <param name="loginDomain">
+    /// The optional login domain.
+    /// </param>
+    /// <param name="verifyRegistrationAsync">
+    /// The operation used to verify registration and editing
+    /// eligibility after authentication.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the login operation.
+    /// </param>
+    /// <returns>
+    /// The result of the login attempt.
+    /// </returns>
+    /// <remarks>
+    /// Allows registration verification to be controlled
+    /// independently of live wiki network operations.
+    /// </remarks>
+    internal static async Task<LoginResult> LoginAsync(
+        Session session,
+        string username,
+        string password,
+        string loginDomain,
+        Func<Session, CancellationToken, Task<WikiStatusResult>>
+            verifyRegistrationAsync,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(verifyRegistrationAsync);
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -93,11 +143,17 @@ public static class ProfileLoginService
             cancellationToken.ThrowIfCancellationRequested();
 
             WikiStatusResult registrationStatus =
-                await Task.Run(
-                    session.Update,
+                await verifyRegistrationAsync(
+                    session,
                     cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
+
+            if (registrationStatus != WikiStatusResult.Registered)
+            {
+                await ClearFailedAuthenticationAsync(
+                    session).ConfigureAwait(false);
+            }
 
             return registrationStatus switch
             {
@@ -127,11 +183,16 @@ public static class ProfileLoginService
         }
         catch (OperationCanceledException)
         {
-            session.RequireUpdate();
+            await ClearFailedAuthenticationAsync(
+                session).ConfigureAwait(false);
+
             throw;
         }
         catch (UriChangedException ex)
         {
+            await ClearFailedAuthenticationAsync(
+                session).ConfigureAwait(false);
+
             return new LoginResult(
                 LoginStatus.UriChanged,
                 ex.Message,
@@ -139,10 +200,76 @@ public static class ProfileLoginService
         }
         catch (LoginException ex)
         {
+            await ClearFailedAuthenticationAsync(
+                session).ConfigureAwait(false);
+
             return new LoginResult(
                 LoginStatus.LoginFailed,
                 ex.Message,
                 "Login failed");
+        }
+        catch
+        {
+            await ClearFailedAuthenticationAsync(
+                session).ConfigureAwait(false);
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Discards authentication following an unsuccessful
+    /// registration verification.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session whose authentication must be discarded.
+    /// </param>
+    /// <returns>
+    /// A task representing completion of authentication cleanup.
+    /// </returns>
+    /// <remarks>
+    /// Attempts server-side logout before discarding local
+    /// authentication state.
+    ///
+    /// Cleanup is independent of the original login cancellation
+    /// token so that cancellation cannot prevent authentication
+    /// from being discarded.
+    /// </remarks>
+    private static async Task ClearFailedAuthenticationAsync(
+        Session session)
+    {
+        session.RequireUpdate();
+
+        AsyncApiEdit editor = session.Editor;
+
+        try
+        {
+            if (editor.User.IsLoggedIn)
+            {
+                await editor.LogoutAsync(
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            Tools.WriteDebug(
+                nameof(ClearFailedAuthenticationAsync),
+                "Server-side logout failed: " +
+                ex.GetType().Name);
+        }
+        finally
+        {
+            try
+            {
+                editor.ResetAuthenticationState();
+            }
+            catch (Exception ex)
+            {
+                Tools.WriteDebug(
+                    nameof(ClearFailedAuthenticationAsync),
+                    "Local authentication reset failed: " +
+                    ex.GetType().Name);
+            }
         }
     }
 }

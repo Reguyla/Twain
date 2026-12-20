@@ -1,4 +1,5 @@
 ﻿using NUnit.Framework;
+using System.Net;
 using System.Xml;
 using Twain.Core.API;
 
@@ -838,6 +839,172 @@ public sealed class ApiEditAuthenticationTests
                 Is.Not.EqualTo(original));
         });
     }
+    #endregion
+
+    #region Authentication reset
+
+    /// <summary>
+    /// Verifies that resetting authentication clears an
+    /// authenticated user's identity and permissions.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_WhenAuthenticated_ClearsUser()
+    {
+        ApiEdit editor = CreateEditor();
+
+        UserInfo authenticatedUser = CreateUserInfo(
+            groups: "<g>user</g><g>sysop</g>",
+            rights: "<r>edit</r><r>delete</r>",
+            hasMessages: true,
+            notifications: 5);
+
+        editor.ApplyRefreshedUserInfo(
+            editor.User,
+            authenticatedUser);
+
+        Guid originalId = editor.AuthenticationSessionId;
+
+        Assert.That(editor.User.IsLoggedIn, Is.True);
+        Assert.That(editor.User.IsSysop, Is.True);
+        Assert.That(editor.User.HasRight("edit"), Is.True);
+
+        editor.ResetAuthenticationState();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                editor.User,
+                Is.Not.SameAs(authenticatedUser));
+
+            Assert.That(editor.User.IsLoggedIn, Is.False);
+            Assert.That(editor.User.IsSysop, Is.False);
+            Assert.That(editor.User.HasRight("edit"), Is.False);
+            Assert.That(editor.User.HasRight("delete"), Is.False);
+            Assert.That(editor.User.HasMessages, Is.False);
+            Assert.That(editor.User.Notifications, Is.Zero);
+
+            Assert.That(
+                editor.AuthenticationSessionId,
+                Is.Not.EqualTo(originalId));
+
+            Assert.That(
+                editor.AuthenticationSessionId,
+                Is.Not.EqualTo(Guid.Empty));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that authentication reset discards populated
+    /// cookies from the previous authentication session.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_DiscardsAuthenticationCookies()
+    {
+        ApiEdit editor = CreateEditor();
+
+        Uri wikiUri = new(WikiUrl);
+
+        CookieContainer originalCookies = editor.Cookies;
+
+        originalCookies.Add(
+            wikiUri,
+            new Cookie("session", "example-session"));
+
+        originalCookies.Add(
+            wikiUri,
+            new Cookie("token", "example-token"));
+
+        Assert.That(
+            originalCookies.GetCookies(wikiUri).Count,
+            Is.EqualTo(2));
+
+        editor.ResetAuthenticationState();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                editor.Cookies,
+                Is.Not.SameAs(originalCookies));
+
+            Assert.That(editor.Cookies.Count, Is.Zero);
+
+            Assert.That(
+                editor.Cookies.GetCookies(wikiUri).Count,
+                Is.Zero);
+        });
+    }
+
+    /// <summary>
+    /// Verifies that authentication reset discards the previous
+    /// page context while preserving the configured wiki.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_ResetsPageContextAndPreservesWiki()
+    {
+        ApiEdit editor = CreateEditor();
+
+        PageInfo originalPage = editor.Page;
+
+        string originalUrl = editor.URL;
+
+        editor.ResetAuthenticationState();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                editor.Page,
+                Is.Not.SameAs(originalPage));
+
+            Assert.That(
+                editor.Page.PageID,
+                Is.EqualTo(-1L));
+
+            Assert.That(
+                editor.Page.RevisionID,
+                Is.EqualTo(-1L));
+
+            Assert.That(
+                editor.URL,
+                Is.EqualTo(originalUrl));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that resetting authentication invalidates the
+    /// previous shared authentication context and separates
+    /// the editor from existing clones.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_InvalidatesPreviousCloneContext()
+    {
+        ApiEdit editor = CreateEditor();
+
+        ApiEdit clone = (ApiEdit)editor.Clone();
+
+        Guid originalId = editor.AuthenticationSessionId;
+
+        editor.ResetAuthenticationState();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                editor.AuthenticationSessionId,
+                Is.Not.EqualTo(originalId));
+
+            Assert.That(
+                clone.AuthenticationSessionId,
+                Is.Not.EqualTo(originalId));
+
+            Assert.That(
+                editor.AuthenticationSessionId,
+                Is.Not.EqualTo(clone.AuthenticationSessionId));
+
+            Assert.That(
+                editor.Cookies,
+                Is.Not.SameAs(clone.Cookies));
+        });
+    }
+
     #endregion
 
     #region User information refresh

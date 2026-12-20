@@ -158,6 +158,18 @@ public class AsyncApiEditModernTests
                 resetWhileActive,
                 Throws.TypeOf<InvocationException>());
 
+            // Authentication reset must also respect the operation gate.
+            Guid authenticationSessionId =
+                editor.SynchronousEditor.AuthenticationSessionId;
+
+            Assert.That(
+                () => editor.ResetAuthenticationState(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                editor.SynchronousEditor.AuthenticationSessionId,
+                Is.EqualTo(authenticationSessionId));
+
             // Clone must not clone the shared ApiEdit while preview is active.
             Action cloneWhileActive = () => editor.Clone();
 
@@ -187,6 +199,118 @@ public class AsyncApiEditModernTests
             editor.State,
             Is.EqualTo(AsyncApiEditModern.EditState.Ready));
     }
+
+    #region Authentication reset
+
+    /// <summary>
+    /// Verifies that resetting authentication invalidates the
+    /// previous local authentication context.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_InvalidatesAuthenticationContext()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Guid originalSessionId =
+            editor.SynchronousEditor.AuthenticationSessionId;
+
+        var originalUser = editor.User;
+
+        var originalCookies =
+            editor.SynchronousEditor.Cookies;
+
+        editor.ResetAuthenticationState();
+
+        Assert.That(
+            editor.SynchronousEditor.AuthenticationSessionId,
+            Is.Not.EqualTo(originalSessionId));
+
+        Assert.That(
+            editor.User,
+            Is.Not.SameAs(originalUser));
+
+        Assert.That(
+            editor.SynchronousEditor.Cookies,
+            Is.Not.SameAs(originalCookies));
+
+        Assert.That(editor.User.IsLoggedIn, Is.False);
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that authentication can be reset repeatedly.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_WhenRepeated_RemainsUsable()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        Guid originalSessionId =
+            editor.SynchronousEditor.AuthenticationSessionId;
+
+        editor.ResetAuthenticationState();
+
+        Guid firstResetSessionId =
+            editor.SynchronousEditor.AuthenticationSessionId;
+
+        editor.ResetAuthenticationState();
+
+        Assert.That(
+            firstResetSessionId,
+            Is.Not.EqualTo(originalSessionId));
+
+        Assert.That(
+            editor.SynchronousEditor.AuthenticationSessionId,
+            Is.Not.EqualTo(firstResetSessionId));
+
+        Assert.That(editor.User.IsLoggedIn, Is.False);
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that authentication reset releases the operation
+    /// gate and permits subsequent API operations.
+    /// </summary>
+    [Test]
+    public async Task ResetAuthenticationState_AllowsSubsequentOperations()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            PreviewResult = "<p>Completed preview</p>"
+        };
+
+        AsyncApiEditModern editor = CreateEditor(operations);
+
+        await editor.PreviewAsync(
+            "Sandbox",
+            "Before authentication reset");
+
+        editor.ResetAuthenticationState();
+
+        string result = await editor.PreviewAsync(
+            "Sandbox",
+            "After authentication reset");
+
+        Assert.That(
+            result,
+            Is.EqualTo("<p>Completed preview</p>"));
+
+        Assert.That(
+            operations.PreviewCallCount,
+            Is.EqualTo(2));
+
+        Assert.That(editor.IsActive, Is.False);
+
+        Assert.That(
+            editor.State,
+            Is.EqualTo(AsyncApiEditModern.EditState.Ready));
+    }
+
+    #endregion
 
     [Test]
     public void ActivePreview_WhenCancellationRequested_CompletesWithActualResult()

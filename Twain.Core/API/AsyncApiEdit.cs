@@ -1462,6 +1462,32 @@ public class AsyncApiEdit
     }
 
     /// <summary>
+    /// Discards local authentication state without contacting
+    /// the wiki.
+    /// </summary>
+    /// <remarks>
+    /// Coordinates authentication cleanup with both the legacy
+    /// and modern asynchronous operation infrastructure.
+    /// This does not terminate the server-side session.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    internal void ResetAuthenticationState()
+    {
+        lock (ModernSyncRoot)
+        {
+            if (IsActive)
+            {
+                throw new InvocationException(
+                    "Cannot reset authentication while an API operation is active.");
+            }
+
+            ModernEditor.ResetAuthenticationState();
+        }
+    }
+
+    /// <summary>
     /// Authenticates the current API editor asynchronously.
     /// </summary>
     /// <param name="username">
@@ -1498,6 +1524,31 @@ public class AsyncApiEdit
                 username,
                 password,
                 loginDomain,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// Asynchronously logs out the current API editor.
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// Token used to cancel the logout operation.
+    /// </param>
+    /// <returns>
+    /// A task representing the logout operation.
+    /// </returns>
+    /// <remarks>
+    /// Reuses the existing asynchronous operation infrastructure.
+    /// Logout failures are returned to the awaiting caller
+    /// without invoking the legacy operation failure handler.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    public Task LogoutAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return StartDirectModernOperation(
+            () => ModernEditor.LogoutAsync(
                 cancellationToken));
     }
 

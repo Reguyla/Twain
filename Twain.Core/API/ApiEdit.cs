@@ -1258,9 +1258,17 @@ public class ApiEdit : IApiEdit
     /// the local page, user, and cookie state.
     /// </summary>
     /// <remarks>
-    /// Used when beginning a new login or after a successful logout.
+    /// Used when beginning a new login, after a successful logout,
+    /// or when local authentication must be discarded following
+    /// unsuccessful registration verification.
+    ///
+    /// This method does not contact the wiki or terminate the
+    /// server-side authentication session.
+    ///
+    /// Callers must ensure that no API operation is currently
+    /// using this editor before resetting its authentication state.
     /// </remarks>
-    private void ResetAuthenticationState()
+    internal void ResetAuthenticationState()
     {
         RenewAuthenticationContext();
 

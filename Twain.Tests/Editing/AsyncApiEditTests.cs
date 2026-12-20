@@ -75,6 +75,94 @@ public sealed class AsyncApiEditTests
 
     #endregion
 
+    #region Authentication reset
+
+    /// <summary>
+    /// Verifies that authentication reset through the
+    /// compatibility wrapper clears local authentication state
+    /// without replacing the underlying editor.
+    /// </summary>
+    [Test]
+    public void ResetAuthenticationState_ClearsUnderlyingAuthentication()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        ApiEdit originalEditor = editor.SynchronousEditor;
+
+        Guid originalSessionId =
+            originalEditor.AuthenticationSessionId;
+
+        var originalUser = editor.User;
+        var originalCookies = originalEditor.Cookies;
+
+        editor.ResetAuthenticationState();
+
+        Assert.That(
+            editor.SynchronousEditor,
+            Is.SameAs(originalEditor));
+
+        Assert.That(
+            originalEditor.AuthenticationSessionId,
+            Is.Not.EqualTo(originalSessionId));
+
+        Assert.That(
+            editor.User,
+            Is.Not.SameAs(originalUser));
+
+        Assert.That(
+            originalEditor.Cookies,
+            Is.Not.SameAs(originalCookies));
+
+        Assert.That(editor.User.IsLoggedIn, Is.False);
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    /// <summary>
+    /// Verifies that authentication reset does not prevent
+    /// subsequent task-based API operations.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ResetAuthenticationState_AllowsSubsequentQuery(
+        bool useJson)
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiResult = "<api><query /></api>",
+            QueryApiJsonResult = "{\"query\":{}}"
+        };
+
+        AsyncApiEdit editor = CreateEditor(operations);
+
+        await ExecuteQueryAsync(editor, useJson);
+
+        editor.ResetAuthenticationState();
+
+        string result = await ExecuteQueryAsync(
+            editor,
+            useJson);
+
+        Assert.That(
+            result,
+            Is.EqualTo(useJson
+                ? operations.QueryApiJsonResult
+                : operations.QueryApiResult));
+
+        Assert.That(
+            operations.QueryApiCallCount,
+            Is.EqualTo(useJson ? 0 : 2));
+
+        Assert.That(
+            operations.QueryApiJsonCallCount,
+            Is.EqualTo(useJson ? 2 : 0));
+
+        Assert.That(editor.IsActive, Is.False);
+    }
+
+    #endregion
+
     #region Query execution
 
     [TestCase(false)]
@@ -338,6 +426,17 @@ public sealed class AsyncApiEditTests
 
             Assert.That(editor.IsActive, Is.True);
 
+            Guid authenticationSessionId =
+                editor.SynchronousEditor.AuthenticationSessionId;
+
+            Assert.That(
+                () => editor.ResetAuthenticationState(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                editor.SynchronousEditor.AuthenticationSessionId,
+                Is.EqualTo(authenticationSessionId));
+
             Action startSecondQuery = () =>
             {
                 ExecuteQueryAsync(
@@ -388,6 +487,17 @@ public sealed class AsyncApiEditTests
                 Is.True);
 
             Assert.That(editor.IsActive, Is.True);
+
+            Guid authenticationSessionId =
+                editor.SynchronousEditor.AuthenticationSessionId;
+
+            Assert.That(
+                () => editor.ResetAuthenticationState(),
+                Throws.TypeOf<InvocationException>());
+
+            Assert.That(
+                editor.SynchronousEditor.AuthenticationSessionId,
+                Is.EqualTo(authenticationSessionId));
 
             Action startQuery = () =>
             {

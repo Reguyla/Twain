@@ -140,6 +140,35 @@ internal sealed class FakeApiEditModernOperations
     public Action<ApiEdit, string, string, string, CancellationToken>?
         LoginHandler
     { get; set; }
+
+    /// <summary>
+    /// Gets the number of times logout was invoked.
+    /// </summary>
+    public int LogoutCallCount { get; private set; }
+
+    /// <summary>
+    /// Gets the API editor supplied to the logout operation.
+    /// </summary>
+    public ApiEdit? LogoutEditor { get; private set; }
+
+    /// <summary>
+    /// Gets the cancellation token supplied to logout.
+    /// </summary>
+    public CancellationToken LogoutCancellationToken
+    {
+        get;
+        private set;
+    }
+
+    /// <summary>
+    /// Gets or sets the controlled implementation of a
+    /// logout operation.
+    /// </summary>
+    public Action<ApiEdit, CancellationToken>? LogoutHandler
+    {
+        get;
+        set;
+    }
     public int WatchCallCount { get; private set; }
 
     public ApiEdit WatchEditor { get; private set; }
@@ -510,20 +539,36 @@ internal sealed class FakeApiEditModernOperations
     }
 
     /// <summary>
-    /// Logs out the current API session.
+    /// Records a logout request and invokes the configured
+    /// logout behavior.
     /// </summary>
-    /// <param name="editor">The API editor used for the request.</param>
+    /// <param name="editor">
+    /// The API editor used for the request.
+    /// </param>
     /// <param name="cancellationToken">
     /// The token used to cancel the operation.
     /// </param>
     /// <exception cref="NotSupportedException">
-    /// Always thrown because logout behavior has not been configured for this test.
+    /// Logout behavior has not been configured for this test.
     /// </exception>
     public void Logout(
         ApiEdit editor,
-        CancellationToken cancellationToken) =>
-        throw new NotSupportedException(
-            "Logout was not configured for this test.");
+        CancellationToken cancellationToken)
+    {
+        LogoutCallCount++;
+        LogoutEditor = editor;
+        LogoutCancellationToken = cancellationToken;
+
+        if (LogoutHandler is null)
+        {
+            throw new NotSupportedException(
+                "Logout was not configured for this test.");
+        }
+
+        LogoutHandler(
+            editor,
+            cancellationToken);
+    }
 
     /// <summary>
     /// Records a request to watch the specified page.

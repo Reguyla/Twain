@@ -1042,6 +1042,36 @@ public class AsyncApiEditModern
             RaiseStateChanged();
     }
 
+    /// <summary>
+    /// Discards local authentication state without contacting
+    /// the wiki.
+    /// </summary>
+    /// <remarks>
+    /// Uses the shared operation gate to prevent authentication
+    /// state from being modified during an active API operation.
+    /// This does not terminate the server-side session.
+    /// </remarks>
+    /// <exception cref="InvocationException">
+    /// Another asynchronous API operation is already active.
+    /// </exception>
+    internal void ResetAuthenticationState()
+    {
+        if (!OperationGate.Wait(0))
+        {
+            throw new InvocationException(
+                "Cannot reset authentication while an API operation is active.");
+        }
+
+        try
+        {
+            SynchronousEditor.ResetAuthenticationState();
+        }
+        finally
+        {
+            OperationGate.Release();
+        }
+    }
+
     #endregion
 
     #region Core operation helpers
