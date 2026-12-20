@@ -361,6 +361,52 @@ public sealed class SessionRegistrationTests
             project: ProjectEnum.wikia);
     }
 
+    #region Administrator eligibility
+
+    [TestCase(ProjectEnum.wikia)]
+    [TestCase(ProjectEnum.fandom)]
+    public void Registration_WhenFandomAdministratorNotRegistered_DeniesEditing(
+        ProjectEnum project)
+    {
+        AssertRegistration(
+            WikiStatusResult.NotRegistered,
+            false,
+            configJson: RestrictedConfiguration,
+            checkPageJson: EmptyRegistrationList,
+            isSysop: true,
+            project: project);
+    }
+
+    [TestCase(ProjectEnum.wikia)]
+    [TestCase(ProjectEnum.fandom)]
+    public void Registration_WhenFandomAdministratorRegistered_AllowsEditing(
+        ProjectEnum project)
+    {
+        AssertRegistration(
+            WikiStatusResult.Registered,
+            false,
+            configJson: RestrictedConfiguration,
+            checkPageJson: RegisteredUser,
+            isSysop: true,
+            project: project);
+    }
+
+    [TestCase(ProjectEnum.wikia)]
+    [TestCase(ProjectEnum.fandom)]
+    public void Registration_WhenFandomAdministratorAlsoRegisteredBot_PreservesBotEligibility(
+        ProjectEnum project)
+    {
+        AssertRegistration(
+            WikiStatusResult.Registered,
+            true,
+            configJson: RestrictedConfiguration,
+            checkPageJson: RegisteredBot,
+            isSysop: true,
+            project: project);
+    }
+
+    #endregion
+
     #endregion
 
     #region Global registration

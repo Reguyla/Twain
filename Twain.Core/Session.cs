@@ -310,7 +310,7 @@ public class Session
     /// Defaults to PendingUpdate when no registration
     /// status has been established.
     /// </param>
-    /// /// <param name="configuredProject">
+    /// <param name="configuredProject">
     /// The project classification associated with the supplied
     /// editor, or null when the project context is uninitialized.
     /// </param>
@@ -1395,7 +1395,8 @@ public class Session
                 configJson,
                 "allusersenabledusermode") ||
             (isSysop &&
-             project != ProjectEnum.wikia) ||
+             project != ProjectEnum.wikia &&
+             project != ProjectEnum.fandom) ||
             isBotEnabled ||
             enabledUsers.Contains(
                 username,
