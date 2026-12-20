@@ -103,6 +103,11 @@ public static class PluginManager
     {
         ArgumentNullException.ThrowIfNull(awb);
 
+        ArgumentNullException.ThrowIfNull(awb);
+
+        if (!ExternalPluginLoadingEnabled)
+            return;
+
         string path = AppContext.BaseDirectory;
 
         string[] pluginFiles =
@@ -118,8 +123,12 @@ public static class PluginManager
 
     /// <summary>
     /// Controls whether external plugins are discovered and loaded.
-    /// Plugins remain disabled during the core .NET 8 migration.
     /// </summary>
+    /// <remarks>
+    /// External plugin loading remains disabled pending the design
+    /// and implementation of Twain's modern cross-platform plugin
+    /// architecture.
+    /// </remarks>
     private static readonly bool ExternalPluginLoadingEnabled = false;
 
     /// <summary>
@@ -137,6 +146,12 @@ public static class PluginManager
     {
         ArgumentNullException.ThrowIfNull(awb);
         ArgumentNullException.ThrowIfNull(plugins);
+
+        ArgumentNullException.ThrowIfNull(awb);
+        ArgumentNullException.ThrowIfNull(plugins);
+
+        if (!ExternalPluginLoadingEnabled)
+            return;
 
         try
         {
@@ -312,8 +327,6 @@ public static class PluginManager
     /// Whether the plugins are being loaded after application startup.
     /// </param>
     /// <remarks>
-    /// External plugin types are not instantiated while plugin loading is disabled
-    /// for the .NET 8 migration. AWB plugins are checked before AWB base plugins
     /// because <see cref="IAWBPlugin"/> inherits from
     /// <see cref="IAWBBasePlugin"/>.
     /// </remarks>
@@ -323,15 +336,6 @@ public static class PluginManager
         IAutoWikiBrowser awb,
         bool afterStartup)
     {
-        if (!ExternalPluginLoadingEnabled)
-        {
-            Tools.WriteDebug(
-                nameof(Plugin),
-                $"Skipping external plugin '{pluginFile}' during the .NET 8 migration.");
-
-            return;
-        }
-
         foreach (Type type in assembly.GetTypes())
         {
             if (!IsCreatablePluginType(type))
