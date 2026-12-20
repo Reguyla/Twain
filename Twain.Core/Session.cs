@@ -900,28 +900,25 @@ public class Session
     /// current wiki's <c>CheckPageJSON</c> page.
     /// </summary>
     /// <returns>
-    /// The raw JSON text from the local <c>CheckPageJSON</c> page when
+    /// The JSON text from the local <c>CheckPageJSON</c> page when
     /// successfully retrieved, or null when the optional registration
-    /// page does not exist or cannot be located.
+    /// page does not exist or its title cannot be constructed.
     /// </returns>
     /// <remarks>
-    /// <para>
     /// Many third-party MediaWiki installations do not host the optional
-    /// <c>Project:AutoWikiBrowser/CheckPageJSON</c> page used by Wikimedia
-    /// projects. In those cases, Twain continues using the normal registration
-    /// logic without a local user list rather than treating the missing page
-    /// as a fatal error.
-    /// </para>
-    /// <para>
-    /// Only expected page-unavailable responses are handled here. Other
-    /// network failures are allowed to propagate.
-    /// </para>
+    /// registration page used by Wikimedia projects.
+    ///
+    /// Page content is retrieved through the authenticated MediaWiki API
+    /// without modifying the active page-editing context.
+    ///
+    /// Network, permission and malformed API response failures are
+    /// propagated to the caller rather than treated as missing pages.
     /// </remarks>
     private string? LoadCheckPageJson()
     {
-        if (!TryBuildAwbProjectPageUrl(
+        if (!TryBuildAwbProjectPageTitle(
                 "AutoWikiBrowser/CheckPageJSON",
-                out string checkPageUrl))
+                out string checkPageTitle))
         {
             Tools.WriteDebug(
                 nameof(LoadCheckPageJson),
@@ -931,21 +928,9 @@ public class Session
             return null;
         }
 
-        try
-        {
-            return Editor.SynchronousEditor.HttpGet(
-                checkPageUrl);
-        }
-        catch (HttpRequestException ex)
-            when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            Tools.WriteDebug(
-                nameof(LoadCheckPageJson),
-                "The optional CheckPageJSON page is unavailable. " +
-                $"Status: {ex.StatusCode}; URL: {checkPageUrl}");
-
-            return null;
-        }
+        return WikiPageContentReader.Read(
+            Editor.SynchronousEditor,
+            checkPageTitle);
     }
 
     /// <summary>
@@ -1045,28 +1030,28 @@ public class Session
     }
 
     /// <summary>
-    /// Attempts to build the raw-page URL for an optional AWB configuration
-    /// page on the current wiki.
+    /// Attempts to build the title of an optional AWB configuration
+    /// page in the current wiki's project namespace.
     /// </summary>
     /// <param name="subpage">
     /// The AWB subpage relative to the wiki's project namespace, such as
     /// <c>AutoWikiBrowser/CheckPageJSON</c>.
     /// </param>
-    /// <param name="pageUrl">
-    /// When successful, contains the URL used to retrieve the page content;
+    /// <param name="pageTitle">
+    /// When successful, contains the fully qualified page title;
     /// otherwise, an empty string.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when the current wiki defines a project namespace
-    /// and the URL could be constructed; otherwise, <see langword="false"/>.
+    /// <see langword="true"/> when the current wiki defines a usable
+    /// project namespace; otherwise, <see langword="false"/>.
     /// </returns>
-    private bool TryBuildAwbProjectPageUrl(
+    private bool TryBuildAwbProjectPageTitle(
         string subpage,
-        out string pageUrl)
+        out string pageTitle)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subpage);
 
-        pageUrl = string.Empty;
+        pageTitle = string.Empty;
 
         if (!TryGetProjectNamespace(
                 out string projectNamespace))
@@ -1074,15 +1059,9 @@ public class Session
             return false;
         }
 
-        string pageTitle =
+        pageTitle =
             projectNamespace +
             subpage;
-
-        pageUrl =
-            Variables.URLIndex +
-            "?title=" +
-            Uri.EscapeDataString(pageTitle) +
-            "&action=raw";
 
         return true;
     }
@@ -1110,9 +1089,9 @@ public class Session
     }
 
     /// <summary>
-    /// Loads the local wiki configuration, falling back to the built-in
-    /// default when the optional remote configuration page does not exist.
-    /// Other retrieval failures are propagated to the caller.
+    /// Loads the local wiki configuration through the MediaWiki API,
+    /// falling back to the built-in default when the optional remote
+    /// configuration page does not exist.
     /// </summary>
     /// <param name="configJson">
     /// Contains the parsed configuration when successful.
@@ -1121,29 +1100,24 @@ public class Session
     /// <see langword="true"/> when a valid configuration was loaded;
     /// otherwise, <see langword="false"/>.
     /// </returns>
+    /// <remarks>
+    /// Configuration retrieval does not modify the active page-editing
+    /// context. Network, permission and malformed API response failures
+    /// are propagated to the caller.
+    /// </remarks>
     private bool TryLoadWikiConfiguration(
         [NotNullWhen(true)] out JsonObject? configJson)
     {
         string? downloadedConfig = null;
 
-        if (TryBuildAwbProjectPageUrl(
+        if (TryBuildAwbProjectPageTitle(
                 "AutoWikiBrowser/Config",
-                out string configUrl))
+                out string configTitle))
         {
-            try
-            {
-                downloadedConfig =
-                    Editor.SynchronousEditor.HttpGet(
-                        configUrl);
-            }
-            catch (HttpRequestException ex)
-                when (ex.StatusCode == HttpStatusCode.NotFound)
-            {
-                Tools.WriteDebug(
-                    nameof(TryLoadWikiConfiguration),
-                    "The optional wiki configuration page is unavailable. " +
-                    $"Status: {ex.StatusCode}; URL: {configUrl}");
-            }
+            downloadedConfig =
+                WikiPageContentReader.Read(
+                    Editor.SynchronousEditor,
+                    configTitle);
         }
         else
         {
