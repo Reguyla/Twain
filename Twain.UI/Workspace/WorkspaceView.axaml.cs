@@ -500,7 +500,7 @@ public partial class WorkspaceView : UserControl
         try
         {
             execute();
-            await Task.Run(() => editor.Wait());
+            await editor.WaitAsync();
         }
         finally
         {

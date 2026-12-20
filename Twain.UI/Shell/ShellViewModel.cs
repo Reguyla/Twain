@@ -177,7 +177,7 @@ public sealed partial class ShellViewModel : ViewModelBase
 
         editor.Logout();
 
-        await Task.Run(editor.Wait);
+        await editor.WaitAsync();
 
         if (editor.State !=
             Twain.Core.API.AsyncApiEdit.EditState.Ready)

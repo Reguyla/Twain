@@ -220,47 +220,6 @@ public class AsyncApiEdit
     }
 
     /// <summary>
-    /// Waits synchronously for the current asynchronous
-    /// operation to complete.
-    /// </summary>
-    /// <remarks>
-    /// Supports both legacy and directly invoked task-based
-    /// operations.
-    ///
-    /// Windows Forms message processing is retained for
-    /// compatibility with existing synchronous UI callers.
-    /// New asynchronous callers should use WaitAsync() or
-    /// await the original operation task directly.
-    /// </remarks>
-    public void Wait()
-    {
-        Task operation = GetCurrentOperationTask();
-
-        if (ParentControl != null &&
-            !ParentControl.InvokeRequired)
-        {
-            while (!operation.IsCompleted)
-            {
-                Application.DoEvents();
-            }
-        }
-        else
-        {
-            try
-            {
-                operation.Wait();
-            }
-            catch (AggregateException)
-            {
-                // Preserve the existing non-throwing wait behavior.
-                // Operation failures and cancellation are reported
-                // through the original operation task or legacy
-                // completion and failure events.
-            }
-        }
-    }
-
-    /// <summary>
     /// Asynchronously waits for the current API operation
     /// or its legacy completion handling to finish.
     /// </summary>

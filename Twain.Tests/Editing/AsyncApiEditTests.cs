@@ -370,8 +370,8 @@ public sealed class AsyncApiEditTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void ActiveLegacyPreview_RejectsQuery(
-        bool useJson)
+    public async Task ActiveLegacyPreview_RejectsQuery(
+    bool useJson)
     {
         FakeApiEditModernOperations operations = new()
         {
@@ -411,7 +411,8 @@ public sealed class AsyncApiEditTests
         finally
         {
             operations.AllowPreviewToComplete.Set();
-            editor.Wait();
+
+            await editor.WaitAsync().WaitAsync(TestTimeout);
         }
 
         Assert.That(editor.IsActive, Is.False);
@@ -985,7 +986,7 @@ public sealed class AsyncApiEditTests
             }
         }
 
-        void AttemptLegacyPreview()
+        async Task AttemptLegacyPreviewAsync()
         {
             bool accepted = false;
 
@@ -1016,13 +1017,13 @@ public sealed class AsyncApiEditTests
 
             if (accepted)
             {
-                editor.Wait();
+                await editor.WaitAsync().WaitAsync(TestTimeout);
             }
         }
 
         Task queryAttempt = Task.Run(AttemptQueryAsync);
 
-        Task previewAttempt = Task.Run(AttemptLegacyPreview);
+        Task previewAttempt = Task.Run(AttemptLegacyPreviewAsync);
 
         try
         {
@@ -1550,29 +1551,6 @@ public sealed class AsyncApiEditTests
     #endregion
 
     #region Operation waiting
-    /// <summary>
-    /// Verifies that synchronous waiting returns immediately
-    /// when no API operation is active.
-    /// </summary>
-    [Test]
-    public void Wait_WhenIdle_ReturnsImmediately()
-    {
-        FakeApiEditModernOperations operations = new();
-
-        AsyncApiEdit editor = CreateEditor(operations);
-
-        Assert.That(editor.IsActive, Is.False);
-
-        Assert.That(
-            () => editor.Wait(),
-            Throws.Nothing);
-
-        Assert.That(editor.IsActive, Is.False);
-
-        Assert.That(
-            editor.State,
-            Is.EqualTo(AsyncApiEdit.EditState.Ready));
-    }
 
     /// <summary>
     /// Verifies that asynchronous waiting completes immediately
@@ -1753,91 +1731,6 @@ public sealed class AsyncApiEditTests
     }
 
     /// <summary>
-    /// Verifies that synchronous waiting observes an active
-    /// task-based XML or JSON API query.
-    /// </summary>
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Wait_WhenQueryIsActive_WaitsForCompletion(
-        bool useJson)
-    {
-        using ManualResetEventSlim started = new(false);
-        using ManualResetEventSlim release = new(false);
-        using ManualResetEventSlim waiterStarted = new(false);
-
-        FakeApiEditModernOperations operations = new();
-
-        string HandleQuery(
-            ApiEdit apiEditor,
-            string parameters,
-            CancellationToken token)
-        {
-            started.Set();
-
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
-            {
-                throw new TimeoutException(
-                    "The blocked query was not released.");
-            }
-
-            token.ThrowIfCancellationRequested();
-
-            return "Completed query";
-        }
-
-        operations.QueryApiHandler = HandleQuery;
-        operations.QueryApiJsonHandler = HandleQuery;
-
-        AsyncApiEdit editor = CreateEditor(operations);
-
-        Task<string> runningQuery = ExecuteQueryAsync(
-            editor,
-            useJson);
-
-        Task waitingTask = Task.Run(() =>
-        {
-            waiterStarted.Set();
-
-            editor.Wait();
-
-            Assert.That(editor.IsActive, Is.False);
-        });
-
-        try
-        {
-            Assert.That(
-                started.Wait(TestTimeout),
-                Is.True);
-
-            Assert.That(
-                waiterStarted.Wait(TestTimeout),
-                Is.True);
-
-            Assert.That(editor.IsActive, Is.True);
-
-            Assert.That(waitingTask.IsCompleted, Is.False);
-        }
-        finally
-        {
-            release.Set();
-
-            await Task.WhenAll(
-                runningQuery,
-                waitingTask).WaitAsync(TestTimeout);
-        }
-
-        Assert.That(
-            waitingTask.IsCompletedSuccessfully,
-            Is.True);
-
-        Assert.That(
-            await runningQuery,
-            Is.EqualTo("Completed query"));
-
-        Assert.That(editor.IsActive, Is.False);
-    }
-
-    /// <summary>
     /// Verifies that waiting for a failed API query does not
     /// propagate the operation exception through the wait.
     /// </summary>
@@ -1845,13 +1738,10 @@ public sealed class AsyncApiEditTests
     /// The original operation task must retain the exception
     /// so that callers can handle the actual API failure.
     /// </remarks>
-    [TestCase(false, false)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public async Task Wait_WhenQueryFails_DoesNotPropagateException(
-        bool useJson,
-        bool asynchronousWait)
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WaitAsync_WhenQueryFails_DoesNotPropagateException(
+        bool useJson)
     {
         using ManualResetEventSlim started = new(false);
         using ManualResetEventSlim release = new(false);
@@ -1886,9 +1776,7 @@ public sealed class AsyncApiEditTests
             editor,
             useJson);
 
-        Task waitingTask = asynchronousWait
-            ? editor.WaitAsync()
-            : Task.Run(() => editor.Wait());
+        Task waitingTask = editor.WaitAsync();
 
         try
         {
@@ -1931,13 +1819,10 @@ public sealed class AsyncApiEditTests
     /// <remarks>
     /// The original operation task must remain cancelled.
     /// </remarks>
-    [TestCase(false, false)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public async Task Wait_WhenQueryIsCancelled_CompletesSuccessfully(
-        bool useJson,
-        bool asynchronousWait)
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WaitAsync_WhenQueryIsCancelled_CompletesSuccessfully(
+        bool useJson)
     {
         using CancellationTokenSource cancellation = new();
 
@@ -1974,9 +1859,7 @@ public sealed class AsyncApiEditTests
             useJson,
             cancellation.Token);
 
-        Task waitingTask = asynchronousWait
-            ? editor.WaitAsync()
-            : Task.Run(() => editor.Wait());
+        Task waitingTask = editor.WaitAsync();
 
         try
         {
