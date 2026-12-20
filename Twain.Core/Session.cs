@@ -233,7 +233,12 @@ public class Session
     /// Gets the raw JSON text retrieved from the current wiki's optional
     /// <c>CheckPageJSON</c> page.
     /// </summary>
-    public string CheckPageJSONText { get; private set; } = string.Empty;
+    /// <remarks>
+    /// A null value indicates that the registration page is unavailable
+    /// or has not yet been loaded. An empty string indicates that the
+    /// page was retrieved successfully but contains no content.
+    /// </remarks>
+    public string? CheckPageJSONText { get; private set; }
 
     /// <summary>
     /// Gets or sets the raw JSON text used for the current wiki's Twain
@@ -661,7 +666,7 @@ public class Session
     {
         Status = WikiStatusResult.PendingUpdate;
         IsBot = false;
-        CheckPageJSONText = string.Empty;
+        CheckPageJSONText = null;
     }
 
     /// <summary>
@@ -787,9 +792,9 @@ public class Session
     /// current wiki's <c>CheckPageJSON</c> page.
     /// </summary>
     /// <returns>
-    /// The raw JSON text from the local <c>CheckPageJSON</c> page when it is
-    /// successfully retrieved. If the wiki does not provide the optional
-    /// registration page, an empty string is returned.
+    /// The raw JSON text from the local <c>CheckPageJSON</c> page when
+    /// successfully retrieved, or null when the optional registration
+    /// page does not exist or cannot be located.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -804,7 +809,7 @@ public class Session
     /// network failures are allowed to propagate.
     /// </para>
     /// </remarks>
-    private string LoadCheckPageJson()
+    private string? LoadCheckPageJson()
     {
         if (!TryBuildAwbProjectPageUrl(
                 "AutoWikiBrowser/CheckPageJSON",
@@ -815,7 +820,7 @@ public class Session
                 "The current wiki does not define a usable project namespace. " +
                 "Skipping the optional CheckPageJSON lookup.");
 
-            return string.Empty;
+            return null;
         }
 
         try
@@ -831,7 +836,7 @@ public class Session
                 "The optional CheckPageJSON page is unavailable. " +
                 $"Status: {ex.StatusCode}; URL: {checkPageUrl}");
 
-            return string.Empty;
+            return null;
         }
     }
 
@@ -1011,7 +1016,7 @@ public class Session
     private bool TryLoadWikiConfiguration(
         [NotNullWhen(true)] out JsonObject? configJson)
     {
-        string downloadedConfig = string.Empty;
+        string? downloadedConfig = null;
 
         if (TryBuildAwbProjectPageUrl(
                 "AutoWikiBrowser/Config",
@@ -1040,15 +1045,8 @@ public class Session
                 "Using the default configuration.");
         }
 
-        if (!string.IsNullOrWhiteSpace(
-                downloadedConfig))
-        {
-            ConfigJSONText = downloadedConfig;
-        }
-        else
-        {
-            ConfigJSONText = DefaultWikiConfig;
-        }
+        ConfigJSONText =
+            downloadedConfig ?? DefaultWikiConfig;
 
         if (!TryParseJsonObject(
                 ConfigJSONText,
@@ -1103,7 +1101,7 @@ public class Session
         JsonObject versionJson,
         JsonObject configJson)
     {
-        if (string.IsNullOrEmpty(CheckPageJSONText) ||
+        if (CheckPageJSONText is null ||
             ReadBoolean(
                 configJson,
                 "allusersenabled"))
@@ -1187,7 +1185,7 @@ public class Session
         try
         {
             IsBot = false;
-            CheckPageJSONText = string.Empty;
+            CheckPageJSONText = null;
 
             if (!User.IsLoggedIn)
             {
