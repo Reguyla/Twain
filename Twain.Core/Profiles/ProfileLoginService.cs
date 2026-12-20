@@ -16,7 +16,9 @@ public static class ProfileLoginService
         Success,
         SessionBusy,
         UriChanged,
-        LoginFailed
+        LoginFailed,
+        NotRegistered,
+        RegistrationFailed
     }
 
     /// <summary>
@@ -37,7 +39,8 @@ public static class ProfileLoginService
         string Title = "");
 
     /// <summary>
-    /// Asynchronously attempts to log in to the specified session.
+    /// Asynchronously authenticates the specified wiki session and
+    /// verifies the user's registration and editing eligibility.
     /// </summary>
     /// <param name="session">
     /// The wiki session to authenticate.
@@ -77,6 +80,8 @@ public static class ProfileLoginService
                 "Session busy");
         }
 
+        session.RequireUpdate();
+
         try
         {
             await session.Editor.LoginAsync(
@@ -85,7 +90,45 @@ public static class ProfileLoginService
                 loginDomain,
                 cancellationToken).ConfigureAwait(false);
 
-            return new LoginResult(LoginStatus.Success);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            WikiStatusResult registrationStatus =
+                await Task.Run(
+                    session.Update,
+                    cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return registrationStatus switch
+            {
+                WikiStatusResult.Registered =>
+                    new LoginResult(LoginStatus.Success),
+
+                WikiStatusResult.NotRegistered =>
+                    new LoginResult(
+                        LoginStatus.NotRegistered,
+                        "Your account has authenticated successfully, but " +
+                        "is not registered or permitted to use Twain on this wiki.",
+                        "Registration required"),
+
+                WikiStatusResult.NotLoggedIn =>
+                    new LoginResult(
+                        LoginStatus.LoginFailed,
+                        "The wiki session is no longer authenticated.",
+                        "Login failed"),
+
+                _ =>
+                    new LoginResult(
+                        LoginStatus.RegistrationFailed,
+                        "Unable to verify your registration and editing " +
+                        "eligibility on this wiki.",
+                        "Registration verification failed")
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            session.RequireUpdate();
+            throw;
         }
         catch (UriChangedException ex)
         {

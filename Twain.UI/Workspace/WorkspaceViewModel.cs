@@ -178,6 +178,22 @@ public partial class WorkspaceViewModel : ObservableObject
     public int TotalEdits => _sessionCounters.NumberOfEdits;
 
     /// <summary>
+    /// Gets whether the current session is authenticated and
+    /// has verified registration for article editing.
+    /// </summary>
+    private bool CanEditWiki =>
+        Session.User.IsLoggedIn &&
+        Session.Status == WikiStatusResult.Registered;
+
+    /// <summary>
+    /// Gets whether the current registered user is eligible
+    /// to operate in bot mode.
+    /// </summary>
+    private bool CanUseBotMode =>
+        CanEditWiki &&
+        (Session.IsBot || Session.IsSysop);
+
+    /// <summary>
     /// Gets or sets whether the workspace is displaying its options.
     /// </summary>
     [ObservableProperty]
@@ -758,8 +774,7 @@ public partial class WorkspaceViewModel : ObservableObject
     private void InitializeProcessing()
     {
 
-        BotSettings.CanUseBotMode =
-            Session.IsBot || Session.IsSysop;
+        BotSettings.CanUseBotMode = CanUseBotMode;
 
         Session.OpenComplete += Editor_OpenComplete;
 
@@ -1360,24 +1375,19 @@ public partial class WorkspaceViewModel : ObservableObject
     private bool CanBeginProcessing()
     {
         if (IsCaptchaPending)
-        {
             return false;
-        }
 
-        // Prevent processing until regex typo rules are ready.
         if (!IsRegexTypoProcessingReady)
-        {
             return false;
-        }
-        if (_isCoreProcessing ||
-            Options.IsProcessingActive)
-        {
-            return false;
-        }
 
-        if (!Session.User.IsLoggedIn)
+        if (_isCoreProcessing || Options.IsProcessingActive)
+            return false;
+
+        if (!CanEditWiki)
         {
             Options.IsWikiAuthenticated = false;
+            BotSettings.AutoSaveEnabled = false;
+            BotSettings.CanUseBotMode = false;
 
             if (Options.IsProcessing)
             {
@@ -1394,12 +1404,10 @@ public partial class WorkspaceViewModel : ObservableObject
             return false;
         }
 
-        // Automatic-save permissions apply only to normal editing.
         if (!Options.PreParseMode &&
             !IsPreparseRunning &&
             BotSettings.AutoSaveEnabled &&
-            (!Session.User.IsLoggedIn ||
-             (!Session.IsBot && !Session.IsSysop)))
+            !CanUseBotMode)
         {
             BotSettings.AutoSaveEnabled = false;
             return false;
@@ -1925,6 +1933,43 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Verifies that the current session is permitted to submit
+    /// an article edit using the selected processing mode.
+    /// </summary>
+    /// <returns>
+    /// True when the edit may be submitted; otherwise false.
+    /// </returns>
+    private bool CanSubmitArticleEdit()
+    {
+        if (!CanEditWiki)
+        {
+            Options.IsWikiAuthenticated = false;
+            BotSettings.AutoSaveEnabled = false;
+            BotSettings.CanUseBotMode = false;
+
+            ProcessingStatusMessage =
+                "Saving blocked because the current session " +
+                "does not have verified registration.";
+
+            return false;
+        }
+
+        if (BotSettings.AutoSaveEnabled && !CanUseBotMode)
+        {
+            BotSettings.AutoSaveEnabled = false;
+            BotSettings.CanUseBotMode = false;
+
+            ProcessingStatusMessage =
+                "Saving blocked because bot-mode eligibility " +
+                "is no longer available.";
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Saves the current article to the active wiki.
     /// A confirmed Save is recorded even if processing was stopped
     /// while the request was running.
@@ -1947,6 +1992,10 @@ public partial class WorkspaceViewModel : ObservableObject
             return;
         }
 
+        if (!CanSubmitArticleEdit())
+        {
+            return;
+        }
 
         if (!string.Equals(
                 CurrentArticle.Name,
@@ -2294,6 +2343,11 @@ public partial class WorkspaceViewModel : ObservableObject
             return CaptchaRetryResult.InvalidContext(validation);
         }
 
+        if (!CanSubmitArticleEdit())
+        {
+            return CaptchaRetryResult.Failed();
+        }
+
         using CancellationTokenSource cancellation =
             CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken);
@@ -2353,6 +2407,11 @@ public partial class WorkspaceViewModel : ObservableObject
                     "The wiki does not provide the required " +
                     "CAPTCHA retry protection.";
 
+                return CaptchaRetryResult.Failed();
+            }
+
+            if (!CanSubmitArticleEdit())
+            {
                 return CaptchaRetryResult.Failed();
             }
 

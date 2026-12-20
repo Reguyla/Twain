@@ -420,6 +420,8 @@ public partial class ProfilesWindow : UserControl
             case ProfileLoginService.LoginStatus.SessionBusy:
             case ProfileLoginService.LoginStatus.UriChanged:
             case ProfileLoginService.LoginStatus.LoginFailed:
+            case ProfileLoginService.LoginStatus.NotRegistered:
+            case ProfileLoginService.LoginStatus.RegistrationFailed:
                 await ShowMessageAsync(
                     result.Title,
                     result.Message);
@@ -568,6 +570,8 @@ public partial class ProfilesWindow : UserControl
             case ProfileLoginService.LoginStatus.SessionBusy:
             case ProfileLoginService.LoginStatus.UriChanged:
             case ProfileLoginService.LoginStatus.LoginFailed:
+            case ProfileLoginService.LoginStatus.NotRegistered:
+            case ProfileLoginService.LoginStatus.RegistrationFailed:
                 await ShowMessageAsync(
                     result.Title,
                     result.Message);

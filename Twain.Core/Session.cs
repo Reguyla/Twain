@@ -233,7 +233,7 @@ public class Session
     /// Gets the raw JSON text retrieved from the current wiki's optional
     /// <c>CheckPageJSON</c> page.
     /// </summary>
-    public string CheckPageJSONText { get; private set; }
+    public string CheckPageJSONText { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets the raw JSON text used for the current wiki's Twain
@@ -294,6 +294,11 @@ public class Session
     /// Site information associated with the editor,
     /// or null when site information is unavailable.
     /// </param>
+    /// <param name="initialStatus">
+    /// The initial cached wiki registration status.
+    /// Defaults to PendingUpdate when no registration
+    /// status has been established.
+    /// </param>
     /// <remarks>
     /// Allows controlled session initialization without
     /// loading global project configuration, performing
@@ -305,12 +310,14 @@ public class Session
     /// </remarks>
     internal Session(
         AsyncApiEdit editor,
-        SiteInfo? site)
+        SiteInfo? site,
+        WikiStatusResult initialStatus = WikiStatusResult.PendingUpdate)
     {
         ArgumentNullException.ThrowIfNull(editor);
 
         Editor = editor;
         Site = site;
+        Status = initialStatus;
     }
 
     /// <summary>
@@ -479,13 +486,25 @@ public class Session
         MaxlagExceeded?.Invoke(sender, maxlag, retryAfter);
 
     /// <summary>
-    /// Forwards an editor logged-off event to session subscribers.
+    /// Clears the current registration state and forwards an editor
+    /// logged-off event to session subscribers.
     /// </summary>
     /// <param name="sender">
     /// The editor that reported the event.
     /// </param>
-    private void OnLoggedOff(AsyncApiEdit sender) =>
+    private void OnLoggedOff(AsyncApiEdit sender)
+    {
+        if (!ReferenceEquals(sender, Editor))
+        {
+            return;
+        }
+
+        RequireUpdate();
+
+        Status = WikiStatusResult.NotLoggedIn;
+
         LoggedOff?.Invoke(sender);
+    }
 
     /// <summary>
     /// Forwards an editor state-change event to session subscribers.
@@ -527,27 +546,16 @@ public class Session
         "\"underscoretitles\": [], \"nogenfixes\": [], " +
         "\"noregextypofix\": [] }";
 
-    private WikiStatusResult _status;
-
     /// <summary>
-    /// Gets the current registration and operational status of the session.
+    /// Gets the most recently determined registration and operational
+    /// status of the current session.
     /// </summary>
     /// <remarks>
-    /// Accessing this property triggers a status refresh when an update has
-    /// previously been requested through <see cref="RequireUpdate"/>.
+    /// Reading this property does not perform network requests.
+    /// Call <see cref="Update"/> to explicitly refresh the session status.
     /// </remarks>
-    public WikiStatusResult Status
-    {
-        get
-        {
-            if (_status == WikiStatusResult.PendingUpdate)
-                Update();
-
-            return _status;
-        }
-
-        private set => _status = value;
-    }
+    public WikiStatusResult Status { get; private set; } =
+        WikiStatusResult.PendingUpdate;
 
     /// <summary>
     /// Updates the editor and optionally loads configuration information for
@@ -571,6 +579,8 @@ public class Session
     /// </remarks>
     public bool UpdateProject(bool deferLoading)
     {
+        RequireUpdate();
+
         // Recreate only if project changed, to prevent losing login information.
         if (Editor == null || Editor.URL != Variables.URLLong)
         {
@@ -585,7 +595,6 @@ public class Session
         try
         {
             LoadProjectOptions();
-            RequireUpdate();
             return true;
         }
         catch (ReadApiDeniedException)
@@ -645,11 +654,14 @@ public class Session
     }
 
     /// <summary>
-    /// Marks the session status as requiring a refresh.
+    /// Invalidates the current registration status and clears previously
+    /// determined bot-mode eligibility and registration configuration.
     /// </summary>
     public void RequireUpdate()
     {
-        _status = WikiStatusResult.PendingUpdate;
+        Status = WikiStatusResult.PendingUpdate;
+        IsBot = false;
+        CheckPageJSONText = string.Empty;
     }
 
     /// <summary>
@@ -776,8 +788,8 @@ public class Session
     /// </summary>
     /// <returns>
     /// The raw JSON text from the local <c>CheckPageJSON</c> page when it is
-    /// successfully retrieved. If the page is unavailable because the wiki
-    /// does not provide it or denies access, an empty string is returned.
+    /// successfully retrieved. If the wiki does not provide the optional
+    /// registration page, an empty string is returned.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -812,9 +824,7 @@ public class Session
                 checkPageUrl);
         }
         catch (HttpRequestException ex)
-            when (ex.StatusCode is
-                HttpStatusCode.Forbidden or
-                HttpStatusCode.NotFound)
+            when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             Tools.WriteDebug(
                 nameof(LoadCheckPageJson),
@@ -988,7 +998,8 @@ public class Session
 
     /// <summary>
     /// Loads the local wiki configuration, falling back to the built-in
-    /// default when the remote configuration page is unavailable.
+    /// default when the optional remote configuration page does not exist.
+    /// Other retrieval failures are propagated to the caller.
     /// </summary>
     /// <param name="configJson">
     /// Contains the parsed configuration when successful.
@@ -1013,9 +1024,7 @@ public class Session
                         configUrl);
             }
             catch (HttpRequestException ex)
-                when (ex.StatusCode is
-                    HttpStatusCode.Forbidden or
-                    HttpStatusCode.NotFound)
+                when (ex.StatusCode == HttpStatusCode.NotFound)
             {
                 Tools.WriteDebug(
                     nameof(TryLoadWikiConfiguration),
@@ -1178,6 +1187,12 @@ public class Session
         try
         {
             IsBot = false;
+            CheckPageJSONText = string.Empty;
+
+            if (!User.IsLoggedIn)
+            {
+                return WikiStatusResult.NotLoggedIn;
+            }
 
             Site = new SiteInfo(Editor.SynchronousEditor);
             ApplySiteInformation();
@@ -1208,6 +1223,8 @@ public class Session
             {
                 return WikiStatusResult.Error;
             }
+
+            CheckPageJSONText = LoadCheckPageJson();
 
             WikiStatusResult registrationStatus =
                 DetermineRegistrationStatus(

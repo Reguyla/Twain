@@ -96,7 +96,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         Workspace.NavigationDisplayMode =
             AppearanceSettings.NavigationDisplayMode;
 
-        Workspace.Options.IsWikiAuthenticated = IsLoggedIn;
+        Workspace.Options.IsWikiAuthenticated = IsRegistered;
     }
 
     /// <summary>
@@ -112,20 +112,29 @@ public sealed partial class ShellViewModel : ViewModelBase
     public void LoginCompleted()
     {
         Workspace.BotSettings.CanUseBotMode =
-            Session.IsBot || Session.IsSysop;
+            IsRegistered &&
+            (Session.IsBot || Session.IsSysop);
 
-        Workspace.Options.IsWikiAuthenticated = IsLoggedIn;
+        if (!Workspace.BotSettings.CanUseBotMode)
+        {
+            Workspace.BotSettings.AutoSaveEnabled = false;
+        }
+
+        Workspace.Options.IsWikiAuthenticated =
+            IsRegistered;
 
         OnPropertyChanged(nameof(IsLoggedIn));
+        OnPropertyChanged(nameof(IsRegistered));
         OnPropertyChanged(nameof(LoggedInUsername));
         OnPropertyChanged(nameof(LoginStatusText));
         OnPropertyChanged(nameof(ActiveWikiText));
         OnPropertyChanged(nameof(LoginButtonText));
 
-        // Check the authenticated user's talk-message status.
         if (IsLoggedIn && Session.User.HasMessages)
         {
-            NewTalkMessagesDetected?.Invoke(this, EventArgs.Empty);
+            NewTalkMessagesDetected?.Invoke(
+                this,
+                EventArgs.Empty);
         }
     }
 
@@ -135,6 +144,14 @@ public sealed partial class ShellViewModel : ViewModelBase
     /// </summary>
     public bool IsLoggedIn =>
         Session.User.IsLoggedIn;
+
+    /// <summary>
+    /// Gets a value indicating whether the current user is authenticated
+    /// and has been verified as eligible to edit using Twain.
+    /// </summary>
+    public bool IsRegistered =>
+        IsLoggedIn &&
+        Session.Status == WikiStatusResult.Registered;
 
     /// <summary>
     /// Gets the username of the authenticated wiki user.
@@ -664,6 +681,18 @@ public sealed partial class ShellViewModel : ViewModelBase
 
         Session.UpdateProject(true);
 
+        Workspace.Options.IsWikiAuthenticated = IsRegistered;
+
+        Workspace.BotSettings.CanUseBotMode =
+            IsRegistered &&
+            (Session.IsBot || Session.IsSysop);
+
+        if (!Workspace.BotSettings.CanUseBotMode)
+        {
+            Workspace.BotSettings.AutoSaveEnabled = false;
+        }
+
+        OnPropertyChanged(nameof(IsRegistered));
         OnPropertyChanged(nameof(ActiveWikiText));
         OnPropertyChanged(nameof(IsLoggedIn));
         OnPropertyChanged(nameof(LoggedInUsername));

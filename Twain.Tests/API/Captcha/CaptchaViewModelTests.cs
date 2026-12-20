@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using NUnit.Framework;
+using System.Xml;
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.API.Captcha;
@@ -31,7 +32,10 @@ public sealed class CaptchaViewModelTests
             synchronousEditor,
             operations ?? new FakeApiEditModernOperations());
 
-        Session session = new(editor, null);
+        Session session = new(
+            editor,
+            null,
+            WikiStatusResult.Registered);
 
         UserPrefs preferences = new();
 
@@ -39,6 +43,33 @@ public sealed class CaptchaViewModelTests
             session,
             preferences,
             enableStatisticsTimer: false);
+    }
+
+    /// <summary>
+    /// Creates simulated authenticated user information
+    /// without performing a network request.
+    /// </summary>
+    private static UserInfo CreateUserInfo()
+    {
+        XmlDocument document = new();
+
+        document.LoadXml(
+            """
+        <api>
+          <query>
+            <userinfo id="123" name="ExampleUser">
+              <groups>
+                <g>user</g>
+              </groups>
+              <rights>
+                <r>edit</r>
+              </rights>
+            </userinfo>
+          </query>
+        </api>
+        """);
+
+        return new UserInfo(document);
     }
 
     private static CaptchaChallenge CreateChallenge(
@@ -112,6 +143,13 @@ public sealed class CaptchaViewModelTests
     {
         WorkspaceViewModel workspace =
             CreateWorkspace(operations);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        apiEditor.ApplyRefreshedUserInfo(
+            apiEditor.User,
+            CreateUserInfo());
 
         PageInfo page = CreatePage();
 

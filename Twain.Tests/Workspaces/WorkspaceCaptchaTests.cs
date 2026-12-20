@@ -55,8 +55,18 @@ public sealed class WorkspaceCaptchaTests
     /// Creates an isolated editing workspace using controlled
     /// API operations and fresh application preferences.
     /// </summary>
+    /// <param name="operations">
+    /// The simulated API operations.
+    /// </param>
+    /// <param name="initialStatus">
+    /// The initial wiki registration status for the session.
+    /// </param>
+    /// <returns>
+    /// The initialized editing workspace.
+    /// </returns>
     private static WorkspaceViewModel CreateWorkspace(
-        FakeApiEditModernOperations operations)
+        FakeApiEditModernOperations operations,
+        WikiStatusResult initialStatus = WikiStatusResult.Registered)
     {
         ApiEdit synchronousEditor = new(WikiUrl);
 
@@ -64,7 +74,10 @@ public sealed class WorkspaceCaptchaTests
             synchronousEditor,
             operations);
 
-        Session session = new(editor, null);
+        Session session = new(
+            editor,
+            null,
+            initialStatus);
 
         UserPrefs preferences = new();
 
@@ -92,11 +105,28 @@ public sealed class WorkspaceCaptchaTests
     /// <summary>
     /// Creates a workspace with an active article ready for saving.
     /// </summary>
+    /// <param name="operations">
+    /// The simulated API operations.
+    /// </param>
+    /// <param name="initialStatus">
+    /// The initial wiki registration status for the session.
+    /// </param>
+    /// <returns>
+    /// The initialized workspace containing an active article.
+    /// </returns>
     private static WorkspaceViewModel CreateActiveWorkspace(
-        FakeApiEditModernOperations operations)
+        FakeApiEditModernOperations operations,
+        WikiStatusResult initialStatus = WikiStatusResult.Registered)
     {
         WorkspaceViewModel workspace =
-            CreateWorkspace(operations);
+            CreateWorkspace(operations, initialStatus);
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        apiEditor.ApplyRefreshedUserInfo(
+            apiEditor.User,
+            CreateUserInfo());
 
         PageInfo page = CreatePage();
 
@@ -394,6 +424,88 @@ public sealed class WorkspaceCaptchaTests
                 Is.False);
         });
     }
+
+    #region Registration enforcement
+
+    /// <summary>
+    /// Verifies that an authenticated user without verified
+    /// registration cannot submit an article edit.
+    /// </summary>
+    [TestCase(WikiStatusResult.NotRegistered)]
+    [TestCase(WikiStatusResult.PendingUpdate)]
+    [TestCase(WikiStatusResult.Error)]
+    [TestCase(WikiStatusResult.NotLoggedIn)]
+    [TestCase(WikiStatusResult.NoRights)]
+    [TestCase(WikiStatusResult.OldVersion)]
+    public async Task Save_WhenRegistrationNotVerified_BlocksSubmission(
+        WikiStatusResult registrationStatus)
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(
+                operations,
+                registrationStatus);
+
+        Assert.That(
+            workspace.Session.User.IsLoggedIn,
+            Is.True);
+
+        Assert.That(
+            workspace.Session.Status,
+            Is.EqualTo(registrationStatus));
+
+        workspace.Options.IsWikiAuthenticated = true;
+
+        string originalText =
+            workspace.Editor.Document.CurrentText;
+
+        string originalSummary =
+            workspace.Editor.CalculatedEditSummary;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                operations.SaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                workspace.Options.IsWikiAuthenticated,
+                Is.False);
+
+            Assert.That(
+                workspace.BotSettings.AutoSaveEnabled,
+                Is.False);
+
+            Assert.That(
+                workspace.BotSettings.CanUseBotMode,
+                Is.False);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(originalText));
+
+            Assert.That(
+                workspace.Editor.CalculatedEditSummary,
+                Is.EqualTo(originalSummary));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("does not have verified registration"));
+        });
+    }
+
+    #endregion
 
     #endregion
 
@@ -1334,6 +1446,316 @@ public sealed class WorkspaceCaptchaTests
             Assert.That(
                 operations.RetryCaptchaSaveCallCount,
                 Is.Zero);
+        });
+    }
+
+    /// <summary>
+    /// Verifies that invalidating wiki registration prevents
+    /// CAPTCHA submission without discarding the pending edit.
+    /// </summary>
+    [Test]
+    public async Task Retry_WhenRegistrationInvalidated_BlocksSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        workspace.Session.RequireUpdate();
+
+        Assert.That(
+            workspace.Session.Status,
+            Is.EqualTo(WikiStatusResult.PendingUpdate));
+
+        Assert.That(
+            workspace.Session.User.IsLoggedIn,
+            Is.True);
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Failed));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsWikiAuthenticated,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("does not have verified registration"));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that registration is revalidated after API
+    /// capability discovery and before CAPTCHA submission.
+    /// </summary>
+    [Test]
+    public async Task Retry_WhenRegistrationInvalidatedDuringDiscovery_BlocksSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            await CreateRetryWorkspaceAsync(operations);
+
+        CaptchaPendingEdit pending =
+            workspace.PendingCaptchaEdit!;
+
+        operations.HttpGetHandler = (_, _, _) =>
+        {
+            workspace.Session.RequireUpdate();
+
+            return RetryCapabilitiesResponse;
+        };
+
+        CaptchaRetryResult result =
+            await workspace.RetryCaptchaAsync(
+                CreateRetryResponse(pending.Challenge));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                workspace.Session.Status,
+                Is.EqualTo(WikiStatusResult.PendingUpdate));
+
+            Assert.That(
+                workspace.Session.User.IsLoggedIn,
+                Is.True);
+
+            Assert.That(
+                result.Status,
+                Is.EqualTo(CaptchaRetryStatus.Failed));
+
+            Assert.That(
+                operations.HttpGetCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                operations.RetryCaptchaSaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                operations.SaveCallCount,
+                Is.EqualTo(1));
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.SameAs(pending));
+
+            Assert.That(
+                workspace.IsCaptchaRetryInProgress,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsWikiAuthenticated,
+                Is.False);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(pending.PageText));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("does not have verified registration"));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that losing authentication prevents article
+    /// submission even when the registration status remains valid.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenAuthenticationLost_BlocksSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        workspace.Options.IsWikiAuthenticated = true;
+
+        string originalText =
+            workspace.Editor.Document.CurrentText;
+
+        string originalSummary =
+            workspace.Editor.CalculatedEditSummary;
+
+        ApiEdit apiEditor =
+            workspace.Session.Editor.SynchronousEditor;
+
+        Assert.That(
+            apiEditor.User.IsLoggedIn,
+            Is.True);
+
+        apiEditor.PrepareForLogin();
+
+        Assert.That(
+            apiEditor.User.IsLoggedIn,
+            Is.False);
+
+        Assert.That(
+            workspace.Session.Status,
+            Is.EqualTo(WikiStatusResult.Registered));
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                operations.SaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                workspace.Options.IsWikiAuthenticated,
+                Is.False);
+
+            Assert.That(
+                workspace.BotSettings.AutoSaveEnabled,
+                Is.False);
+
+            Assert.That(
+                workspace.BotSettings.CanUseBotMode,
+                Is.False);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(originalText));
+
+            Assert.That(
+                workspace.Editor.CalculatedEditSummary,
+                Is.EqualTo(originalSummary));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("does not have verified registration"));
+        });
+    }
+
+    /// <summary>
+    /// Verifies that a registered user without bot-mode
+    /// eligibility cannot submit an edit using automatic saving.
+    /// </summary>
+    [Test]
+    public async Task Save_WhenBotModeNotPermitted_BlocksSubmission()
+    {
+        FakeApiEditModernOperations operations = new();
+
+        WorkspaceViewModel workspace =
+            CreateActiveWorkspace(operations);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                workspace.Session.User.IsLoggedIn,
+                Is.True);
+
+            Assert.That(
+                workspace.Session.Status,
+                Is.EqualTo(WikiStatusResult.Registered));
+
+            Assert.That(
+                workspace.Session.IsBot,
+                Is.False);
+
+            Assert.That(
+                workspace.Session.IsSysop,
+                Is.False);
+        });
+
+        // Simulate stale bot-mode permissions in the UI.
+        workspace.Options.IsWikiAuthenticated = true;
+        workspace.BotSettings.CanUseBotMode = true;
+        workspace.BotSettings.AutoSaveEnabled = true;
+
+        Assert.That(
+            workspace.BotSettings.AutoSaveEnabled,
+            Is.True);
+
+        string originalText =
+            workspace.Editor.Document.CurrentText;
+
+        string originalSummary =
+            workspace.Editor.CalculatedEditSummary;
+
+        await workspace.SaveProcessingCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                operations.SaveCallCount,
+                Is.Zero);
+
+            Assert.That(
+                workspace.BotSettings.AutoSaveEnabled,
+                Is.False);
+
+            Assert.That(
+                workspace.BotSettings.CanUseBotMode,
+                Is.False);
+
+            Assert.That(
+                workspace.Options.IsWikiAuthenticated,
+                Is.True);
+
+            Assert.That(
+                workspace.PendingCaptchaEdit,
+                Is.Null);
+
+            Assert.That(
+                workspace.Editor.Document.CurrentText,
+                Is.EqualTo(originalText));
+
+            Assert.That(
+                workspace.Editor.CalculatedEditSummary,
+                Is.EqualTo(originalSummary));
+
+            Assert.That(
+                workspace.CurrentArticleName,
+                Is.EqualTo("Sandbox"));
+
+            Assert.That(
+                workspace.ProcessingStatusMessage,
+                Does.Contain("bot-mode eligibility"));
         });
     }
 
