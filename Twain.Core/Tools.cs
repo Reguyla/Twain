@@ -20,11 +20,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
-using System.Windows.Forms;
 using Twain.Core.API;
 using Twain.Core.Networking;
 using Twain.Core.Parse;
@@ -1483,26 +1481,21 @@ public static class Tools
     }
 
     /// <summary>
-    /// Writes a message to the given file in the directory of the application.
+    /// Writes a message to the specified file.
+    /// Relative paths are resolved against the application's base directory.
     /// </summary>
     /// <param name="message">The message to write.</param>
-    /// <param name="file">The name of the file, e.g. "Log.txt".</param>
-    /// <param name="append"></param>
+    /// <param name="file">The absolute or relative file path.</param>
+    /// <param name="append">
+    /// Whether to append to the existing file instead of overwriting it.
+    /// </param>
     public static void WriteTextFile(string message, string file, bool append)
     {
-        if (file.Contains(":")) //If another drive, don't append startup path
-            WriteTextFileAbsolutePath(message, file, append);
-        else
-            WriteTextFileAbsolutePath(message, Application.StartupPath + DirectoryDelimiter() + file, append);
-    }
+        string filePath = Path.Combine(
+            AppContext.BaseDirectory,
+            file);
 
-    /// <summary>
-    /// Returns directory delimiter: normally \ but / if running under Mono
-    /// </summary>
-    /// <returns></returns>
-    private static string DirectoryDelimiter()
-    {
-        return Globals.UsingMono ? "/" : "\\";
+        WriteTextFileAbsolutePath(message, filePath, append);
     }
 
     /// <summary>
@@ -2078,40 +2071,6 @@ Message: {2}
         }
         return input;
     }
-
-    #region Copy
-
-    /// <summary>
-    /// Copies text to the clipboard and keeps it available after Twain exits.
-    /// </summary>
-    /// <param name="text">The text to copy.</param>
-    public static void CopyToClipboard(string text)
-    {
-        CopyToClipboard(text, true);
-    }
-
-    /// <summary>
-    /// Copies data to the clipboard.
-    /// </summary>
-    /// <param name="data">The data to place on the clipboard.</param>
-    /// <param name="copy">
-    /// Whether the clipboard data should remain available after Twain exits.
-    /// </param>
-    public static void CopyToClipboard(object data, bool copy)
-    {
-        if (data == null)
-            return;
-
-        try
-        {
-            Clipboard.SetDataObject(data, copy);
-        }
-        catch (ExternalException)
-        {
-            // Another process may temporarily have the clipboard locked.
-        }
-    }
-    #endregion
 
     /// <summary>
     /// Carriage-return character used when processing line breaks.
@@ -3911,22 +3870,6 @@ Message: {2}
     public static IDictionary<string, string> SortDictionaryPairs(Dictionary<string, string> pairs, List<string> order)
     {
         return new Dictionary<string, string>(pairs.SortBy(order));
-    }
-
-    /// <summary>
-    /// returns true if testnode is the same or a subnode of refnode
-    /// </summary>
-    /// <param name="refnode"></param>
-    /// <param name="testnode"></param>
-    /// <returns></returns>
-    public static bool IsSubnodeOf(TreeNode refnode, TreeNode testnode)
-    {
-        for (TreeNode t = testnode; t != null; t = t.Parent)
-        {
-            if (ReferenceEquals(refnode, t))
-                return true;
-        }
-        return false;
     }
 
     /// <summary>
