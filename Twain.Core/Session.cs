@@ -48,8 +48,7 @@ namespace Twain.Core;
 /// </remarks>
 public class Session
 {
-    // TODO: Separate session/domain behavior from WinForms dependencies.
-    // Session currently owns a Control and directly displays MessageBox UI.
+    // TODO: Remove the remaining WinForms message box dependencies.
     // Move user-facing notifications to events or another UI-neutral
     // abstraction so this class can remain in Twain.Core.
 
@@ -259,8 +258,6 @@ public class Session
     private static readonly GlobalWikiConfigurationProvider
         GlobalConfigurationProvider = new();
 
-    private readonly Control? _parentControl;
-
     private IAuthenticationCodeProvider? _authenticationCodeProvider;
 
     /// <summary>
@@ -284,26 +281,10 @@ public class Session
     }
 
     /// <summary>
-    /// Initializes a new editing session without a WinForms parent control.
+    /// Initializes a new editing session.
     /// </summary>
     public Session()
     {
-        UpdateProject(true);
-    }
-
-    /// <summary>
-    /// Initializes a new editing session associated with the specified parent
-    /// control.
-    /// </summary>
-    /// <param name="parentControl">
-    /// The UI control used as the owner for legacy session-related dialogs and
-    /// editor operations.
-    /// </param>
-    public Session(Control parentControl)
-    {
-        ArgumentNullException.ThrowIfNull(parentControl);
-
-        _parentControl = parentControl;
         UpdateProject(true);
     }
 
@@ -348,10 +329,7 @@ public class Session
     /// </returns>
     private AsyncApiEdit CreateEditor(string wikiUrl)
     {
-        AsyncApiEdit edit =
-            _parentControl is null
-                ? new AsyncApiEdit(wikiUrl)
-                : new AsyncApiEdit(wikiUrl, _parentControl);
+        AsyncApiEdit edit = new(wikiUrl);
 
         edit.SynchronousEditor.AuthenticationCodeProvider =
             _authenticationCodeProvider;
@@ -598,7 +576,6 @@ public class Session
             // recreate the editor using the redirected URI, and retry
             // project initialization before reporting a failure.
             MessageBox.Show(
-                _parentControl,
                 ex.Message,
                 ex.Header,
                 MessageBoxButtons.OK,
