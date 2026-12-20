@@ -946,6 +946,11 @@ public static partial class Variables
         }
 
         FinalizeProjectConfiguration(projectName);
+
+        // Restore previously verified wiki-specific configuration
+        // after the project defaults and regular expressions have
+        // been regenerated.
+        session?.RestoreWikiConfiguration();
     }
 
     /// <summary>

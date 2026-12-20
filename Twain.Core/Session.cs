@@ -310,6 +310,14 @@ public class Session
     /// Defaults to PendingUpdate when no registration
     /// status has been established.
     /// </param>
+    /// /// <param name="configuredProject">
+    /// The project classification associated with the supplied
+    /// editor, or null when the project context is uninitialized.
+    /// </param>
+    /// <param name="configuredLoginDomain">
+    /// The authentication domain associated with the supplied
+    /// editor, or null when the authentication context is uninitialized.
+    /// </param>
     /// <remarks>
     /// Allows controlled session initialization without
     /// loading global project configuration, performing
@@ -322,13 +330,18 @@ public class Session
     internal Session(
         AsyncApiEdit editor,
         SiteInfo? site,
-        WikiStatusResult initialStatus = WikiStatusResult.PendingUpdate)
+        WikiStatusResult initialStatus = WikiStatusResult.PendingUpdate,
+        ProjectEnum? configuredProject = null,
+        string? configuredLoginDomain = null)
     {
         ArgumentNullException.ThrowIfNull(editor);
 
         Editor = editor;
         Site = site;
         Status = initialStatus;
+
+        _configuredProject = configuredProject;
+        _configuredLoginDomain = configuredLoginDomain;
     }
 
     /// <summary>
@@ -573,6 +586,82 @@ public class Session
         WikiStatusResult.PendingUpdate;
 
     /// <summary>
+    /// Stores the project classification associated with the
+    /// current session configuration.
+    /// </summary>
+    private ProjectEnum? _configuredProject;
+
+    /// <summary>
+    /// Stores the authentication domain associated with the
+    /// current session configuration.
+    /// </summary>
+    private string? _configuredLoginDomain;
+
+    /// <summary>
+    /// Updates the editor and registration state to reflect
+    /// the supplied project and authentication context.
+    /// </summary>
+    /// <param name="wikiUrl">
+    /// The base URL of the requested wiki.
+    /// </param>
+    /// <param name="project">
+    /// The classification of the requested project.
+    /// </param>
+    /// <param name="loginDomain">
+    /// The authentication domain associated with the project.
+    /// </param>
+    /// <remarks>
+    /// Registration is invalidated when the wiki URL,
+    /// project classification, or authentication domain changes.
+    ///
+    /// The existing editor is retained when its wiki URL and
+    /// authentication domain remain unchanged.
+    ///
+    /// This method does not load remote project metadata or
+    /// verify registration.
+    /// </remarks>
+    internal void UpdateProjectContext(
+        string wikiUrl,
+        ProjectEnum project,
+        string? loginDomain)
+    {
+        loginDomain ??= string.Empty;
+
+        bool editorChanged =
+            Editor == null ||
+            !string.Equals(
+                Editor.URL,
+                wikiUrl,
+                StringComparison.Ordinal);
+
+        bool projectChanged =
+            _configuredProject != project;
+
+        bool loginDomainChanged =
+            !string.Equals(
+                _configuredLoginDomain,
+                loginDomain,
+                StringComparison.Ordinal);
+
+        if (editorChanged ||
+            projectChanged ||
+            loginDomainChanged)
+        {
+            RequireUpdate();
+        }
+
+        // Retain the existing editor when its connection and
+        // authentication context have not changed.
+        if (editorChanged || loginDomainChanged)
+        {
+            Editor = CreateEditor(wikiUrl);
+        }
+
+        _configuredProject = project;
+        _configuredLoginDomain = loginDomain;
+    }
+
+    /// <summary>
     /// Updates the editor and optionally loads configuration information for
     /// the currently selected wiki.
     /// </summary>
@@ -589,18 +678,22 @@ public class Session
     /// Propagated when the current wiki denies the required read API access.
     /// </exception>
     /// <remarks>
-    /// An existing editor is retained when its URL still matches the current
-    /// project so that authentication state is not unnecessarily discarded.
+    /// An existing editor is retained when its wiki URL and
+    /// authentication domain remain unchanged.
+    ///
+    /// Registration and bot-mode eligibility are invalidated
+    /// when the wiki URL, project classification, or
+    /// authentication domain changes.
+    ///
+    /// Reapplying an unchanged project configuration does not
+    /// invalidate previously verified registration.
     /// </remarks>
     public bool UpdateProject(bool deferLoading)
     {
-        RequireUpdate();
-
-        // Recreate only if project changed, to prevent losing login information.
-        if (Editor == null || Editor.URL != Variables.URLLong)
-        {
-            Editor = CreateEditor(Variables.URLLong);
-        }
+        UpdateProjectContext(
+            Variables.URLLong,
+            Variables.Project,
+            Variables.LoginDomain);
 
         if (deferLoading)
         {
@@ -614,10 +707,12 @@ public class Session
         }
         catch (ReadApiDeniedException)
         {
+            RequireUpdate();
             throw;
         }
         catch (UriChangedException ex)
         {
+            RequireUpdate();
             // TODO:
             // If the server redirects to a different URI scheme (for example,
             // HTTP -> HTTPS), offer to update the configured wiki URL,
@@ -632,6 +727,7 @@ public class Session
         }
         catch (HttpRequestException ex)
         {
+            RequireUpdate();
             if (ShouldRethrowProjectLoadHttpException(ex))
                 throw;
 
@@ -639,6 +735,7 @@ public class Session
         }
         catch (Exception ex)
         {
+            RequireUpdate();
             Tools.WriteDebug(
                 nameof(UpdateProject),
                 ex.ToString());
@@ -676,6 +773,7 @@ public class Session
     {
         Status = WikiStatusResult.PendingUpdate;
         IsBot = false;
+        CheckPageJSONText = null;
         IsUsingDefaultWikiConfiguration = false;
     }
 
@@ -1070,6 +1168,29 @@ public class Session
         }
 
         JSONMessages(configJson["messages"]);
+
+        ApplyWikiConfiguration(configJson);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Applies wiki-specific processing configuration from
+    /// an already validated configuration object.
+    /// </summary>
+    /// <param name="configJson">
+    /// The parsed configuration associated with the current wiki.
+    /// </param>
+    /// <remarks>
+    /// Applies the configured typo-rule source, underscore-title
+    /// categories, general-fix exclusions and regex typo-fix
+    /// exclusions.
+    ///
+    /// This method does not download configuration pages,
+    /// evaluate registration or display automated messages.
+    /// </remarks>
+    private void ApplyWikiConfiguration(JsonObject configJson)
+    {
         TypoLink(configJson);
 
         Variables.LoadUnderscores(
@@ -1088,8 +1209,52 @@ public class Session
             ReadStringArray(
                 configJson,
                 "noregextypofix");
+    }
 
-        return true;
+    /// <summary>
+    /// Restores previously loaded wiki-specific processing
+    /// configuration after project settings have been reapplied.
+    /// </summary>
+    /// <remarks>
+    /// Cached configuration is restored only when the current
+    /// session remains authenticated and has verified registration.
+    ///
+    /// Automated configuration messages are not redisplayed,
+    /// and registration is not evaluated again.
+    ///
+    /// If the cached configuration cannot be restored,
+    /// registration is invalidated.
+    /// </remarks>
+    internal void RestoreWikiConfiguration()
+    {
+        if (Status != WikiStatusResult.Registered ||
+            !User.IsLoggedIn)
+        {
+            return;
+        }
+
+        if (!TryParseJsonObject(
+                ConfigJSONText,
+                "The cached wiki configuration",
+                out JsonObject? configJson))
+        {
+            RequireUpdate();
+            return;
+        }
+
+        try
+        {
+            ApplySiteInformation();
+            ApplyWikiConfiguration(configJson);
+        }
+        catch (Exception ex)
+        {
+            RequireUpdate();
+
+            Tools.WriteDebug(
+                nameof(RestoreWikiConfiguration),
+                ex.ToString());
+        }
     }
 
     // TODO(Twain Policy): Replace the dependency on global VersionJSON
@@ -1274,6 +1439,7 @@ public class Session
         try
         {
             IsBot = false;
+            CheckPageJSONText = null;
             IsUsingDefaultWikiConfiguration = false;
 
             if (!User.IsLoggedIn)
