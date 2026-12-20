@@ -19,7 +19,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Threading;
-using System.Windows.Forms;
 using Twain.Core.Lists.Providers;
 
 namespace Twain.Core.Background;
@@ -127,14 +126,6 @@ public class BackgroundRequest
         : this(completeHandler)
     {
         Errored += errorHandler;
-    }
-
-    /// <summary>
-    /// Waits for request to complete
-    /// </summary>
-    public void Wait()
-    {
-        while (!Done) Application.DoEvents();
     }
 
     /// <summary>
