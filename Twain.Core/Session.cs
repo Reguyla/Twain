@@ -245,6 +245,12 @@ public class Session
     /// configuration.
     /// </summary>
     public string ConfigJSONText { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the current wiki configuration
+    /// was loaded from the built-in default rather than a remote page.
+    /// </summary>
+    private bool IsUsingDefaultWikiConfiguration { get; set; }
     #endregion
 
     /// <summary>
@@ -542,12 +548,16 @@ public class Session
     #endregion
 
     /// <summary>
-    /// Default configuration used when the current wiki does not provide an
-    /// accessible <c>Project:AutoWikiBrowser/Config</c> page.
+    /// Default configuration used when the current wiki does not provide
+    /// an optional <c>Project:AutoWikiBrowser/Config</c> page.
     /// </summary>
+    /// <remarks>
+    /// The default configuration does not explicitly grant unrestricted
+    /// editing or bot-mode eligibility. Registration eligibility is
+    /// determined separately based on the available wiki configuration.
+    /// </remarks>
     private const string DefaultWikiConfig =
-        "{ \"typolink\": \"\", \"allusersenabled\": true, " +
-        "\"allusersenabledusermode\": true, \"messages\": [], " +
+        "{ \"typolink\": \"\", \"messages\": [], " +
         "\"underscoretitles\": [], \"nogenfixes\": [], " +
         "\"noregextypofix\": [] }";
 
@@ -666,7 +676,7 @@ public class Session
     {
         Status = WikiStatusResult.PendingUpdate;
         IsBot = false;
-        CheckPageJSONText = null;
+        IsUsingDefaultWikiConfiguration = false;
     }
 
     /// <summary>
@@ -1045,6 +1055,9 @@ public class Session
                 "Using the default configuration.");
         }
 
+        IsUsingDefaultWikiConfiguration =
+            downloadedConfig is null;
+
         ConfigJSONText =
             downloadedConfig ?? DefaultWikiConfig;
 
@@ -1101,21 +1114,98 @@ public class Session
         JsonObject versionJson,
         JsonObject configJson)
     {
-        if (CheckPageJSONText is null ||
-            ReadBoolean(
+        var result = EvaluateRegistration(
+            versionJson,
+            configJson,
+            CheckPageJSONText,
+            IsUsingDefaultWikiConfiguration,
+            User.Name,
+            IsSysop,
+            Variables.Project);
+
+        IsBot = result.IsBot;
+
+        return result.Status;
+    }
+
+    /// <summary>
+    /// Evaluates wiki registration and bot-mode eligibility using
+    /// the supplied user information and configuration.
+    /// </summary>
+    /// <param name="versionJson">
+    /// The parsed global version configuration.
+    /// </param>
+    /// <param name="configJson">
+    /// The parsed configuration for the current wiki.
+    /// </param>
+    /// <param name="checkPageJsonText">
+    /// The raw registration page content, or null when the
+    /// optional registration page does not exist.
+    /// </param>
+    /// <param name="isUsingDefaultWikiConfiguration">
+    /// Indicates whether the built-in configuration is being used
+    /// because the optional remote configuration page does not exist.
+    /// </param>
+    /// <param name="username">
+    /// The authenticated user's username.
+    /// </param>
+    /// <param name="isSysop">
+    /// Indicates whether the authenticated user has administrator rights.
+    /// </param>
+    /// <param name="project">
+    /// The project associated with the current wiki.
+    /// </param>
+    /// <returns>
+    /// The determined registration status and explicit bot-mode eligibility.
+    /// </returns>
+    /// <remarks>
+    /// Existing registration pages must contain valid JSON before editing
+    /// eligibility is granted. Wikis that maintain neither optional
+    /// configuration page retain unrestricted legacy behavior.
+    ///
+    /// Explicit wiki-wide authorization settings take precedence over
+    /// individual registration lists after configuration validation.
+    ///
+    /// This method does not perform network requests or modify session
+    /// state. Authentication and global username blocking are validated
+    /// separately by the session before registration evaluation.
+    /// </remarks>
+    internal static (WikiStatusResult Status, bool IsBot)
+        EvaluateRegistration(
+            JsonObject versionJson,
+            JsonObject configJson,
+            string? checkPageJsonText,
+            bool isUsingDefaultWikiConfiguration,
+            string username,
+            bool isSysop,
+            ProjectEnum project)
+    {
+        JsonObject? checkPageJson = null;
+
+        // Validate an existing registration page before granting eligibility.
+        if (checkPageJsonText is not null &&
+            !TryParseJsonObject(
+                checkPageJsonText,
+                "The CheckPageJSON page",
+                out checkPageJson))
+        {
+            return (WikiStatusResult.Error, false);
+        }
+
+        // Preserve unrestricted operation on wikis that do not
+        // maintain either optional registration configuration page.
+        if (isUsingDefaultWikiConfiguration &&
+            checkPageJsonText is null)
+        {
+            return (WikiStatusResult.Registered, true);
+        }
+
+        // Respect an explicit wiki-wide authorization policy.
+        if (ReadBoolean(
                 configJson,
                 "allusersenabled"))
         {
-            IsBot = true;
-            return WikiStatusResult.Registered;
-        }
-
-        if (!TryParseJsonObject(
-                CheckPageJSONText,
-                "The CheckPageJSON page",
-                out JsonObject? checkPageJson))
-        {
-            return WikiStatusResult.Error;
+            return (WikiStatusResult.Registered, true);
         }
 
         List<string> enabledUsers =
@@ -1133,38 +1223,37 @@ public class Session
 
         bool isBotEnabled =
             enabledBots.Contains(
-                User.Name,
+                username,
                 usernameComparer);
 
         if (ReadBoolean(
                 configJson,
                 "allusersenabledusermode") ||
-            (IsSysop &&
-             Variables.Project != ProjectEnum.wikia) ||
+            (isSysop &&
+             project != ProjectEnum.wikia) ||
             isBotEnabled ||
             enabledUsers.Contains(
-                User.Name,
+                username,
                 usernameComparer))
         {
-            IsBot = isBotEnabled;
-            return WikiStatusResult.Registered;
+            return (WikiStatusResult.Registered, isBotEnabled);
         }
 
-        if (Variables.Project != ProjectEnum.custom)
+        if (project != ProjectEnum.custom)
         {
             foreach (string globalUser in
                 ReadStringArray(
                     versionJson,
                     "globalusers"))
             {
-                if (User.Name == globalUser)
+                if (username == globalUser)
                 {
-                    return WikiStatusResult.Registered;
+                    return (WikiStatusResult.Registered, false);
                 }
             }
         }
 
-        return WikiStatusResult.NotRegistered;
+        return (WikiStatusResult.NotRegistered, false);
     }
 
     // TODO(Twain Policy): Replace the global VersionJSON dependencies in wiki
@@ -1185,7 +1274,7 @@ public class Session
         try
         {
             IsBot = false;
-            CheckPageJSONText = null;
+            IsUsingDefaultWikiConfiguration = false;
 
             if (!User.IsLoggedIn)
             {
