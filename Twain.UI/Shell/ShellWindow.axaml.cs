@@ -411,11 +411,7 @@ public partial class ShellWindow : Window
             // allowing the user to view new talk-page messages.
             viewModel.Workspace.StopProcessingCommand.Execute(null);
 
-            // Require the wiki session to refresh its status.
-            viewModel.Session.RequireUpdate();
-
             Activate();
-
 
             TalkMessageWindow dialog = new();
 
