@@ -38,7 +38,6 @@ public sealed class AsyncApiEditTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null,
             operations);
 
         Assert.That(
@@ -58,7 +57,7 @@ public sealed class AsyncApiEditTests
         FakeApiEditModernOperations operations = new();
 
         Assert.That(
-            () => new AsyncApiEdit(null, null, operations),
+            () => new AsyncApiEdit(null, operations),
             Throws.TypeOf<ArgumentNullException>());
     }
 
@@ -70,7 +69,6 @@ public sealed class AsyncApiEditTests
         Assert.That(
             () => new AsyncApiEdit(
                 synchronousEditor,
-                null,
                 null),
             Throws.TypeOf<ArgumentNullException>());
     }
@@ -1526,7 +1524,6 @@ public sealed class AsyncApiEditTests
     {
         return new AsyncApiEdit(
             new ApiEdit(WikiUrl),
-            null,
             operations);
     }
 

@@ -2890,7 +2890,6 @@ public sealed class CaptchaRetryAsyncTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null!,
             operations);
 
         CaptchaPendingEdit pending =
@@ -2960,7 +2959,6 @@ public sealed class CaptchaRetryAsyncTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null!,
             operations);
 
         CaptchaPendingEdit pending =
@@ -3022,7 +3020,6 @@ public sealed class CaptchaRetryAsyncTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null!,
             operations);
 
         CaptchaPendingEdit pending =

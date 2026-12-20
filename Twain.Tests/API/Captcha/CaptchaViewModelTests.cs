@@ -29,7 +29,6 @@ public sealed class CaptchaViewModelTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null,
             operations ?? new FakeApiEditModernOperations());
 
         Session session = new(editor, null);

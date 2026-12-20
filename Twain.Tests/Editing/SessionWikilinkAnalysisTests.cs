@@ -53,7 +53,6 @@ public sealed class SessionWikilinkAnalysisTests
     {
         return new AsyncApiEdit(
             new ApiEdit(wikiUrl),
-            null,
             operations);
     }
 

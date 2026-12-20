@@ -73,7 +73,6 @@ public class MainProcessTests
         {
             AsyncApiEdit editor = new(
                 new ApiEdit("https://example.invalid/w/"),
-                null,
                 new FakeApiEditModernOperations());
 
             Session = new Session(editor, null);

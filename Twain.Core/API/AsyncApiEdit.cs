@@ -16,7 +16,6 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 using System.Threading;
-using System.Windows.Forms;
 using Twain.Core.API.Capabilities;
 using Twain.Core.API.Captcha;
 
@@ -63,14 +62,12 @@ public delegate void AsyncMaxlagEventHandler(AsyncApiEdit sender, double maxlag,
 /// </summary>
 public class AsyncApiEdit
 {
-    private readonly Control ParentControl;
     private readonly AsyncApiEditModern ModernEditor;
     private readonly object ModernSyncRoot = new object();
 
     private Task ActiveModernOperation;
     private Task ActiveModernCompletion;
     private CancellationTokenSource ActiveModernCancellation;
-    private bool InCrossThreadCall;
 
     /// <summary>
     /// Identifies the current asynchronous operation generation.
@@ -84,20 +81,14 @@ public class AsyncApiEdit
     /// is not invalidated by Abort().
     /// </summary>
     private long _saveOperationGeneration;
+
+    /// <summary>
+    /// Initializes an asynchronous API editor for the specified wiki.
+    /// </summary>
+    /// <param name="url">The base URL of the wiki.</param>
     public AsyncApiEdit(string url)
-        : this(url, null)
-    {
-    }
-
-    public AsyncApiEdit(string url, Control parentControl)
-        : this(new ApiEdit(url), parentControl)
-    {
-    }
-
-    private AsyncApiEdit(ApiEdit editor, Control parentControl)
         : this(
-            editor,
-            parentControl,
+            new ApiEdit(url),
             new ApiEditModernOperations())
     {
     }
@@ -107,29 +98,23 @@ public class AsyncApiEdit
     /// operations adapter.
     /// </summary>
     /// <remarks>
-    /// Production callers use the existing constructors.
     /// Unit tests can supply a controlled operations adapter
     /// without contacting a live MediaWiki installation.
     /// </remarks>
     /// <param name="editor">
     /// The underlying synchronous API editor.
     /// </param>
-    /// <param name="parentControl">
-    /// The optional legacy parent control.
-    /// </param>
     /// <param name="apiOperations">
     /// The operations adapter used by the modern editor.
     /// </param>
     internal AsyncApiEdit(
         ApiEdit editor,
-        Control parentControl,
         IAsyncApiEditModernOperations apiOperations)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(apiOperations);
 
         SynchronousEditor = editor;
-        ParentControl = parentControl;
 
         ModernEditor = new AsyncApiEditModern(
             editor,
@@ -333,34 +318,20 @@ public class AsyncApiEdit
 
     #endregion
 
-    #region Death magic invocations
+    #region Operation coordination
 
     /// <summary>
-    /// Invokes a supplied delegate. If the editor is owned by a control, the
-    /// delegate will called from the control's thread, otherwise it will be
-    /// called from current thread.
+    /// Invokes the supplied event delegate on the current thread.
     /// </summary>
-    private void CallEvent(Delegate method, params object[] args)
+    /// <remarks>
+    /// UI subscribers are responsible for marshaling notifications
+    /// to their own UI thread when necessary.
+    /// </remarks>
+    /// <param name="method">The event delegate to invoke.</param>
+    /// <param name="args">The arguments supplied to the delegate.</param>
+    private void CallEvent(Delegate? method, params object[] args)
     {
-        if (method == null) return;
-
-        if (ParentControl == null)
-        {
-            method.DynamicInvoke(args);
-        }
-        else
-        {
-            InCrossThreadCall = true;
-            try
-            {
-                if (!ParentControl.IsDisposed)
-                    ParentControl.Invoke(method, args);
-            }
-            finally
-            {
-                InCrossThreadCall = false;
-            }
-        }
+        method?.DynamicInvoke(args);
     }
 
     private bool IsModernOperationActive
@@ -1867,41 +1838,33 @@ public class AsyncApiEdit
                 cancellationToken));
     }
 
-    /// <summary>
-    /// Requests cancellation of the active API operation.
-    /// Preserves legacy operation tracking while supporting
-    /// operations started directly through the task-based editor.
-    /// </summary>
-    /// <remarks>
-    /// Cancellation is asynchronous. This method does not
-    /// wait for the active operation to finish.
-    ///
-    /// Cancellation requests made during legacy cross-thread
-    /// callbacks are ignored to avoid deadlocks.
-    /// </remarks>
-    public void Abort()
+/// <summary>
+/// Requests cancellation of the active API operation.
+/// Preserves legacy operation tracking while supporting
+/// operations started directly through the task-based editor.
+/// </summary>
+/// <remarks>
+/// Cancellation is asynchronous. This method does not
+/// wait for the active operation to finish.
+/// </remarks>
+public void Abort()
+{
+    // Handle operations started through the legacy wrapper.
+    if (TryCancelTrackedModernOperation())
     {
-        if (InCrossThreadCall)
-        {
-            return; // Avoid deadlocking during a cross-thread callback.
-        }
-
-        // Handle operations started through the legacy wrapper.
-        if (TryCancelTrackedModernOperation())
-        {
-            return;
-        }
-
-        // Handle operations started directly through the task-based
-        // editor, including Save, Watch, Unwatch, and API queries.
-        if (ModernEditor.CancelCurrentOperation())
-        {
-            return;
-        }
-
-        // No operation is currently active.
-        NotifyIdleAbort();
+        return;
     }
+
+    // Handle operations started directly through the task-based
+    // editor, including Save, Watch, Unwatch, and API queries.
+    if (ModernEditor.CancelCurrentOperation())
+    {
+        return;
+    }
+
+    // No operation is currently active.
+    NotifyIdleAbort();
+}
 
     /// <summary>
     /// Requests cancellation of an operation started through

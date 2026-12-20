@@ -32,7 +32,6 @@ public sealed class SessionAuthenticationCodeProviderTests
     {
         AsyncApiEdit editor = new(
             new ApiEdit(WikiUrl),
-            null,
             new FakeApiEditModernOperations());
 
         return new Session(editor, null);

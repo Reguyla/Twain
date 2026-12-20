@@ -62,7 +62,6 @@ public sealed class WorkspaceCaptchaTests
 
         AsyncApiEdit editor = new(
             synchronousEditor,
-            null,
             operations);
 
         Session session = new(editor, null);
