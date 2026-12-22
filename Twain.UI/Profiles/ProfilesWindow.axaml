@@ -1,4 +1,3 @@
-
 <UserControl
     x:Class="Twain.UI.Profiles.ProfilesWindow"
     xmlns="https://github.com/avaloniaui"
@@ -32,7 +31,9 @@
                     x:Name="ProfilesDataGrid"
                     Classes="twain-datagrid"
                     Grid.Row="1"
+                    HorizontalAlignment="Stretch"
                     AutoGenerateColumns="False"
+                    CanUserResizeColumns="True"
                     IsReadOnly="True"
                     SelectionMode="Single"
                     GridLinesVisibility="Horizontal"
@@ -43,27 +44,32 @@
                         <DataGridTextColumn
                             Header="ID"
                             Binding="{Binding ID, x:DataType=profiles:ProfileListItem}"
-                            Width="Auto" />
+                            Width="Auto"
+                            MinWidth="45" />
 
                         <DataGridTextColumn
                             Header="Username"
                             Binding="{Binding Username, x:DataType=profiles:ProfileListItem}"
-                            Width="2*" />
+                            Width="3*"
+                            MinWidth="180" />
 
                         <DataGridTextColumn
                             Header="Password saved?"
                             Binding="{Binding PasswordSaved, x:DataType=profiles:ProfileListItem}"
-                            Width="*" />
+                            Width="Auto"
+                            MinWidth="120" />
 
                         <DataGridTextColumn
                             Header="Default settings"
                             Binding="{Binding DefaultSettings, x:DataType=profiles:ProfileListItem}"
-                            Width="2*" />
+                            Width="2*"
+                            MinWidth="140" />
 
                         <DataGridTextColumn
                             Header="Notes"
                             Binding="{Binding Notes, x:DataType=profiles:ProfileListItem}"
-                            Width="2*" />
+                            Width="2*"
+                            MinWidth="150" />
                     </DataGrid.Columns>
                 </DataGrid>
 
