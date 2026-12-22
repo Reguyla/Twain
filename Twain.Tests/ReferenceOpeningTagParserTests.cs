@@ -71,4 +71,45 @@ public class ReferenceOpeningTagParserTests
             ReferenceOpeningTagParser.Parse(input),
             Is.Null);
     }
+
+    [TestCase(
+    @"<ref details=""p. 25 > p. 10"" name=""Smith""/>",
+    "details", "p. 25 > p. 10")]
+    [TestCase(
+    @"<ref details=""{{rp|25}}"" name=""Smith""/>",
+    "details", "{{rp|25}}")]
+    [TestCase(
+    @"<ref name=""Smith/2020""/>",
+    "name", "Smith/2020")]
+    [TestCase(
+    @"<ref name=Smith/2020/>",
+    "name", "Smith/2020")]
+    [TestCase(
+    @"<ref custom=""a=b""/>",
+    "custom", "a=b")]
+    public void Parse_PreservesComplexAttributeValues(
+    string input,
+    string attributeName,
+    string attributeValue)
+    {
+        var result = ReferenceOpeningTagParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Attributes[0].Name, Is.EqualTo(attributeName));
+        Assert.That(result.Attributes[0].Value, Is.EqualTo(attributeValue));
+    }
+
+    [Test]
+    public void Parse_PreservesDuplicateAttributes()
+    {
+        const string input = @"<ref name=""First"" name=""Second""/>";
+
+        var result = ReferenceOpeningTagParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Attributes.Count, Is.EqualTo(2));
+        Assert.That(result.Attributes[0].Value, Is.EqualTo("First"));
+        Assert.That(result.Attributes[1].Value, Is.EqualTo("Second"));
+    }
 }
