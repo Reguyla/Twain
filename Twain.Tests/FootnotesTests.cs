@@ -1286,6 +1286,40 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(input));
     }
 
+    [TestCase(
+    @"<ref name=""Beta""/><ref name=""Alpha""/>",
+    @"<ref name=""Alpha""/><ref name=""Beta""/>")]
+    [TestCase(
+    @"<ref>Independent source</ref><ref name=""Alpha""/>",
+    @"<ref name=""Alpha""/><ref>Independent source</ref>")]
+    public void ReorderReferences_PreservesOccurrencesAfterReflist(
+    string unordered,
+    string ordered)
+    {
+        const string introduction =
+            @"First<ref name=""Alpha"">Source A</ref>" +
+            @" and<ref name=""Beta"">Source B</ref>.";
+
+        const string referenceList =
+            "\r\n==References==\r\n{{reflist}}\r\n";
+
+        string input =
+            introduction +
+            "\r\nBefore" + unordered +
+            referenceList +
+            "After" + unordered;
+
+        string expected =
+            introduction +
+            "\r\nBefore" + ordered +
+            referenceList +
+            "After" + unordered;
+
+        Assert.That(
+            Parsers.ReorderReferences(input),
+            Is.EqualTo(expected));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {

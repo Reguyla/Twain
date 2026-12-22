@@ -65,12 +65,18 @@ public partial class Parsers
                 NamedRefsIndexes.TryGetValue(m.Groups[4].Value, out ref1Index);
                 int ref2Index = m.Index;
 
-                if (ref1Index < ref2Index && ref1Index > 0 && m.Groups[3].Index < referencestags)
+                if (ref1Index < ref2Index &&
+                    ref1Index > 0 &&
+                    m.Index + m.Length <= referencestags)
                 {
                     string whitespace = m.Groups[2].Value;
                     string rptemplate = m.Groups[5].Value;
                     string ref2 = m.Groups[3].Value;
-                    articleText = articleText.Replace(ref1 + whitespace + ref2 + rptemplate, ref2 + rptemplate + whitespace + ref1);
+                    string replacement = ref2 + rptemplate + whitespace + ref1;
+
+                    articleText = articleText
+                        .Remove(m.Index, m.Length)
+                        .Insert(m.Index, replacement);
                 }
             }
 
@@ -220,7 +226,7 @@ public partial class Parsers
     {
         foreach (Match m in outofOrderRegex.Matches(articleText))
         {
-            if (m.Groups[5].Index < referencestagindex)
+            if (m.Index + m.Length <= referencestagindex)
             {
                 int ref1Index, ref2Index;
                 NamedRefsIndexes.TryGetValue(m.Groups[2].Value, out ref1Index);
@@ -234,7 +240,12 @@ public partial class Parsers
                     string rptemplate1 = m.Groups[3].Value;
                     string rptemplate2 = m.Groups[7].Value;
 
-                    articleText = articleText.Replace(ref1 + rptemplate1 + whitespace + ref2 + rptemplate2, ref2 + rptemplate2 + whitespace + ref1 + rptemplate1);
+                    string replacement =
+                        ref2 + rptemplate2 + whitespace + ref1 + rptemplate1;
+
+                    articleText = articleText
+                        .Remove(m.Index, m.Length)
+                        .Insert(m.Index, replacement);
                 }
             }
             else break; // all further matches beyond refs template
