@@ -380,6 +380,11 @@ public partial class Parsers
     /// <returns>the modified article text</returns>
     public static string DuplicateUnnamedReferences(string articleText)
     {
+        // Prevent reference name conflicts when additional
+        // attributes cannot be safely interpreted.
+        if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
+            return articleText;
+
         /* On en-wiki AWB is asked not to add named references to an article if there are none currently, as some users feel
          * this is a change of citation style, so is against the [[WP:CITE]] "don't change established style" guidelines */
         if (Variables.LangCode.Equals("en") && !HasNamedReferences(articleText))

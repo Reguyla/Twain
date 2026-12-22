@@ -1239,6 +1239,28 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(input));
     }
 
+    [TestCase(@"<ref name=""Smith 2020"" details=""p. 25"">Different source</ref>")]
+    [TestCase(@"<ref details=""p. 25"" name=""Smith 2020"">Different source</ref>")]
+    [TestCase(@"<ref name=""Smith 2020"" dir=""rtl"">Different source</ref>")]
+    [TestCase(@"<ref name=""Smith 2020"" custom=""value"">Different source</ref>")]
+    public void DuplicateUnnamedReferences_PreservesExistingReferenceNames(
+    string existingReference)
+    {
+        const string duplicate =
+            @"<ref>{{cite book|last=Smith|year=2020|title=Example Book}}</ref>";
+
+        string input =
+            @"First<ref name=""Existing"">Existing source</ref>" +
+            @" second<ref name=""Existing""/>" +
+            " third" + existingReference +
+            " fourth" + duplicate +
+            " fifth" + duplicate;
+
+        Assert.That(
+            Parsers.DuplicateUnnamedReferences(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {
