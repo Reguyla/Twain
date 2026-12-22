@@ -444,11 +444,20 @@ public partial class Parsers
     /// <returns>the updated wiki text</returns>
     public static string SameRefDifferentName(string articleText)
     {
+        // Do not consolidate reference names when the article
+        // contains reference attributes that the legacy
+        // consolidation logic cannot safely process.
+        if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
+            return articleText;
+
         string articleTextOriginal = articleText;
-        // refs with same name, but one is very short, so just change to <ref name=foo/> notation
+
+        // refs with same name, but one is very short,
+        // so just change to <ref name=foo/> notation
         articleText = SameNamedRefShortText(articleText);
 
-        // loop as could be a set of identical references with multiple different names in use
+        // loop as could be a set of identical references
+        // with multiple different names in use
         string currentArticleText = string.Empty;
 
         while (!currentArticleText.Equals(articleText))

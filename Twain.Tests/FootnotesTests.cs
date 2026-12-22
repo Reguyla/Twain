@@ -1220,6 +1220,25 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(input));
     }
 
+    [TestCase(@"<ref name=""Smith"" details=""p. 25"" />")]
+    [TestCase(@"<ref details=""p. 25"" name=""Smith"" />")]
+    [TestCase(@"<ref name='Smith' details='p. 25' />")]
+    [TestCase(@"<ref follow=""Smith"">Continued text</ref>")]
+    [TestCase(@"<ref name=""Smith"" custom=""value"" />")]
+    [TestCase(@"<ref custom=""value"" name=""Smith"" />")]
+    public void SameRefDifferentName_PreservesReferenceDependencies(
+    string dependentReference)
+    {
+        string input =
+            @"First<ref name=""Smith"">Smith, Example Book, 2020</ref>" +
+            @" second<ref name=""Smith2020"">Smith, Example Book, 2020</ref>" +
+            " third" + dependentReference;
+
+        Assert.That(
+            Parsers.SameRefDifferentName(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {
