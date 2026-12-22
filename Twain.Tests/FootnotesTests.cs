@@ -1202,6 +1202,24 @@ The next"), "doesn't eat newlines after ref punctuation");
         Assert.That(Parsers.RefsAfterPunctuation(Correct + x), Is.EqualTo(Correct + x), "No change to punctuation around {{sfn}} if also punctuation after {{sfn}} in ref tags");
     }
 
+    [TestCase(@"<ref name=""Moser 2010"" details=""p. 791""/>")]
+    [TestCase(@"<ref name=""Smith"" details=""p. 25"" />")]
+    [TestCase(@"<ref details=""p. 25"" name=""Smith"" />")]
+    [TestCase(@"<ref name='Smith' details='p. 25' />")]
+    [TestCase(@"<ref name=""Smith"" details=""p. 25"">Example source</ref>")]
+    [TestCase(@"<ref name=""Smith"" dir=""rtl"">Example source</ref>")]
+    [TestCase(@"<ref follow=""Smith"">Continued reference</ref>")]
+    [TestCase(@"<ref name=""Smith"" group=""note"" />")]
+    [TestCase(@"<ref group=""note"" name=""Smith"" />")]
+    [TestCase(@"<ref name=""Smith"" custom=""example value"" />")]
+    [TestCase(@"<ref custom=""example value"" name=""Smith"" />")]
+    public void FixReferenceTags_PreservesAdditionalAttributes(string input)
+    {
+        Assert.That(
+            Parsers.FixReferenceTags(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {

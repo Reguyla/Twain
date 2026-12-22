@@ -946,6 +946,10 @@ public partial class Parsers
     private static readonly Regex EmptyRefTags = new Regex(@"<ref>\s*</ref>");
     private static readonly Regex NamedRefExcessQuotes = new Regex(@"(<ref\s+name\s*=\s*"")([^<>]+?)(""\s*/?\s*>)");
 
+    private static readonly Regex AdditionalReferenceAttribute = new Regex(
+    @"""\s+[^\s=<>/""']+\s*=",
+    RegexOptions.Compiled);
+
     // Covered by TestFixReferenceTags
     /// <summary>
     /// Various fixes to the formatting of &lt;ref&gt; reference tags including case conversion and trimming excess whitespace
@@ -1011,13 +1015,25 @@ public partial class Parsers
 
             articleText = PossiblyBadRefTags.Replace(articleText, FixReferenceTagsME);
 
-            // remove double quotes inside a ref name in double quotes, ignore group refs
+            // Remove excess double quotes from reference names,
+            articleText = PossiblyBadRefTags.Replace(articleText, FixReferenceTagsME);
+
+            // Remove excess double quotes from reference names,
+            // but preserve additional reference attributes.
             articleText = NamedRefExcessQuotes.Replace(articleText, m =>
             {
-                if (WikiRegexes.RefsGrouped.IsMatch(m.Groups[3].Value.Contains("/") ? m.Value : m.Value + "a</ref>"))
+                if (AdditionalReferenceAttribute.IsMatch(m.Groups[2].Value))
                     return m.Value;
 
-                return m.Groups[1].Value + m.Groups[2].Value.Replace(@"""", "") + m.Groups[3].Value;
+                if (WikiRegexes.RefsGrouped.IsMatch(
+                    m.Groups[3].Value.Contains("/")
+                        ? m.Value
+                        : m.Value + "a</ref>"))
+                    return m.Value;
+
+                return m.Groups[1].Value
+                    + m.Groups[2].Value.Replace(@"""", "")
+                    + m.Groups[3].Value;
             });
         }
 
