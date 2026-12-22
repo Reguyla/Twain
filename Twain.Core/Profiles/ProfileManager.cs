@@ -7,8 +7,8 @@ namespace Twain.Core.Profiles;
 /// </summary>
 public static class ProfileManager
 {
-    private static readonly RegistryProfileStore _profileStore =
-        new();
+    private static readonly IProfileStore _profileStore =
+        new RegistryProfileStore();
 
     /// <summary>
     /// Gets all saved profiles.

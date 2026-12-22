@@ -31,6 +31,20 @@ public interface IProfileStore
     Profile? GetProfile(string username);
 
     /// <summary>
+    /// Gets the username for the specified profile.
+    /// </summary>
+    /// <param name="id">The profile identifier.</param>
+    /// <returns>The profile username.</returns>
+    string GetUsername(int id);
+
+    /// <summary>
+    /// Gets the password for the specified profile.
+    /// </summary>
+    /// <param name="id">The profile identifier.</param>
+    /// <returns>The profile password.</returns>
+    string GetPassword(int id);
+
+    /// <summary>
     /// Saves a new or modified profile.
     /// </summary>
     /// <param name="profile">The profile to save.</param>
