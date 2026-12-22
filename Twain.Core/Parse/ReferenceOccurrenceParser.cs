@@ -89,7 +89,7 @@ public static class ReferenceOccurrenceParser
         return null;
     }
 
-    private static bool IsTagAt(
+    internal static bool IsTagAt(
         string text,
         int index,
         string prefix)
