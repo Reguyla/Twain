@@ -41,6 +41,11 @@ public partial class Parsers
     /// <returns>The modified article text.</returns>
     public static string ReorderReferences(string articleText)
     {
+        // Do not reorder references when additional attributes
+        // prevent reliable determination of reference ordering.
+        if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
+            return articleText;
+
         // do not reorder stuff in the {{refs}} or <references>...</references> section
         int referencestags = RefsTemplateIndex(articleText);
 

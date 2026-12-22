@@ -1320,6 +1320,23 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(expected));
     }
 
+    [TestCase(@"<ref name=""Alpha"" details=""p. 25"">Source A</ref>")]
+    [TestCase(@"<ref details=""p. 25"" name=""Alpha"">Source A</ref>")]
+    [TestCase(@"<ref name=""Alpha"" dir=""rtl"">Source A</ref>")]
+    public void ReorderReferences_PreservesComplexReferenceOrdering(
+    string firstReference)
+    {
+        string input =
+            "First" + firstReference +
+            @" second<ref name=""Beta"">Source B</ref>" +
+            @" third<ref name=""Alpha""/>" +
+            @" fourth<ref name=""Alpha""/><ref name=""Beta""/>";
+
+        Assert.That(
+            Parsers.ReorderReferences(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {
