@@ -256,6 +256,11 @@ public partial class Parsers
     /// <returns>The modified article text.</returns>
     public static string DuplicateNamedReferences(string articleText)
     {
+        // Prevent unsafe consolidation when reference attributes
+        // cannot be reliably interpreted by the legacy processor.
+        if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
+            return articleText;
+
         string articleTextOriginal = articleText;
         Dictionary<string, string> NamedRefs = new();
 
@@ -373,11 +378,11 @@ public partial class Parsers
     }
 
     /// <summary>
-    /// Derives and sets a reference name per [[WP:REFNAME]] for duplicate &lt;ref&gt;s
-    /// Then condenses repeated uses of the named reference
+    /// Derives and sets a reference name per [[WP:REFNAME]] for duplicate
+    /// &lt;ref&gt;s, then condenses repeated uses of the named reference.
     /// </summary>
-    /// <param name="articleText">the text of the article</param>
-    /// <returns>the modified article text</returns>
+    /// <param name="articleText">The text of the article.</param>
+    /// <returns>The modified article text.</returns>
     public static string DuplicateUnnamedReferences(string articleText)
     {
         // Prevent reference name conflicts when additional
@@ -385,54 +390,79 @@ public partial class Parsers
         if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
             return articleText;
 
-        /* On en-wiki AWB is asked not to add named references to an article if there are none currently, as some users feel
-         * this is a change of citation style, so is against the [[WP:CITE]] "don't change established style" guidelines */
+        // Preserve established citation style on en-wiki.
+        // Do not introduce named references into articles without
+        // existing named-reference reuse, per [[WP:CITE]].
         if (Variables.LangCode.Equals("en") && !HasNamedReferences(articleText))
             return articleText;
 
-        // disable if known-incompatible templates present
+        // Disable if known-incompatible templates are present.
         if (GetAllTemplateDetail(articleText).Any(t => WikiRegexes.NoRefCondensingTemplates.IsMatch(t)))
             return articleText;
 
-        // get list of all unnamed refs, then filter to only those with duplicate ref content
-        List<Match> allRefs = (from Match m in GetUnnamedRefs(articleText) select m).ToList();
+        // Get all unnamed references, then filter to those
+        // with duplicate reference content.
+        List<Match> allRefs = (from Match m in GetUnnamedRefs(articleText)
+                               select m).ToList();
 
-        allRefs = allRefs.GroupBy(m => m.Groups[1].Value.Trim()).Where(g => g.Count() > 1).SelectMany(m => m).ToList();
+        allRefs = allRefs
+            .GroupBy(m => m.Groups[1].Value.Trim())
+            .Where(g => g.Count() > 1)
+            .SelectMany(m => m)
+            .ToList();
 
-        // do not apply to refs with ibid/loc cit etc.
-        allRefs = allRefs.FindAll(m => !WikiRegexes.IbidLocCitation.IsMatch(m.Value));
+        // Do not apply to references with ibid/loc cit etc.
+        allRefs = allRefs.FindAll(
+            m => !WikiRegexes.IbidLocCitation.IsMatch(m.Value));
 
-        // now process the duplicate refs, add ref name to first and condense the later ones
+        // Process duplicate references, adding a reference name
+        // to the first occurrence and condensing later occurrences.
         Dictionary<string, string> refNameContent = new();
 
         if (!allRefs.Any())
             return articleText;
 
-        // Get list of all unnamed refs declared in template calls, don't want to condense any of these
-        List<string> templates = GetAllTemplateDetail(articleText).FindAll(t => t.Contains("<ref>"));
-        List<string> refValuesInTemplates = GetUnnamedRefs(string.Join(" ", templates.ToArray())).Select(r => r.Groups[1].Value).ToList();
+        // Do not condense unnamed references declared in template calls.
+        List<string> templates = GetAllTemplateDetail(articleText)
+            .FindAll(t => t.Contains("<ref>"));
+
+        List<string> refValuesInTemplates =
+            GetUnnamedRefs(string.Join(" ", templates.ToArray()))
+                .Select(r => r.Groups[1].Value)
+                .ToList();
 
         foreach (Match m in allRefs)
         {
             string innerText = m.Groups[1].Value.Trim(), friendlyName;
+
             if (!refNameContent.TryGetValue(innerText, out friendlyName))
             {
                 friendlyName = DeriveReferenceName(articleText, innerText);
 
-                // check reference name was derived
+                // Check that a reference name was derived.
                 if (friendlyName.Length <= 3)
                     continue;
 
-                Tools.ReplaceOnce(ref articleText, m.Value, @"<ref name=""" + friendlyName + @""">" + innerText + "</ref>");
+                Tools.ReplaceOnce(
+                    ref articleText,
+                    m.Value,
+                    @"<ref name=""" + friendlyName + @""">" +
+                    innerText + "</ref>");
+
                 refNameContent.Add(innerText, friendlyName);
             }
             else
             {
-                // Don't condense ref declared in template
+                // Do not condense references declared in templates.
                 if (refValuesInTemplates.Contains(innerText))
-                    articleText = articleText.Replace(m.Value, @"<ref name=""" + friendlyName + @""">" + innerText + "</ref>");
+                    articleText = articleText.Replace(
+                        m.Value,
+                        @"<ref name=""" + friendlyName + @""">" +
+                        innerText + "</ref>");
                 else
-                    articleText = articleText.Replace(m.Value, @"<ref name=""" + friendlyName + @"""/>");
+                    articleText = articleText.Replace(
+                        m.Value,
+                        @"<ref name=""" + friendlyName + @"""/>");
             }
         }
 
