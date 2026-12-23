@@ -231,6 +231,12 @@ public sealed class JsonProfileMetadataStore
                 $"{document.SchemaVersion}.");
         }
 
+        if (document.HighestAllocatedProfileID < 0)
+        {
+            throw new InvalidDataException(
+                "The highest allocated profile identifier is invalid.");
+        }
+
         if (document.Profiles is null)
         {
             throw new InvalidDataException(

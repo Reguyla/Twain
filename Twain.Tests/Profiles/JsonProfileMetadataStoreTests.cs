@@ -605,4 +605,31 @@ public sealed class JsonProfileMetadataStoreTests
                 }
             }
         };
+
+    [Test]
+    public void SaveAndLoad_PreservesHighestAllocatedProfileID()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.HighestAllocatedProfileID = 25;
+
+        _store.Save(document);
+
+        Assert.That(
+            _store.Load().HighestAllocatedProfileID,
+            Is.EqualTo(25));
+    }
+
+    [Test]
+    public void Save_NegativeHighestAllocatedProfileID_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.HighestAllocatedProfileID = -1;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
 }

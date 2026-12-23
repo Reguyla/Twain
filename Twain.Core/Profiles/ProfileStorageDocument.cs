@@ -16,6 +16,15 @@ public sealed class ProfileStorageDocument
     public int SchemaVersion { get; set; }
 
     /// <summary>
+    /// Gets or sets the highest profile identifier ever allocated.
+    /// </summary>
+    /// <remarks>
+    /// Profile identifiers must not be reused after deletion because
+    /// secure credentials are associated with these identifiers.
+    /// </remarks>
+    public int HighestAllocatedProfileID { get; set; }
+
+    /// <summary>
     /// Gets or sets the identifier of the last-used profile.
     /// </summary>
     public int? LastUsedProfileID { get; set; }
