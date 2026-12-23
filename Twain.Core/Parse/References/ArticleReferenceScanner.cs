@@ -1,4 +1,6 @@
-﻿namespace Twain.Core.Parse.References;
+﻿using Twain.Core.Parse.Shared;
+
+namespace Twain.Core.Parse.References;
 
 /// <summary>
 /// Discovers reference occurrences and reference-list
@@ -35,7 +37,7 @@ public static class ArticleReferenceScanner
 
             // Ignore references inside protected regions.
             var protectedStatus =
-                ReferenceProtectedRegionScanner.Skip(
+                ProtectedRegionScanner.Skip(
                     text,
                     index,
                     out int protectedEnd);
@@ -54,7 +56,7 @@ public static class ArticleReferenceScanner
             }
 
             // Discover complete reference-list containers.
-            if (ReferenceOccurrenceParser.IsTagAt(
+            if (WikitextTagMatcher.IsTagAt(
                 text,
                 index,
                 "<references"))
@@ -78,7 +80,7 @@ public static class ArticleReferenceScanner
             }
 
             // Discover references outside reference lists.
-            if (ReferenceOccurrenceParser.IsTagAt(
+            if (WikitextTagMatcher.IsTagAt(
                 text,
                 index,
                 "<ref"))
@@ -99,7 +101,7 @@ public static class ArticleReferenceScanner
 
             // An unmatched reference-list closing tag
             // indicates ambiguous reference-list structure.
-            if (ReferenceOccurrenceParser.IsTagAt(
+            if (WikitextTagMatcher.IsTagAt(
                 text,
                 index,
                 "</references"))

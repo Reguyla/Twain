@@ -1,16 +1,14 @@
-﻿namespace Twain.Core.Parse.References;
-
-internal enum ProtectedRegionScanStatus
-{
-    NotProtected,
-    Skipped,
-    Incomplete
-}
+﻿namespace Twain.Core.Parse.Shared;
 
 /// <summary>
-/// Identifies and skips supported protected regions within wikitext.
+/// Identifies and skips supported protected regions
+/// within wikitext.
 /// </summary>
-internal static class ReferenceProtectedRegionScanner
+/// <remarks>
+/// Protected content is preserved without interpreting
+/// its internal markup.
+/// </remarks>
+internal static class ProtectedRegionScanner
 {
     private static readonly string[] ProtectedTags =
     [
@@ -31,7 +29,7 @@ internal static class ReferenceProtectedRegionScanner
         {
             string openingPrefix = "<" + tagName;
 
-            if (!ReferenceOccurrenceParser.IsTagAt(
+            if (!WikitextTagMatcher.IsTagAt(
                 text, start, openingPrefix))
             {
                 continue;
@@ -62,7 +60,7 @@ internal static class ReferenceProtectedRegionScanner
                 int closingStart = searchIndex;
                 searchIndex += closingPrefix.Length;
 
-                if (!ReferenceOccurrenceParser.IsTagAt(
+                if (!WikitextTagMatcher.IsTagAt(
                     text, closingStart, closingPrefix))
                 {
                     continue;

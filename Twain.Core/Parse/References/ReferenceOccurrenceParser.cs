@@ -1,4 +1,6 @@
-﻿namespace Twain.Core.Parse.References;
+﻿using Twain.Core.Parse.Shared;
+
+namespace Twain.Core.Parse.References;
 
 /// <summary>
 /// Reads an individual reference occurrence without
@@ -49,7 +51,8 @@ public static class ReferenceOccurrenceParser
                 continue;
             }
 
-            if (IsTagAt(text, tagStart, "</ref"))
+            if (WikitextTagMatcher.IsTagAt(
+                text, tagStart, "</ref"))
             {
                 int end = tagStart + 5;
 
@@ -74,11 +77,14 @@ public static class ReferenceOccurrenceParser
             }
 
             // Do not attempt to interpret ambiguous nested references.
-            if (IsTagAt(text, tagStart, "<ref"))
+            if (WikitextTagMatcher.IsTagAt(
+                text, tagStart, "<ref"))
+            {
                 return null;
+            }
 
             // Skip protected regions without interpreting their contents.
-            var protectedStatus = ReferenceProtectedRegionScanner.Skip(
+            var protectedStatus = ProtectedRegionScanner.Skip(
                 text,
                 tagStart,
                 out int protectedEnd);
@@ -95,24 +101,5 @@ public static class ReferenceOccurrenceParser
 
         // No matching closing tag was found.
         return null;
-    }
-
-    internal static bool IsTagAt(
-        string text,
-        int index,
-        string prefix)
-    {
-        if (!text.AsSpan(index).StartsWith(
-            prefix,
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        int end = index + prefix.Length;
-
-        return end == text.Length ||
-               char.IsWhiteSpace(text[end]) ||
-               text[end] is '>' or '/';
     }
 }
