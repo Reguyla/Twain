@@ -330,8 +330,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example|name=value")]
     [TestCase("{{Example|name=value}")]
     [TestCase("{{{argument}}}")]
-    [TestCase("{{Example|[[Page|Label]]}}")]
-    [TestCase("{{Example|[https://example.org Label]}}")]
     [TestCase("{{Example|<ref>Source</ref>}}")]
     public void Parse_RejectsMalformedOrUnsupportedStructures(
         string input)
@@ -653,7 +651,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Outer|{{{argument}}}}")]
     [TestCase("{{Outer|{{Inner|{{Deep}}}}")]
     [TestCase("{{Outer|{{{{Dynamic}}}}}}")]
-    [TestCase("{{Outer|{{Inner|[[Page|Label]]}}}}")]
     [TestCase("{{Outer|{{Inner|<ref>Source</ref>}}}}")]
     public void Parse_RejectsMalformedOrUnsupportedNestedStructures(
     string input)
@@ -963,6 +960,341 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example|value=<ref>Source</ref>}}")]
     [TestCase("{{Example|value=<span>Text</span>}}")]
     public void Parse_RejectsIncompleteOrUnsupportedTagMarkup(
+    string input)
+    {
+        Assert.That(
+            TemplateOccurrenceParser.Parse(input),
+            Is.Null);
+    }
+
+    [TestCase("[[Article]]")]
+    [TestCase("[[Article|Display text]]")]
+    [TestCase("[[Article#Section|Display text]]")]
+    [TestCase("[[Category:Example]]")]
+    [TestCase("[[:Category:Example|Category]]")]
+    [TestCase("[[de:Beispiel|Example]]")]
+    [TestCase("[[Article|a=b]]")]
+    [TestCase("[[Article|]]")]
+    public void Parse_PreservesWikilinks(string link)
+    {
+        string input =
+            "{{Example|value=" + link + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+
+        Assert.That(
+            result.Parameters[1].Name,
+            Is.EqualTo("next"));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesPositionalWikilink()
+    {
+        const string input =
+            "{{Example|[[Article|a=b]]|second}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsPositional, Is.True);
+        Assert.That(parameter.RawName, Is.Null);
+
+        Assert.That(
+            parameter.RawValue,
+            Is.EqualTo("[[Article|a=b]]"));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("second"));
+    }
+
+    [Test]
+    public void Parse_PreservesMultipleWikilinks()
+    {
+        const string value =
+            "[[First|One]] and [[Second|Two]]";
+
+        string input =
+            "{{Example|value=" + value + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(value));
+    }
+
+    [TestCase("[[File:Example.jpg|thumb|Caption]]")]
+    [TestCase("[[File:Example.jpg|200px|alt=Example|Caption]]")]
+    [TestCase("[[File:Example.jpg|thumb|A [[Page|link]]]]")]
+    public void Parse_PreservesComplexFileLinks(string link)
+    {
+        string input =
+            "{{Example|image=" + link + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesWikilinkInsideNestedTemplate()
+    {
+        const string nested =
+            "{{Nested|value=[[Article|Display text]]}}";
+
+        string input =
+            "{{Outer|source=" + nested + "|next=2020}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(nested));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("2020"));
+    }
+
+    [Test]
+    public void Parse_PreservesTemplateInsideWikilink()
+    {
+        const string link =
+            "[[Article|{{Display|name=Smith}}]]";
+
+        string input =
+            "{{Example|value=" + link + "|next=2020}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+    }
+
+    [Test]
+    public void Parse_PreservesArgumentInsideWikilink()
+    {
+        const string link =
+            "[[Article|{{{display|Default}}}]]";
+
+        string input =
+            "{{Example|value=" + link + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+    }
+
+    [Test]
+    public void Parse_PreservesWikilinkInsideArgument()
+    {
+        const string argument =
+            "{{{value|[[Article|Default]]}}}";
+
+        string input =
+            "{{Example|value=" + argument + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(argument));
+    }
+
+    [TestCase("[https://example.org Website]")]
+    [TestCase("[http://example.org Website]")]
+    [TestCase("[ftp://example.org File]")]
+    [TestCase("[mailto:user@example.org Email]")]
+    [TestCase("[//example.org Website]")]
+    [TestCase("[HTTPS://example.org Website]")]
+    [TestCase("[https://example.org]")]
+    public void Parse_PreservesExternalLinks(string link)
+    {
+        string input =
+            "{{Example|value=" + link + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesPositionalExternalLink()
+    {
+        const string input =
+            "{{Example|[https://example.org Website]|second}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].IsPositional,
+            Is.True);
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("[https://example.org Website]"));
+    }
+
+    [Test]
+    public void Parse_PreservesTemplateInsideExternalLink()
+    {
+        const string link =
+            "[https://example.org {{Label|name=Smith}}]";
+
+        string input =
+            "{{Example|value=" + link + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+    }
+
+    [TestCase("[[Article|<!-- ]]|a=b -->Display]]")]
+    [TestCase("[[Article|<nowiki>]]|a=b</nowiki>]]")]
+    [TestCase("[https://example.org <!-- ] -->Website]")]
+    public void Parse_PreservesProtectedMarkupInsideLinks(
+    string link)
+    {
+        string input =
+            "{{Example|value=" + link + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesLinkSourcePositions()
+    {
+        const string input =
+            "Before {{Example" +
+            "|first=[[Article|Display text]]" +
+            "|second=[https://example.org Website]" +
+            "|third=Smith}} After";
+
+        int start = input.IndexOf(
+            "{{",
+            StringComparison.Ordinal);
+
+        var result = TemplateOccurrenceParser.Parse(
+            input,
+            start);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Start, Is.EqualTo(start));
+        Assert.That(result.Parameters.Count, Is.EqualTo(3));
+
+        Assert.That(
+            input.Substring(result.Start, result.Length),
+            Is.EqualTo(result.RawText));
+
+        foreach (var parameter in result.Parameters)
+        {
+            Assert.That(
+                input.Substring(
+                    parameter.Start,
+                    parameter.Length),
+                Is.EqualTo(parameter.RawText));
+
+            Assert.That(
+                input.Substring(
+                    parameter.ValueStart,
+                    parameter.ValueLength),
+                Is.EqualTo(parameter.RawValue));
+
+            Assert.That(parameter.NameStart, Is.Not.Null);
+
+            Assert.That(
+                input.Substring(
+                    parameter.NameStart!.Value,
+                    parameter.NameLength),
+                Is.EqualTo(parameter.RawName));
+        }
+    }
+
+    [TestCase("{{Example|[[Article}}")]
+    [TestCase("{{Example|[[Article]}}")]
+    [TestCase("{{Example|Article]]}}")]
+    [TestCase("{{Example|[https://example.org Website}}")]
+    [TestCase("{{Example|[ordinary text]}}")]
+    [TestCase("{{Example|[[[Article]]]}}")]
+    [TestCase("{{Example|[[Article|{{Nested]]}}}}")]
+    [TestCase("{{Example|[[Article|<!-- unclosed]]}}")]
+    [TestCase("{{Example|[https://example.org?a=b Website]}}")]
+    [TestCase("{{Example|[https://example.org A|B]}}")]
+    [TestCase("{{Example|value=[https://example.org?a=b Website]}}")]
+    public void Parse_RejectsMalformedOrAmbiguousLinks(
     string input)
     {
         Assert.That(

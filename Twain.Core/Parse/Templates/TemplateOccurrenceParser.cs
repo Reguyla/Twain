@@ -7,8 +7,9 @@ namespace Twain.Core.Parse.Templates;
 /// their original text and absolute source positions.
 /// </summary>
 /// <remarks>
-/// Supports nested templates, template arguments, HTML
-/// comments and recognized protected regions.
+/// Supports nested templates, template arguments, wikilinks,
+/// bracketed external links, HTML comments and recognized
+/// protected regions.
 /// Unsupported or ambiguous structures return null.
 /// Parsing does not modify the original wikitext.
 /// </remarks>
@@ -17,7 +18,9 @@ public static class TemplateOccurrenceParser
     private enum StructureKind
     {
         Template,
-        Argument
+        Argument,
+        Wikilink,
+        ExternalLink
     }
 
     /// <summary>
@@ -68,10 +71,8 @@ public static class TemplateOccurrenceParser
         {
             char current = text[index];
 
-            // Comments and protected regions may contain
-            // literal braces, pipes and equals signs.
-            // Preserve their content without interpreting
-            // those characters as template delimiters.
+            // Preserve comments and protected regions
+            // without interpreting their internal delimiters.
             if (current == '<')
             {
                 if (WikitextCommentScanner.IsCommentAt(
@@ -109,15 +110,14 @@ public static class TemplateOccurrenceParser
                     continue;
                 }
 
-                // Other tag-based markup will be supported
-                // in subsequent parser improvements.
+                // Other tag-based markup remains unsupported.
                 return null;
             }
 
             // Recognize nested template and argument openings.
             if (current == '{')
             {
-                int braceCount = CountBraces(index, '{');
+                int braceCount = CountCharacters(index, '{');
 
                 if (braceCount == 3)
                 {
@@ -133,23 +133,92 @@ public static class TemplateOccurrenceParser
                     continue;
                 }
 
-                // Longer opening brace sequences require
-                // additional MediaWiki-specific interpretation.
                 return null;
             }
 
+            // Recognize wikilink and bracketed link openings.
+            if (current == '[')
+            {
+                int bracketCount =
+                    CountCharacters(index, '[');
+
+                if (bracketCount == 2)
+                {
+                    structures.Push(StructureKind.Wikilink);
+                    index += 2;
+                    continue;
+                }
+
+                if (bracketCount == 1)
+                {
+                    // Single-bracket structures are only
+                    // supported when they begin with a
+                    // recognized external-link prefix.
+                    if (!IsExternalLinkStart(index + 1))
+                    {
+                        return null;
+                    }
+
+                    // External-link delimiters do not
+                    // provide the same protection as
+                    // wikilinks for template parameters.
+                    // Their contents are handled below.
+                    structures.Push(StructureKind.ExternalLink);
+                    index++;
+                    continue;
+                }
+
+                return null;
+            }
+
+            // Recognize closing link delimiters.
+            if (current == ']')
+            {
+                if (structures.Count == 0)
+                    return null;
+
+                StructureKind kind = structures.Peek();
+
+                int requiredBrackets = kind switch
+                {
+                    StructureKind.Wikilink => 2,
+                    StructureKind.ExternalLink => 1,
+                    _ => 0
+                };
+
+                if (requiredBrackets == 0)
+                    return null;
+
+                int bracketCount =
+                    CountCharacters(index, ']');
+
+                if (bracketCount < requiredBrackets)
+                    return null;
+
+                structures.Pop();
+
+                index += requiredBrackets;
+                continue;
+            }
+
+            // Recognize closing template and argument braces.
             if (current == '}')
             {
-                int braceCount = CountBraces(index, '}');
+                int braceCount =
+                    CountCharacters(index, '}');
 
                 if (structures.Count > 0)
                 {
                     int requiredBraces =
-                        structures.Peek() == StructureKind.Argument
-                            ? 3
-                            : 2;
+                        structures.Peek() switch
+                        {
+                            StructureKind.Template => 2,
+                            StructureKind.Argument => 3,
+                            _ => 0
+                        };
 
-                    if (braceCount < requiredBraces)
+                    if (requiredBraces == 0 ||
+                        braceCount < requiredBraces)
                     {
                         return null;
                     }
@@ -161,11 +230,9 @@ public static class TemplateOccurrenceParser
                 }
 
                 // With no nested structures remaining,
-                // a closing brace pair completes the outer template.
+                // a closing brace pair completes the template.
                 if (braceCount < 2)
-                {
                     return null;
-                }
 
                 if (rawName is null)
                 {
@@ -191,14 +258,21 @@ public static class TemplateOccurrenceParser
                     parameters.AsReadOnly());
             }
 
-            // Links require separate structural handling.
-            if (current is '[' or ']')
+            // External links do not reliably shield pipes
+            // or equals signs from MediaWiki's template
+            // parameter interpretation.
+            //
+            // Reject ambiguous delimiters rather than
+            // incorrectly classifying the outer parameters.
+            if (structures.Count > 0 &&
+                structures.Peek() == StructureKind.ExternalLink &&
+                current is '|' or '=')
             {
                 return null;
             }
 
-            // Pipes and equals signs inside nested structures
-            // do not delimit parameters of the outer template.
+            // Delimiters inside other nested structures
+            // do not belong to the outer template.
             if (structures.Count > 0)
             {
                 index++;
@@ -231,21 +305,41 @@ public static class TemplateOccurrenceParser
             index++;
         }
 
-        // The outer template or a nested structure
-        // has no matching closing braces.
+        // An outer or nested structure was incomplete.
         return null;
 
-        int CountBraces(int start, char brace)
+        int CountCharacters(int start, char character)
         {
             int end = start;
 
             while (end < text.Length &&
-                   text[end] == brace)
+                   text[end] == character)
             {
                 end++;
             }
 
             return end - start;
+        }
+
+        bool IsExternalLinkStart(int start)
+        {
+            var remaining = text.AsSpan(start);
+
+            return remaining.StartsWith(
+                       "https://",
+                       StringComparison.OrdinalIgnoreCase) ||
+                   remaining.StartsWith(
+                       "http://",
+                       StringComparison.OrdinalIgnoreCase) ||
+                   remaining.StartsWith(
+                       "ftp://",
+                       StringComparison.OrdinalIgnoreCase) ||
+                   remaining.StartsWith(
+                       "mailto:",
+                       StringComparison.OrdinalIgnoreCase) ||
+                   remaining.StartsWith(
+                       "//",
+                       StringComparison.Ordinal);
         }
 
         void AddParameter(int end)
