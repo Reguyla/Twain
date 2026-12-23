@@ -1337,6 +1337,65 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(input));
     }
 
+    [TestCase(@"<ref name=""Smith""/>")]
+    [TestCase(@"<ref name=""Smith"">Existing source</ref>")]
+    [TestCase(@"<ref name=""smith""/>")]
+    [TestCase(@"<ref group=""note"" name=""Smith""/>")]
+    [TestCase(@"<ref name=""Smith"" group=""note""/>")]
+    [TestCase(@"<ref details=""p. 25"" name=""Smith""/>")]
+    [TestCase(@"<ref name=""Smith"" details=""p. 25""/>")]
+    [TestCase(@"<ref custom=""value"" name=""Smith""/>")]
+    [TestCase(@"<ref follow=""Smith"">Continuation</ref>")]
+    [TestCase(@"<ref name=""Other"" name=""Smith""/>")]
+    public void DeriveReferenceName_AvoidsReservedNames(
+    string articleText)
+    {
+        const string reference = "Smith";
+
+        string result = Parsers.DeriveReferenceName(
+            articleText, reference);
+
+        Assert.That(result, Is.EqualTo("ReferenceA"));
+    }
+
+    [Test]
+    public void DeriveReferenceName_AllowsAvailableName()
+    {
+        const string articleText =
+            @"<ref name=""Jones"">Existing source</ref>";
+
+        string result = Parsers.DeriveReferenceName(
+            articleText, "Smith");
+
+        Assert.That(result, Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void DeriveReferenceName_RejectsIncompleteReferenceScan()
+    {
+        const string articleText =
+            @"<ref name=""Jones"">Unclosed reference";
+
+        string result = Parsers.DeriveReferenceName(
+            articleText, "Smith");
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public void DeriveReferenceName_AvoidsReservedFallbackNames()
+    {
+        const string articleText =
+            @"<ref name=""Smith""/>" +
+            @"<ref group=""note"" name=""ReferenceA""/>" +
+            @"<ref name=""ReferenceB"" details=""p. 25""/>";
+
+        string result = Parsers.DeriveReferenceName(
+            articleText, "Smith");
+
+        Assert.That(result, Is.EqualTo("ReferenceC"));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {

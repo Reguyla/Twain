@@ -376,8 +376,6 @@ public partial class Parsers
         return articleText;
     }
 
-    private const string RefName = @"(?si)<\s*ref\s+name\s*=\s*(?:""|')?";
-
     /// <summary>
     /// Checks for named references in short format &lt;ref name=foo /&gt;
     /// </summary>
@@ -682,16 +680,33 @@ public partial class Parsers
     private static readonly Regex CiteDOIPMID = Tools.NestedTemplateRegex(new[] { "cite doi", "cite pmid" });
 
     /// <summary>
-    /// Derives a name for a reference by searching for author names and dates, or website base URL etc.
+    /// Derives a name for a reference by searching for author
+    /// names and dates, citation titles or website domains.
     /// </summary>
-    /// <param name="articleText">text of article, to check the derived name is not already used for some other reference</param>
-    /// <param name="reference">the value of the reference a name is needed for</param>
-    /// <returns>the derived reference name, or null if none could be determined</returns>
-    public static string DeriveReferenceName(string articleText, string reference)
+    /// <param name="articleText">
+    /// Article text used to identify reserved reference names.
+    /// </param>
+    /// <param name="reference">
+    /// The content of the reference requiring a name.
+    /// </param>
+    /// <returns>
+    /// The derived reference name, or an empty string if
+    /// no suitable name can be determined.
+    /// </returns>
+    public static string DeriveReferenceName(
+        string articleText, string reference)
     {
+        // Build the local reference name inventory once.
+        var analysis = ArticleReferenceAnalyzer.Analyze(articleText);
+
+        // Do not generate a name when the reference inventory
+        // cannot be reliably established.
+        if (!analysis.TryGetReservedReferenceNames(out var reservedNames))
+            return string.Empty;
+
         string derivedReferenceName = string.Empty;
 
-        // try parameters from a citation: lastname, year and page
+        // Try parameters from a citation: lastname, year and page.
         string citationTemplate = CitationCiteBook.Match(reference).Value;
 
         if (citationTemplate.Length > 10)
@@ -706,15 +721,22 @@ public partial class Parsers
             if (last.Length > 1)
             {
                 derivedReferenceName = last;
-                string year = Tools.GetTemplateParameterValue(reference, "year");
 
-                string pages = CiteTemplatePagesParameter.Match(reference).Value.Trim();
+                string year =
+                    Tools.GetTemplateParameterValue(reference, "year");
+
+                string pages =
+                    CiteTemplatePagesParameter.Match(reference).Value.Trim();
 
                 if (year.Length > 3)
+                {
                     derivedReferenceName += " " + year;
+                }
                 else
                 {
-                    string date = YearOnly.Match(Tools.GetTemplateParameterValue(reference, "date")).Value;
+                    string date = YearOnly.Match(
+                        Tools.GetTemplateParameterValue(
+                            reference, "date")).Value;
 
                     if (date.Length > 3)
                         derivedReferenceName += " " + date;
@@ -723,144 +745,168 @@ public partial class Parsers
                 if (pages.Length > 0)
                     derivedReferenceName += " " + pages;
 
-                derivedReferenceName = CleanDerivedReferenceName(derivedReferenceName);
+                derivedReferenceName =
+                    CleanDerivedReferenceName(derivedReferenceName);
             }
-            // otherwise try title - trans-title first to prefer local language
             else
             {
-                string title = Tools.GetTemplateParameterValue(reference, "trans-title");
+                // Prefer the translated title where available.
+                string title = Tools.GetTemplateParameterValue(
+                    reference, "trans-title");
+
                 if (title.Length == 0)
-                    title = Tools.GetTemplateParameterValue(reference, "title");
+                    title = Tools.GetTemplateParameterValue(
+                        reference, "title");
 
                 if (title.Length > 3 && title.Length < 35)
                     derivedReferenceName = title;
-                derivedReferenceName = CleanDerivedReferenceName(derivedReferenceName);
 
-                // try publisher
+                derivedReferenceName =
+                    CleanDerivedReferenceName(derivedReferenceName);
+
+                // Try publisher.
                 if (derivedReferenceName.Length < 4)
                 {
-                    title = Tools.GetTemplateParameterValue(reference, "publisher");
+                    title = Tools.GetTemplateParameterValue(
+                        reference, "publisher");
 
                     if (title.Length > 3 && title.Length < 35)
                         derivedReferenceName = title;
-                    derivedReferenceName = CleanDerivedReferenceName(derivedReferenceName);
+
+                    derivedReferenceName =
+                        CleanDerivedReferenceName(derivedReferenceName);
                 }
 
-                // try work
+                // Try work.
                 if (derivedReferenceName.Length < 4)
                 {
-                    title = Tools.GetTemplateParameterValue(reference, "work");
+                    title = Tools.GetTemplateParameterValue(
+                        reference, "work");
 
                     if (title.Length > 3 && title.Length < 35)
                         derivedReferenceName = title;
-                    derivedReferenceName = CleanDerivedReferenceName(derivedReferenceName);
+
+                    derivedReferenceName =
+                        CleanDerivedReferenceName(derivedReferenceName);
                 }
             }
         }
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // try description of a simple external link
-        derivedReferenceName = ExtractReferenceNameComponents(reference, UrlShortDescription, 1);
+        // Try the description of a simple external link.
+        derivedReferenceName = ExtractReferenceNameComponents(
+            reference, UrlShortDescription, 1);
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // website URL first, allowing a name before link
-        derivedReferenceName = ExtractReferenceNameComponents(reference, UrlDomain, 1);
+        // Try the website domain.
+        derivedReferenceName = ExtractReferenceNameComponents(
+            reference, UrlDomain, 1);
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // Harvnb template {{Harvnb|Young|1852|p=50}}
-        derivedReferenceName = ExtractReferenceNameComponents(reference, HarvnbTemplate, 3);
+        // Try a shortened footnote template.
+        derivedReferenceName = ExtractReferenceNameComponents(
+            reference, HarvnbTemplate, 3);
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // cite pmid / cite doi
-        derivedReferenceName = Regex.Replace(ExtractReferenceNameComponents(reference, CiteDOIPMID, 3), @"[Cc]ite (pmid|doi)\s*\|\s*", "$1");
+        // Try DOI or PMID citation templates.
+        derivedReferenceName = Regex.Replace(
+            ExtractReferenceNameComponents(reference, CiteDOIPMID, 3),
+            @"[Cc]ite (pmid|doi)\s*\|\s*",
+            "$1");
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // now just try to use the whole reference if it's short (<35 characters)
+        // Try the whole reference if it is short.
         if (reference.Length < 35)
-            derivedReferenceName = ExtractReferenceNameComponents(reference, WholeShortReference, 1);
+        {
+            derivedReferenceName = ExtractReferenceNameComponents(
+                reference, WholeShortReference, 1);
+        }
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        //now try title of a citation
-        derivedReferenceName = ExtractReferenceNameComponents(reference, CiteTemplateTitle, 1);
+        // Try the citation title.
+        derivedReferenceName = ExtractReferenceNameComponents(
+            reference, CiteTemplateTitle, 1);
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // name...year...page. Regex checks to avoid excessive backtracking
-        if (Regex.IsMatch(reference, YearMask) && NameYear.IsMatch(reference))
-            derivedReferenceName = ExtractReferenceNameComponents(reference, NameYearPage, 3);
+        // Try name, year and page.
+        if (Regex.IsMatch(reference, YearMask) &&
+            NameYear.IsMatch(reference))
+        {
+            derivedReferenceName = ExtractReferenceNameComponents(
+                reference, NameYearPage, 3);
+        }
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // name...page
+        // Try name and page.
         if (Regex.IsMatch(reference, PageMask))
-            derivedReferenceName = ExtractReferenceNameComponents(reference, NamePage, 2);
+        {
+            derivedReferenceName = ExtractReferenceNameComponents(
+                reference, NamePage, 2);
+        }
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // name...year
+        // Try name and year.
         if (Regex.IsMatch(reference, YearMask))
-            derivedReferenceName = ExtractReferenceNameComponents(reference, NameYear, 2);
+        {
+            derivedReferenceName = ExtractReferenceNameComponents(
+                reference, NameYear, 2);
+        }
 
-        if (ReferenceNameValid(articleText, derivedReferenceName))
+        if (ReferenceNameValid(reservedNames, derivedReferenceName))
             return derivedReferenceName;
 
-        // fallback: generic ReferenceA to ReferenceZ
+        // Fall back to generic names ReferenceA through ReferenceZ.
         for (char c = 'A'; c <= 'Z'; c++)
         {
-            derivedReferenceName = @"Reference" + c;
+            derivedReferenceName = "Reference" + c;
 
-            if (ReferenceNameValid(articleText, derivedReferenceName))
+            if (ReferenceNameValid(reservedNames, derivedReferenceName))
                 return derivedReferenceName;
         }
 
-        return ReferenceNameValid(articleText, derivedReferenceName) ? derivedReferenceName : "";
+        return string.Empty;
     }
 
     public static readonly List<string> BadRefNames = new List<string>(new[] { "http", "https" });
 
     /// <summary>
-    /// Checks the validity of a new reference name:
-    /// Name at least 3 characters and not already used in article, not just 'http'
+    /// Determines whether a proposed reference name is suitable
+    /// and does not conflict with a locally reserved name.
     /// </summary>
-    /// <param name="articleText">The article text</param>
-    /// <param name="derivedReferenceName">The reference name</param>
-    /// <returns>Whether the article does not already have a reference of that name</returns>
-    private static bool ReferenceNameValid(string articleText, string derivedReferenceName)
+    /// <param name="reservedNames">
+    /// The reference names reserved within the article.
+    /// </param>
+    /// <param name="derivedReferenceName">
+    /// The proposed reference name.
+    /// </param>
+    /// <returns>
+    /// Whether the proposed name is available and suitable.
+    /// </returns>
+    private static bool ReferenceNameValid(
+        IReadOnlySet<string> reservedNames,
+        string derivedReferenceName)
     {
-        return !Regex.IsMatch(articleText, RefName + Regex.Escape(derivedReferenceName) + @"(?:""|')?\s*/?\s*>") && derivedReferenceName.Length >= 3
-            && !BadRefNames.Contains(derivedReferenceName);
-    }
-
-    // Covered by: FootnotesTests.TestFixReferenceListTags()
-    private static string ReflistMatchEvaluator(Match m)
-    {
-        // don't change anything if div tags mismatch
-        if (DivStart.Matches(m.Value).Count != DivEnd.Matches(m.Value).Count)
-            return m.Value;
-
-        // {{reflist}} template not used on sv-wiki
-        if (Variables.LangCode.Equals("sv"))
-            return "<references/>";
-
-        if (m.Value.Contains("references-2column") || m.Value.Contains("column-count:2"))
-            return "{{Reflist|2}}";
-
-        return "{{Reflist}}";
+        return derivedReferenceName.Length >= 3 &&
+               !BadRefNames.Contains(derivedReferenceName) &&
+               !reservedNames.Contains(derivedReferenceName);
     }
 
     /// <summary>
@@ -887,6 +933,28 @@ public partial class Parsers
         return ReferenceListTags.Replace(articleText, ReflistMatchEvaluator);
     }
 
+    // Covered by: FootnotesTests.TestFixReferenceListTags()
+    private static string ReflistMatchEvaluator(Match m)
+    {
+        // Don't change anything if div tags mismatch.
+        if (DivStart.Matches(m.Value).Count !=
+            DivEnd.Matches(m.Value).Count)
+        {
+            return m.Value;
+        }
+
+        // {{reflist}} template not used on sv-wiki.
+        if (Variables.LangCode.Equals("sv"))
+            return "<references/>";
+
+        if (m.Value.Contains("references-2column") ||
+            m.Value.Contains("column-count:2"))
+        {
+            return "{{Reflist|2}}";
+        }
+
+        return "{{Reflist}}";
+    }
     private static readonly Regex EmptyReferences = new Regex(@"(<ref\s+name\s*=\s*[^<>=\r\n]+?)\s*(?:/\s*)?>\s*<\s*/\s*ref\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Covered by: FootnotesTests.TestSimplifyReferenceTags()
