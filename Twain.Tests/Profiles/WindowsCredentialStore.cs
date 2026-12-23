@@ -14,7 +14,9 @@ namespace Twain.Core.Profiles;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsCredentialStore : ICredentialStore
 {
-    private const string TargetPrefix = "Twain/Profile/";
+    private const string DefaultTargetPrefix = "Twain/Profile/";
+
+    private readonly string _targetPrefix;
 
     private const uint CredentialTypeGeneric = 1;
     private const uint CredentialPersistLocalMachine = 2;
@@ -22,6 +24,29 @@ public sealed class WindowsCredentialStore : ICredentialStore
     private const int ErrorNotFound = 1168;
 
     private const int MaximumCredentialBlobSize = 2560;
+
+    /// <summary>
+    /// Initializes the Windows credential store using
+    /// the default Twain credential namespace.
+    /// </summary>
+    public WindowsCredentialStore()
+        : this(DefaultTargetPrefix)
+    {
+    }
+
+    /// <summary>
+    /// Initializes the Windows credential store using
+    /// the specified credential namespace.
+    /// </summary>
+    /// <param name="targetPrefix">
+    /// The prefix used to identify stored credentials.
+    /// </param>
+    internal WindowsCredentialStore(string targetPrefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetPrefix);
+
+        _targetPrefix = targetPrefix;
+    }
 
     /// <inheritdoc />
     public bool IsAvailable =>
@@ -208,12 +233,12 @@ public sealed class WindowsCredentialStore : ICredentialStore
     /// Gets the Windows Credential Manager target name
     /// associated with the specified profile.
     /// </summary>
-    private static string GetTargetName(int profileId)
+    private string GetTargetName(int profileId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
             profileId);
 
-        return TargetPrefix +
+        return _targetPrefix +
             profileId.ToString(
                 CultureInfo.InvariantCulture);
     }
