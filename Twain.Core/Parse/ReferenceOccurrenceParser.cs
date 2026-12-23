@@ -73,15 +73,23 @@ public static class ReferenceOccurrenceParser
                     tagStart);
             }
 
-            // Leave ambiguous nested references and protected
-            // markup to future parser improvements.
-            if (IsTagAt(text, tagStart, "<ref") ||
-                IsTagAt(text, tagStart, "<nowiki") ||
-                IsTagAt(text, tagStart, "<pre") ||
-                IsTagAt(text, tagStart, "<source") ||
-                IsTagAt(text, tagStart, "<syntaxhighlight"))
-            {
+            // Do not attempt to interpret ambiguous nested references.
+            if (IsTagAt(text, tagStart, "<ref"))
                 return null;
+
+            // Skip protected regions without interpreting their contents.
+            var protectedStatus = ReferenceProtectedRegionScanner.Skip(
+                text,
+                tagStart,
+                out int protectedEnd);
+
+            if (protectedStatus == ProtectedRegionScanStatus.Incomplete)
+                return null;
+
+            if (protectedStatus == ProtectedRegionScanStatus.Skipped)
+            {
+                searchIndex = protectedEnd;
+                continue;
             }
         }
 

@@ -59,11 +59,25 @@ public class ReferenceOccurrenceParserTests
 
     [TestCase("<ref>Missing closing tag")]
     [TestCase("<ref>Outer<ref>Nested</ref></ref>")]
-    [TestCase("<ref>Source<nowiki></ref></nowiki></ref>")]
     public void Parse_RejectsAmbiguousReferences(string input)
     {
         Assert.That(
             ReferenceOccurrenceParser.Parse(input),
             Is.Null);
+    }
+
+    [Test]
+    public void Parse_PreservesProtectedContent()
+    {
+        const string content =
+            "Source <nowiki></ref></nowiki> continued";
+
+        const string input = "<ref>" + content + "</ref>";
+
+        var result = ReferenceOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Content, Is.EqualTo(content));
     }
 }

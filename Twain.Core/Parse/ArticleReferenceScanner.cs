@@ -47,14 +47,18 @@ public static class ArticleReferenceScanner
                 continue;
             }
 
-            // Stop at protected markup until dedicated
-            // protected-region handling is implemented.
-            if (ReferenceOccurrenceParser.IsTagAt(text, index, "<nowiki") ||
-                ReferenceOccurrenceParser.IsTagAt(text, index, "<pre") ||
-                ReferenceOccurrenceParser.IsTagAt(text, index, "<source") ||
-                ReferenceOccurrenceParser.IsTagAt(text, index, "<syntaxhighlight"))
-            {
+            var protectedStatus = ReferenceProtectedRegionScanner.Skip(
+                text,
+                index,
+                out int protectedEnd);
+
+            if (protectedStatus == ProtectedRegionScanStatus.Incomplete)
                 return Incomplete();
+
+            if (protectedStatus == ProtectedRegionScanStatus.Skipped)
+            {
+                index = protectedEnd;
+                continue;
             }
 
             index++;

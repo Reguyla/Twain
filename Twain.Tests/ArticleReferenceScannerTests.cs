@@ -75,4 +75,37 @@ public class ArticleReferenceScannerTests
         Assert.That(result.IsComplete, Is.True);
         Assert.That(result.References.Count, Is.EqualTo(1));
     }
+    [TestCase("<nowiki><ref>Hidden</ref></nowiki>")]
+    [TestCase("<pre><ref>Hidden</ref></pre>")]
+    [TestCase("<source lang=\"xml\"><ref>Hidden</ref></source>")]
+    [TestCase("<syntaxhighlight lang=\"xml\"><ref>Hidden</ref></syntaxhighlight>")]
+    [TestCase("<NOWIKI><ref>Hidden</ref></NOWIKI>")]
+    [TestCase("<nowiki/>")]
+    public void Scan_SkipsProtectedRegions(string protectedText)
+    {
+        string input =
+            "<ref>First source</ref>" +
+            protectedText +
+            "<ref>Second source</ref>";
+
+        var result = ArticleReferenceScanner.Scan(input);
+
+        Assert.That(result.IsComplete, Is.True);
+        Assert.That(result.References.Count, Is.EqualTo(2));
+        Assert.That(result.References[0].Content, Is.EqualTo("First source"));
+        Assert.That(result.References[1].Content, Is.EqualTo("Second source"));
+    }
+
+    [Test]
+    public void Scan_ReportsUnclosedProtectedRegion()
+    {
+        const string input =
+            "<ref>Actual source</ref>" +
+            "<nowiki><ref>Hidden</ref>";
+
+        var result = ArticleReferenceScanner.Scan(input);
+
+        Assert.That(result.IsComplete, Is.False);
+        Assert.That(result.References.Count, Is.EqualTo(1));
+    }
 }
