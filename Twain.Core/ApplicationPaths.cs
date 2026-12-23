@@ -31,8 +31,6 @@ using System.IO;
 /// </remarks>
 public static class ApplicationPaths
 {
-    private static string mAppData;
-
     private static string mUserData;
 
     /// <summary>
@@ -52,6 +50,22 @@ public static class ApplicationPaths
     /// </summary>
     public static string AppearanceSettingsFile =>
         Path.Combine(UserData, "appearance.json");
+
+    /// <summary>
+    /// Gets the path of the persistent user profile metadata file.
+    /// </summary>
+    /// <remarks>
+    /// This file must not contain passwords or other authentication
+    /// secrets.
+    /// </remarks>
+    public static string ProfilesFile =>
+        Path.Combine(UserData, "profiles.json");
+
+    /// <summary>
+    /// Gets the path of the user profile metadata recovery backup.
+    /// </summary>
+    public static string ProfilesBackupFile =>
+        ProfilesFile + ".bak";
 
     /// <summary>
     /// Gets the persistent application data directory for the current user.
