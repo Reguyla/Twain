@@ -632,4 +632,22 @@ public sealed class JsonProfileMetadataStoreTests
         Assert.Throws<InvalidDataException>(
             () => _store.Save(document));
     }
+
+    [Test]
+    public void SaveAndLoad_PreservesCredentialID()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        Guid credentialId = Guid.NewGuid();
+
+        document.Profiles[0].CredentialID =
+            credentialId;
+
+        _store.Save(document);
+
+        Assert.That(
+            _store.Load().Profiles[0].CredentialID,
+            Is.EqualTo(credentialId));
+    }
 }

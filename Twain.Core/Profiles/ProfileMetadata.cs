@@ -1,12 +1,12 @@
 ﻿namespace Twain.Core.Profiles;
 
 /// <summary>
-/// Represents the persistent, non-secret metadata associated
-/// with a saved user profile.
+/// Represents the non-secret metadata associated with
+/// a saved user profile.
 /// </summary>
 /// <remarks>
-/// Authentication credentials must be stored separately using
-/// a secure credential storage provider.
+/// Authentication credentials are stored separately
+/// using a secure credential provider.
 /// </remarks>
 public sealed class ProfileMetadata
 {
@@ -16,12 +16,23 @@ public sealed class ProfileMetadata
     public int ID { get; set; } = -1;
 
     /// <summary>
+    /// Gets or sets the permanent credential identifier
+    /// associated with the profile.
+    /// </summary>
+    /// <remarks>
+    /// This identifier must remain unchanged throughout
+    /// the lifetime of the profile.
+    /// </remarks>
+    public Guid CredentialID { get; set; }
+
+    /// <summary>
     /// Gets or sets the username associated with the profile.
     /// </summary>
     public string Username { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the default settings associated with the profile.
+    /// Gets or sets the default settings profile associated
+    /// with the account.
     /// </summary>
     public string DefaultSettings { get; set; } = string.Empty;
 
