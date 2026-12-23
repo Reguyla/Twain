@@ -329,8 +329,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example")]
     [TestCase("{{Example|name=value")]
     [TestCase("{{Example|name=value}")]
-    [TestCase("{{Example|{{Nested}}}}")]
-    [TestCase("{{Example|{{{argument}}}}}")]
     [TestCase("{{{argument}}}")]
     [TestCase("{{Example|[[Page|Label]]}}")]
     [TestCase("{{Example|[https://example.org Label]}}")]
@@ -354,5 +352,341 @@ public class TemplateOccurrenceParserTests
                 "{{Example}}",
                 startIndex),
             Is.Null);
+    }
+
+    [Test]
+    public void Parse_PreservesNestedTemplate()
+    {
+        const string input =
+            "{{Example|source={{cite book|title=Book|year=2020}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Name, Is.EqualTo("Example"));
+        Assert.That(result.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(1));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.Name, Is.EqualTo("source"));
+
+        Assert.That(
+            parameter.RawValue,
+            Is.EqualTo("{{cite book|title=Book|year=2020}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesNestedPositionalTemplate()
+    {
+        const string input =
+            "{{Example|{{Nested|name=Smith}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsPositional, Is.True);
+
+        Assert.That(
+            parameter.RawValue,
+            Is.EqualTo("{{Nested|name=Smith}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesMultipleNestedTemplates()
+    {
+        const string input =
+            "{{Example|first={{One|a=b}}|second={{Two|c=d}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("{{One|a=b}}"));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("{{Two|c=d}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesMultipleNestingLevels()
+    {
+        const string input =
+            "{{Outer|value={{Middle|value={{Inner|a=b}}}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("{{Middle|value={{Inner|a=b}}}}"));
+    }
+
+    [TestCase("{{{argument}}}")]
+    [TestCase("{{{argument|default}}}")]
+    [TestCase("{{{argument|}}}")]
+    [TestCase("{{{argument|a=b}}}")]
+    public void Parse_PreservesTemplateArguments(string argument)
+    {
+        string input =
+            "{{Example|value=" + argument + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(argument));
+    }
+
+    [Test]
+    public void Parse_PreservesPositionalTemplateArgument()
+    {
+        const string input =
+            "{{Example|{{{argument|a=b}}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsPositional, Is.True);
+
+        Assert.That(
+            parameter.RawValue,
+            Is.EqualTo("{{{argument|a=b}}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesNestedTemplateArgument()
+    {
+        const string input =
+            "{{Example|value={{{first|{{{second|default}}}}}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("{{{first|{{{second|default}}}}}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesTemplateInsideArgument()
+    {
+        const string input =
+            "{{Example|value={{{source|{{Fallback|a=b}}}}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("{{{source|{{Fallback|a=b}}}}}"));
+    }
+
+    [Test]
+    public void Parse_PreservesArgumentInsideTemplate()
+    {
+        const string input =
+            "{{Example|value={{Nested|name={{{name|Smith}}}}}}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("{{Nested|name={{{name|Smith}}}}}"));
+    }
+
+    [Test]
+    public void Parse_RecognizesParametersAfterNestedStructures()
+    {
+        const string input =
+            "{{Example|first={{Nested|a=b}}|" +
+            "second={{{argument|default}}}|third=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(3));
+
+        Assert.That(
+            result.Parameters[0].Name,
+            Is.EqualTo("first"));
+
+        Assert.That(
+            result.Parameters[1].Name,
+            Is.EqualTo("second"));
+
+        Assert.That(
+            result.Parameters[2].Name,
+            Is.EqualTo("third"));
+
+        Assert.That(
+            result.Parameters[2].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesDynamicTemplateName()
+    {
+        const string input =
+            "{{Prefix{{Suffix}}|value=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+
+        Assert.That(
+            result!.RawName,
+            Is.EqualTo("Prefix{{Suffix}}"));
+
+        Assert.That(result.Parameters.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Parse_PreservesDynamicParameterName()
+    {
+        const string input =
+            "{{Example|{{ParameterName|a=b}}=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsNamed, Is.True);
+
+        Assert.That(
+            parameter.RawName,
+            Is.EqualTo("{{ParameterName|a=b}}"));
+
+        Assert.That(parameter.RawValue, Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesNestedStructureSourcePositions()
+    {
+        const string input =
+            "Before {{Example|source={{cite book|title=Book}}" +
+            "|display={{{display|Default}}}}} After";
+
+        int start = input.IndexOf(
+            "{{",
+            StringComparison.Ordinal);
+
+        var result = TemplateOccurrenceParser.Parse(
+            input,
+            start);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Start, Is.EqualTo(start));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            input.Substring(result.Start, result.Length),
+            Is.EqualTo(result.RawText));
+
+        foreach (var parameter in result.Parameters)
+        {
+            Assert.That(
+                input.Substring(
+                    parameter.Start,
+                    parameter.Length),
+                Is.EqualTo(parameter.RawText));
+
+            Assert.That(
+                input.Substring(
+                    parameter.ValueStart,
+                    parameter.ValueLength),
+                Is.EqualTo(parameter.RawValue));
+
+            Assert.That(parameter.NameStart, Is.Not.Null);
+
+            Assert.That(
+                input.Substring(
+                    parameter.NameStart!.Value,
+                    parameter.NameLength),
+                Is.EqualTo(parameter.RawName));
+        }
+    }
+
+    [Test]
+    public void Parse_StopsAfterCompleteNestedTemplate()
+    {
+        const string input =
+            "{{Outer|{{Inner}}}}{{Next}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+
+        Assert.That(
+            result!.RawText,
+            Is.EqualTo("{{Outer|{{Inner}}}}"));
+    }
+
+    [TestCase("{{Outer|{{Inner}}")]
+    [TestCase("{{Outer|{{Inner}")]
+    [TestCase("{{Outer|{{{argument}}")]
+    [TestCase("{{Outer|{{{argument}}}}")]
+    [TestCase("{{Outer|{{Inner|{{Deep}}}}")]
+    [TestCase("{{Outer|{{{{Dynamic}}}}}}")]
+    [TestCase("{{Outer|{{Inner|[[Page|Label]]}}}}")]
+    [TestCase("{{Outer|{{Inner|<ref>Source</ref>}}}}")]
+    public void Parse_RejectsMalformedOrUnsupportedNestedStructures(
+    string input)
+    {
+        Assert.That(
+            TemplateOccurrenceParser.Parse(input),
+            Is.Null);
+    }
+
+    [Test]
+    public void Parse_SupportsDeeplyNestedTemplates()
+    {
+        string nested = "value";
+
+        for (int i = 0; i < 100; i++)
+        {
+            nested = "{{Nested|" + nested + "}}";
+        }
+
+        string input =
+            "{{Outer|value=" + nested + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(nested));
+
+        Assert.That(result.RawText, Is.EqualTo(input));
     }
 }

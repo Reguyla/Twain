@@ -5,11 +5,18 @@
 /// their original text and absolute source positions.
 /// </summary>
 /// <remarks>
+/// Supports nested templates and template arguments.
 /// Unsupported or ambiguous structures return null.
 /// Parsing does not modify the original wikitext.
 /// </remarks>
 public static class TemplateOccurrenceParser
 {
+    private enum StructureKind
+    {
+        Template,
+        Argument
+    }
+
     /// <summary>
     /// Parses a template invocation beginning at the
     /// specified position.
@@ -33,6 +40,15 @@ public static class TemplateOccurrenceParser
             return null;
         }
 
+        // A standalone template argument is not
+        // a template invocation.
+        if (text.AsSpan(startIndex).StartsWith(
+                "{{{",
+                StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         int nameStart = startIndex + 2;
         int index = nameStart;
 
@@ -43,15 +59,65 @@ public static class TemplateOccurrenceParser
 
         List<TemplateParameter> parameters = new();
 
+        Stack<StructureKind> structures = new();
+
         while (index < text.Length)
         {
             char current = text[index];
 
-            // A closing brace pair completes the template.
-            if (current == '}' &&
-                index + 1 < text.Length &&
-                text[index + 1] == '}')
+            // Recognize nested template and argument openings.
+            if (current == '{')
             {
+                int braceCount = CountBraces(index, '{');
+
+                if (braceCount == 3)
+                {
+                    structures.Push(StructureKind.Argument);
+                    index += 3;
+                    continue;
+                }
+
+                if (braceCount == 2)
+                {
+                    structures.Push(StructureKind.Template);
+                    index += 2;
+                    continue;
+                }
+
+                // Longer opening brace sequences require
+                // additional MediaWiki-specific interpretation.
+                return null;
+            }
+
+            if (current == '}')
+            {
+                int braceCount = CountBraces(index, '}');
+
+                if (structures.Count > 0)
+                {
+                    int requiredBraces =
+                        structures.Peek() == StructureKind.Argument
+                            ? 3
+                            : 2;
+
+                    if (braceCount < requiredBraces)
+                    {
+                        return null;
+                    }
+
+                    structures.Pop();
+
+                    index += requiredBraces;
+                    continue;
+                }
+
+                // With no nested structures remaining,
+                // a closing brace pair completes the outer template.
+                if (braceCount < 2)
+                {
+                    return null;
+                }
+
                 if (rawName is null)
                 {
                     rawName = text.Substring(
@@ -76,15 +142,19 @@ public static class TemplateOccurrenceParser
                     parameters.AsReadOnly());
             }
 
-            // Nested templates, template arguments, links
-            // and tag-based markup will be supported in
-            // subsequent parser improvements.
-            //
-            // Reject these structures rather than risk
-            // incorrectly interpreting their delimiters.
-            if (current is '{' or '}' or '[' or ']' or '<')
+            // Links and tag-based markup require their own
+            // structural handling in subsequent improvements.
+            if (current is '[' or ']' or '<')
             {
                 return null;
+            }
+
+            // Pipes and equals signs inside nested structures
+            // do not delimit parameters of the outer template.
+            if (structures.Count > 0)
+            {
+                index++;
+                continue;
             }
 
             if (current == '|')
@@ -113,8 +183,22 @@ public static class TemplateOccurrenceParser
             index++;
         }
 
-        // The template has no closing brace pair.
+        // The outer template or a nested structure
+        // has no matching closing braces.
         return null;
+
+        int CountBraces(int start, char brace)
+        {
+            int end = start;
+
+            while (end < text.Length &&
+                   text[end] == brace)
+            {
+                end++;
+            }
+
+            return end - start;
+        }
 
         void AddParameter(int end)
         {
