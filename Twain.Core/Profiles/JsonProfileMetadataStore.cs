@@ -244,6 +244,7 @@ public sealed class JsonProfileMetadataStore
         }
 
         HashSet<int> profileIds = new();
+        HashSet<Guid> credentialIds = new();
 
         foreach (ProfileMetadata profile in document.Profiles)
         {
@@ -263,6 +264,18 @@ public sealed class JsonProfileMetadataStore
             {
                 throw new InvalidDataException(
                     $"Duplicate profile identifier: {profile.ID}.");
+            }
+
+            if (profile.CredentialID == Guid.Empty)
+            {
+                throw new InvalidDataException(
+                    $"Profile {profile.ID} has no valid credential identifier.");
+            }
+
+            if (!credentialIds.Add(profile.CredentialID))
+            {
+                throw new InvalidDataException(
+                    "Multiple profiles share the same credential identifier.");
             }
 
             if (string.IsNullOrWhiteSpace(profile.Username))

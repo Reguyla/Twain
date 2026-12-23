@@ -226,11 +226,11 @@ public sealed class JsonProfileMetadataStoreTests
             CreateDocument();
 
         document.Profiles.Add(
-            new ProfileMetadata
-            {
-                ID = 2,
-                Username = "ExampleUser"
-            });
+            ProfileMetadataFactory.Create(
+                2,
+                "ExampleUser"));
+
+        document.HighestAllocatedProfileID = 2;
 
         _store.Save(document);
 
@@ -246,11 +246,9 @@ public sealed class JsonProfileMetadataStoreTests
             CreateDocument();
 
         document.Profiles.Add(
-            new ProfileMetadata
-            {
-                ID = 1,
-                Username = "AnotherUser"
-            });
+            ProfileMetadataFactory.Create(
+                1,
+                "AnotherUser"));
 
         Assert.Throws<InvalidDataException>(
             () => _store.Save(document));
@@ -594,15 +592,15 @@ public sealed class JsonProfileMetadataStoreTests
 
             LastUsedProfileID = 1,
 
+            HighestAllocatedProfileID = 1,
+
             Profiles = new()
             {
-                new ProfileMetadata
-                {
-                    ID = 1,
-                    Username = "ExampleUser",
-                    DefaultSettings = "ExampleSettings.xml",
-                    Notes = "Example profile"
-                }
+            ProfileMetadataFactory.Create(
+                1,
+                "ExampleUser",
+                "ExampleSettings.xml",
+                "Example profile")
             }
         };
 
@@ -649,5 +647,156 @@ public sealed class JsonProfileMetadataStoreTests
         Assert.That(
             _store.Load().Profiles[0].CredentialID,
             Is.EqualTo(credentialId));
+    }
+
+    [Test]
+    public void Save_EmptyCredentialID_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].CredentialID =
+            Guid.Empty;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_DuplicateCredentialIDs_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        ProfileMetadata secondProfile =
+            ProfileMetadataFactory.Create(
+                2,
+                "AnotherUser");
+
+        secondProfile.CredentialID =
+            document.Profiles[0].CredentialID;
+
+        document.Profiles.Add(secondProfile);
+
+        document.HighestAllocatedProfileID = 2;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_UniqueCredentialIDs_PreservesBothProfiles()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        ProfileMetadata secondProfile =
+            ProfileMetadataFactory.Create(
+                2,
+                "AnotherUser");
+
+        document.Profiles.Add(secondProfile);
+
+        document.HighestAllocatedProfileID = 2;
+
+        _store.Save(document);
+
+        ProfileStorageDocument loaded =
+            _store.Load();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                loaded.Profiles,
+                Has.Count.EqualTo(2));
+
+            Assert.That(
+                loaded.Profiles[0].CredentialID,
+                Is.EqualTo(
+                    document.Profiles[0].CredentialID));
+
+            Assert.That(
+                loaded.Profiles[1].CredentialID,
+                Is.EqualTo(secondProfile.CredentialID));
+
+            Assert.That(
+                loaded.Profiles[0].CredentialID,
+                Is.Not.EqualTo(
+                    loaded.Profiles[1].CredentialID));
+        });
+    }
+
+    [Test]
+    public void Load_MissingCredentialID_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+        {
+          "SchemaVersion": 1,
+          "HighestAllocatedProfileID": 1,
+          "Profiles": [
+            {
+              "ID": 1,
+              "Username": "ExampleUser",
+              "DefaultSettings": "",
+              "Notes": ""
+            }
+          ]
+        }
+        """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Load_DuplicateCredentialIDs_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        ProfileMetadata secondProfile =
+            ProfileMetadataFactory.Create(
+                2,
+                "AnotherUser");
+
+        secondProfile.CredentialID =
+            document.Profiles[0].CredentialID;
+
+        document.Profiles.Add(secondProfile);
+
+        document.HighestAllocatedProfileID = 2;
+
+        // Bypass normal save validation to simulate
+        // an invalid persisted document.
+        File.WriteAllText(
+            _filePath,
+            JsonSerializer.Serialize(document));
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Save_InvalidCredentialID_PreservesExistingFile()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalJson =
+            File.ReadAllText(_filePath);
+
+        document.Profiles[0].CredentialID =
+            Guid.Empty;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+
+        Assert.That(
+            File.ReadAllText(_filePath),
+            Is.EqualTo(originalJson));
     }
 }
