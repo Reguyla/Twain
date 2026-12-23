@@ -1,0 +1,608 @@
+﻿using System;
+using System.IO;
+using System.Text.Json;
+using NUnit.Framework;
+using Twain.Core.Profiles;
+
+namespace Twain.Tests.Profiles;
+
+[TestFixture]
+public sealed class JsonProfileMetadataStoreTests
+{
+    private string _directory = null!;
+    private string _filePath = null!;
+    private string _backupFilePath = null!;
+
+    private JsonProfileMetadataStore _store = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _directory = Path.Combine(
+            Path.GetTempPath(),
+            "TwainTests",
+            Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(_directory);
+
+        _filePath = Path.Combine(
+            _directory,
+            "profiles.json");
+
+        _backupFilePath = Path.Combine(
+            _directory,
+            "profiles.json.bak");
+
+        _store = new JsonProfileMetadataStore(
+            _filePath,
+            _backupFilePath);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(
+                _directory,
+                recursive: true);
+        }
+    }
+
+    [Test]
+    public void Load_NoExistingFiles_ReturnsEmptyDocument()
+    {
+        ProfileStorageDocument document = _store.Load();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                document.SchemaVersion,
+                Is.EqualTo(
+                    ProfileStorageDocument.CurrentSchemaVersion));
+
+            Assert.That(document.Profiles, Is.Empty);
+
+            Assert.That(
+                document.LastUsedProfileID,
+                Is.Null);
+
+            Assert.That(
+                File.Exists(_filePath),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void Save_NewDocument_CreatesPrimaryFile()
+    {
+        _store.Save(CreateDocument());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.Exists(_filePath),
+                Is.True);
+
+            Assert.That(
+                File.Exists(_backupFilePath),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveAndLoad_PreservesProfileMetadata()
+    {
+        ProfileStorageDocument original =
+            CreateDocument();
+
+        _store.Save(original);
+
+        ProfileStorageDocument loaded =
+            _store.Load();
+
+        ProfileMetadata profile =
+            loaded.Profiles[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                loaded.SchemaVersion,
+                Is.EqualTo(original.SchemaVersion));
+
+            Assert.That(
+                loaded.LastUsedProfileID,
+                Is.EqualTo(original.LastUsedProfileID));
+
+            Assert.That(
+                loaded.Profiles,
+                Has.Count.EqualTo(1));
+
+            Assert.That(
+                profile.ID,
+                Is.EqualTo(1));
+
+            Assert.That(
+                profile.Username,
+                Is.EqualTo("ExampleUser"));
+
+            Assert.That(
+                profile.DefaultSettings,
+                Is.EqualTo("ExampleSettings.xml"));
+
+            Assert.That(
+                profile.Notes,
+                Is.EqualTo("Example profile"));
+        });
+    }
+
+    [Test]
+    public void Load_NewStoreInstance_PreservesSavedProfiles()
+    {
+        _store.Save(CreateDocument());
+
+        JsonProfileMetadataStore newStore =
+            new(
+                _filePath,
+                _backupFilePath);
+
+        ProfileStorageDocument loaded =
+            newStore.Load();
+
+        Assert.That(
+            loaded.Profiles[0].Username,
+            Is.EqualTo("ExampleUser"));
+    }
+
+    [Test]
+    public void Save_ExistingDocument_CreatesBackup()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalJson =
+            File.ReadAllText(_filePath);
+
+        document.Profiles[0].Notes =
+            "Updated notes";
+
+        _store.Save(document);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.Exists(_backupFilePath),
+                Is.True);
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(originalJson));
+
+            Assert.That(
+                _store.Load().Profiles[0].Notes,
+                Is.EqualTo("Updated notes"));
+        });
+    }
+
+    [Test]
+    public void Save_ThirdVersion_UpdatesRecoveryBackup()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        document.Profiles[0].Notes =
+            "Second version";
+
+        _store.Save(document);
+
+        string secondVersion =
+            File.ReadAllText(_filePath);
+
+        document.Profiles[0].Notes =
+            "Third version";
+
+        _store.Save(document);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(secondVersion));
+
+            Assert.That(
+                _store.Load().Profiles[0].Notes,
+                Is.EqualTo("Third version"));
+        });
+    }
+
+    [Test]
+    public void Save_DuplicateUsernames_ArePermitted()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles.Add(
+            new ProfileMetadata
+            {
+                ID = 2,
+                Username = "ExampleUser"
+            });
+
+        _store.Save(document);
+
+        Assert.That(
+            _store.Load().Profiles,
+            Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void Save_DuplicateProfileIdentifiers_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles.Add(
+            new ProfileMetadata
+            {
+                ID = 1,
+                Username = "AnotherUser"
+            });
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    public void Save_InvalidProfileIdentifier_Throws(
+        int profileId)
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].ID =
+            profileId;
+
+        document.LastUsedProfileID =
+            null;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("   ")]
+    public void Save_EmptyUsername_Throws(
+        string username)
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].Username =
+            username;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_NullProfileCollection_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles = null!;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_NullProfileEntry_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles.Add(null!);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_NullDefaultSettings_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].DefaultSettings =
+            null!;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_NullNotes_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].Notes =
+            null!;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Save_InvalidLastUsedProfileIdentifier_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.LastUsedProfileID = 999;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    [TestCase(999)]
+    public void Save_UnsupportedSchemaVersion_Throws(
+        int schemaVersion)
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.SchemaVersion =
+            schemaVersion;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void Load_UnsupportedSchemaVersion_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+            {
+              "SchemaVersion": 999,
+              "Profiles": []
+            }
+            """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Load_MissingSchemaVersion_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+            {
+              "Profiles": []
+            }
+            """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Load_MalformedJson_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            "{ invalid JSON");
+
+        Assert.Throws<JsonException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Load_NullDocument_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            "null");
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Save_CorruptExistingFile_DoesNotOverwrite()
+    {
+        const string corruptJson =
+            "{ invalid JSON";
+
+        File.WriteAllText(
+            _filePath,
+            corruptJson);
+
+        Assert.Throws<JsonException>(
+            () => _store.Save(CreateDocument()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(corruptJson));
+
+            Assert.That(
+                File.Exists(_backupFilePath),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void Save_UnsupportedExistingSchema_DoesNotOverwrite()
+    {
+        const string originalJson =
+            """
+            {
+              "SchemaVersion": 999,
+              "Profiles": []
+            }
+            """;
+
+        File.WriteAllText(
+            _filePath,
+            originalJson);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(CreateDocument()));
+
+        Assert.That(
+            File.ReadAllText(_filePath),
+            Is.EqualTo(originalJson));
+    }
+
+    [Test]
+    public void Load_MissingPrimaryWithExistingBackup_Throws()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        File.Delete(_filePath);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Save_MissingPrimaryWithExistingBackup_PreservesBackup()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        string originalBackup =
+            File.ReadAllText(_backupFilePath);
+
+        File.Delete(_filePath);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(CreateDocument()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.Exists(_filePath),
+                Is.False);
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(originalBackup));
+        });
+    }
+
+    [Test]
+    public void Save_InvalidDocument_PreservesExistingFile()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalJson =
+            File.ReadAllText(_filePath);
+
+        document.Profiles[0].Username =
+            string.Empty;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+
+        Assert.That(
+            File.ReadAllText(_filePath),
+            Is.EqualTo(originalJson));
+    }
+
+    [Test]
+    public void Save_DoesNotSerializeCredentialProperties()
+    {
+        _store.Save(CreateDocument());
+
+        using JsonDocument document =
+            JsonDocument.Parse(
+                File.ReadAllText(_filePath));
+
+        JsonElement profile =
+            document.RootElement
+                .GetProperty("Profiles")[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                profile.TryGetProperty(
+                    "Password",
+                    out _),
+                Is.False);
+
+            Assert.That(
+                profile.TryGetProperty(
+                    "HasSavedPassword",
+                    out _),
+                Is.False);
+
+            Assert.That(
+                profile.TryGetProperty(
+                    "Token",
+                    out _),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void Save_SuccessfulWrite_LeavesNoTemporaryFiles()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        Assert.That(
+            Directory.GetFiles(
+                _directory,
+                "*.tmp"),
+            Is.Empty);
+    }
+
+    [Test]
+    public void Constructor_IdenticalPaths_Throws()
+    {
+        Assert.Throws<ArgumentException>(
+            () => new JsonProfileMetadataStore(
+                _filePath,
+                _filePath));
+    }
+
+    private static ProfileStorageDocument CreateDocument() =>
+        new()
+        {
+            SchemaVersion =
+                ProfileStorageDocument.CurrentSchemaVersion,
+
+            LastUsedProfileID = 1,
+
+            Profiles = new()
+            {
+                new ProfileMetadata
+                {
+                    ID = 1,
+                    Username = "ExampleUser",
+                    DefaultSettings = "ExampleSettings.xml",
+                    Notes = "Example profile"
+                }
+            }
+        };
+}
