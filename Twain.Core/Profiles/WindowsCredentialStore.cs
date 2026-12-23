@@ -1,9 +1,7 @@
 ﻿using System.ComponentModel;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using System.Text;
 
 namespace Twain.Core.Profiles;
 
@@ -53,9 +51,9 @@ public sealed class WindowsCredentialStore : ICredentialStore
         OperatingSystem.IsWindows();
 
     /// <inheritdoc />
-    public bool HasPassword(int profileId)
+    public bool HasPassword(Guid credentialId)
     {
-        string targetName = GetTargetName(profileId);
+        string targetName = GetTargetName(credentialId);
 
         if (!CredRead(
                 targetName,
@@ -82,9 +80,9 @@ public sealed class WindowsCredentialStore : ICredentialStore
     }
 
     /// <inheritdoc />
-    public string? GetPassword(int profileId)
+    public string? GetPassword(Guid credentialId)
     {
-        string targetName = GetTargetName(profileId);
+        string targetName = GetTargetName(credentialId);
 
         if (!CredRead(
                 targetName,
@@ -130,10 +128,10 @@ public sealed class WindowsCredentialStore : ICredentialStore
 
     /// <inheritdoc />
     public void SetPassword(
-        int profileId,
+        Guid credentialId,
         string password)
     {
-        string targetName = GetTargetName(profileId);
+        string targetName = GetTargetName(credentialId);
 
         ArgumentException.ThrowIfNullOrEmpty(password);
 
@@ -177,8 +175,7 @@ public sealed class WindowsCredentialStore : ICredentialStore
 
                 Persist = CredentialPersistLocalMachine,
 
-                UserName = profileId.ToString(
-                    CultureInfo.InvariantCulture)
+                UserName = credentialId.ToString("D")
             };
 
             if (!CredWrite(ref credential, 0))
@@ -208,9 +205,9 @@ public sealed class WindowsCredentialStore : ICredentialStore
     }
 
     /// <inheritdoc />
-    public void DeletePassword(int profileId)
+    public void DeletePassword(Guid credentialId)
     {
-        string targetName = GetTargetName(profileId);
+        string targetName = GetTargetName(credentialId);
 
         if (CredDelete(
                 targetName,
@@ -231,16 +228,19 @@ public sealed class WindowsCredentialStore : ICredentialStore
 
     /// <summary>
     /// Gets the Windows Credential Manager target name
-    /// associated with the specified profile.
+    /// associated with the specified credential identifier.
     /// </summary>
-    private string GetTargetName(int profileId)
+    private string GetTargetName(Guid credentialId)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            profileId);
+        if (credentialId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "The credential identifier cannot be empty.",
+                nameof(credentialId));
+        }
 
         return _targetPrefix +
-            profileId.ToString(
-                CultureInfo.InvariantCulture);
+            credentialId.ToString("D");
     }
 
     [StructLayout(

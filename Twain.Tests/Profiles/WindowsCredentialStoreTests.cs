@@ -1,5 +1,4 @@
-﻿using System;
-using System.Runtime.Versioning;
+﻿using System.Runtime.Versioning;
 using NUnit.Framework;
 using Twain.Core.Profiles;
 
@@ -11,8 +10,8 @@ namespace Twain.Tests.Profiles;
 [Category("Integration")]
 public sealed class WindowsCredentialStoreTests
 {
-    private const int FirstProfileID = 1;
-    private const int SecondProfileID = 2;
+    private Guid _firstCredentialId;
+    private Guid _secondCredentialId;
 
     private WindowsCredentialStore _store = null!;
 
@@ -21,6 +20,9 @@ public sealed class WindowsCredentialStoreTests
     [SetUp]
     public void SetUp()
     {
+        _firstCredentialId = Guid.NewGuid();
+        _secondCredentialId = Guid.NewGuid();
+
         _targetPrefix =
             $"Twain/Tests/{Guid.NewGuid():N}/";
 
@@ -33,11 +35,11 @@ public sealed class WindowsCredentialStoreTests
     {
         try
         {
-            _store.DeletePassword(FirstProfileID);
+            _store.DeletePassword(_firstCredentialId);
         }
         finally
         {
-            _store.DeletePassword(SecondProfileID);
+            _store.DeletePassword(_secondCredentialId);
         }
     }
 
@@ -53,7 +55,7 @@ public sealed class WindowsCredentialStoreTests
     public void HasPassword_NoStoredCredential_ReturnsFalse()
     {
         Assert.That(
-            _store.HasPassword(FirstProfileID),
+            _store.HasPassword(_firstCredentialId),
             Is.False);
     }
 
@@ -61,7 +63,7 @@ public sealed class WindowsCredentialStoreTests
     public void GetPassword_NoStoredCredential_ReturnsNull()
     {
         Assert.That(
-            _store.GetPassword(FirstProfileID),
+            _store.GetPassword(_firstCredentialId),
             Is.Null);
     }
 
@@ -69,17 +71,17 @@ public sealed class WindowsCredentialStoreTests
     public void SetPassword_StoresCredential()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "ExamplePassword");
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                _store.HasPassword(FirstProfileID),
+                _store.HasPassword(_firstCredentialId),
                 Is.True);
 
             Assert.That(
-                _store.GetPassword(FirstProfileID),
+                _store.GetPassword(_firstCredentialId),
                 Is.EqualTo("ExamplePassword"));
         });
     }
@@ -88,15 +90,15 @@ public sealed class WindowsCredentialStoreTests
     public void SetPassword_ExistingCredential_ReplacesPassword()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "OriginalPassword");
 
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "UpdatedPassword");
 
         Assert.That(
-            _store.GetPassword(FirstProfileID),
+            _store.GetPassword(_firstCredentialId),
             Is.EqualTo("UpdatedPassword"));
     }
 
@@ -104,36 +106,36 @@ public sealed class WindowsCredentialStoreTests
     public void GetPassword_NewStoreInstance_PreservesCredential()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "ExamplePassword");
 
         WindowsCredentialStore newStore =
             new(_targetPrefix);
 
         Assert.That(
-            newStore.GetPassword(FirstProfileID),
+            newStore.GetPassword(_firstCredentialId),
             Is.EqualTo("ExamplePassword"));
     }
 
     [Test]
-    public void SetPassword_MultipleProfiles_KeepsCredentialsSeparate()
+    public void SetPassword_MultipleCredentials_KeepsCredentialsSeparate()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "FirstPassword");
 
         _store.SetPassword(
-            SecondProfileID,
+            _secondCredentialId,
             "SecondPassword");
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                _store.GetPassword(FirstProfileID),
+                _store.GetPassword(_firstCredentialId),
                 Is.EqualTo("FirstPassword"));
 
             Assert.That(
-                _store.GetPassword(SecondProfileID),
+                _store.GetPassword(_secondCredentialId),
                 Is.EqualTo("SecondPassword"));
         });
     }
@@ -149,11 +151,11 @@ public sealed class WindowsCredentialStoreTests
         string password)
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             password);
 
         Assert.That(
-            _store.GetPassword(FirstProfileID),
+            _store.GetPassword(_firstCredentialId),
             Is.EqualTo(password));
     }
 
@@ -161,20 +163,20 @@ public sealed class WindowsCredentialStoreTests
     public void DeletePassword_RemovesCredential()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "ExamplePassword");
 
         _store.DeletePassword(
-            FirstProfileID);
+            _firstCredentialId);
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                _store.HasPassword(FirstProfileID),
+                _store.HasPassword(_firstCredentialId),
                 Is.False);
 
             Assert.That(
-                _store.GetPassword(FirstProfileID),
+                _store.GetPassword(_firstCredentialId),
                 Is.Null);
         });
     }
@@ -184,71 +186,63 @@ public sealed class WindowsCredentialStoreTests
     {
         Assert.DoesNotThrow(
             () => _store.DeletePassword(
-                FirstProfileID));
+                _firstCredentialId));
     }
 
     [Test]
-    public void DeletePassword_DoesNotAffectOtherProfiles()
+    public void DeletePassword_DoesNotAffectOtherCredentials()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "FirstPassword");
 
         _store.SetPassword(
-            SecondProfileID,
+            _secondCredentialId,
             "SecondPassword");
 
         _store.DeletePassword(
-            FirstProfileID);
+            _firstCredentialId);
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                _store.HasPassword(FirstProfileID),
+                _store.HasPassword(_firstCredentialId),
                 Is.False);
 
             Assert.That(
-                _store.GetPassword(SecondProfileID),
+                _store.GetPassword(_secondCredentialId),
                 Is.EqualTo("SecondPassword"));
         });
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void HasPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void HasPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.HasPassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.HasPassword(Guid.Empty));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void GetPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void GetPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.GetPassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.GetPassword(Guid.Empty));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void SetPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void SetPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                profileId,
+                Guid.Empty,
                 "ExamplePassword"));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void DeletePassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void DeletePassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.DeletePassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.DeletePassword(Guid.Empty));
     }
 
     [Test]
@@ -256,7 +250,7 @@ public sealed class WindowsCredentialStoreTests
     {
         Assert.Throws<ArgumentNullException>(
             () => _store.SetPassword(
-                FirstProfileID,
+                _firstCredentialId,
                 null!));
     }
 
@@ -265,7 +259,7 @@ public sealed class WindowsCredentialStoreTests
     {
         Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                FirstProfileID,
+                _firstCredentialId,
                 string.Empty));
     }
 
@@ -275,11 +269,11 @@ public sealed class WindowsCredentialStoreTests
         string password = new('a', 1280);
 
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             password);
 
         Assert.That(
-            _store.GetPassword(FirstProfileID),
+            _store.GetPassword(_firstCredentialId),
             Is.EqualTo(password));
     }
 
@@ -290,11 +284,11 @@ public sealed class WindowsCredentialStoreTests
 
         Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                FirstProfileID,
+                _firstCredentialId,
                 password));
 
         Assert.That(
-            _store.HasPassword(FirstProfileID),
+            _store.HasPassword(_firstCredentialId),
             Is.False);
     }
 
@@ -302,18 +296,66 @@ public sealed class WindowsCredentialStoreTests
     public void SetPassword_InvalidReplacement_PreservesExistingCredential()
     {
         _store.SetPassword(
-            FirstProfileID,
+            _firstCredentialId,
             "OriginalPassword");
 
         string oversizedPassword = new('a', 1281);
 
         Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                FirstProfileID,
+                _firstCredentialId,
                 oversizedPassword));
 
         Assert.That(
-            _store.GetPassword(FirstProfileID),
+            _store.GetPassword(_firstCredentialId),
             Is.EqualTo("OriginalPassword"));
+    }
+
+    [Test]
+    public void ReusedNumericProfileID_DoesNotReuseCredential()
+    {
+        ProfileMetadata original =
+            ProfileMetadataFactory.Create(
+                1,
+                "OriginalUser");
+
+        ProfileMetadata replacement =
+            ProfileMetadataFactory.Create(
+                1,
+                "ReplacementUser");
+
+        // Register both identifiers for automatic cleanup.
+        _firstCredentialId = original.CredentialID;
+        _secondCredentialId = replacement.CredentialID;
+
+        _store.SetPassword(
+            original.CredentialID,
+            "OriginalPassword");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                replacement.ID,
+                Is.EqualTo(original.ID));
+
+            Assert.That(
+                replacement.CredentialID,
+                Is.Not.EqualTo(original.CredentialID));
+
+            Assert.That(
+                _store.HasPassword(
+                    replacement.CredentialID),
+                Is.False);
+
+            Assert.That(
+                _store.GetPassword(
+                    replacement.CredentialID),
+                Is.Null);
+
+            Assert.That(
+                _store.GetPassword(
+                    original.CredentialID),
+                Is.EqualTo("OriginalPassword"));
+        });
     }
 }

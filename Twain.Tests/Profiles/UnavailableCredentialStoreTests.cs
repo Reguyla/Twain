@@ -10,6 +10,9 @@ public sealed class UnavailableCredentialStoreTests
     private readonly ICredentialStore _store =
         new UnavailableCredentialStore();
 
+    private readonly Guid _credentialId =
+        Guid.NewGuid();
+
     [Test]
     public void IsAvailable_ReturnsFalse()
     {
@@ -22,7 +25,7 @@ public sealed class UnavailableCredentialStoreTests
     public void HasPassword_ReturnsFalse()
     {
         Assert.That(
-            _store.HasPassword(1),
+            _store.HasPassword(_credentialId),
             Is.False);
     }
 
@@ -30,7 +33,7 @@ public sealed class UnavailableCredentialStoreTests
     public void GetPassword_ReturnsNull()
     {
         Assert.That(
-            _store.GetPassword(1),
+            _store.GetPassword(_credentialId),
             Is.Null);
     }
 
@@ -39,7 +42,7 @@ public sealed class UnavailableCredentialStoreTests
     {
         Assert.Throws<PlatformNotSupportedException>(
             () => _store.SetPassword(
-                1,
+                _credentialId,
                 "ExamplePassword"));
     }
 
@@ -48,17 +51,17 @@ public sealed class UnavailableCredentialStoreTests
     {
         Assert.Throws<PlatformNotSupportedException>(
             () => _store.SetPassword(
-                1,
+                _credentialId,
                 "ExamplePassword"));
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                _store.HasPassword(1),
+                _store.HasPassword(_credentialId),
                 Is.False);
 
             Assert.That(
-                _store.GetPassword(1),
+                _store.GetPassword(_credentialId),
                 Is.Null);
         });
     }
@@ -67,45 +70,38 @@ public sealed class UnavailableCredentialStoreTests
     public void DeletePassword_DoesNotThrow()
     {
         Assert.DoesNotThrow(
-            () => _store.DeletePassword(1));
+            () => _store.DeletePassword(
+                _credentialId));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void HasPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void HasPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.HasPassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.HasPassword(Guid.Empty));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void GetPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void GetPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.GetPassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.GetPassword(Guid.Empty));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void SetPassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void SetPassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                profileId,
+                Guid.Empty,
                 "ExamplePassword"));
     }
 
-    [TestCase(-1)]
-    [TestCase(0)]
-    public void DeletePassword_InvalidProfileID_Throws(
-        int profileId)
+    [Test]
+    public void DeletePassword_EmptyCredentialID_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _store.DeletePassword(profileId));
+        Assert.Throws<ArgumentException>(
+            () => _store.DeletePassword(Guid.Empty));
     }
 
     [Test]
@@ -113,7 +109,7 @@ public sealed class UnavailableCredentialStoreTests
     {
         Assert.Throws<ArgumentNullException>(
             () => _store.SetPassword(
-                1,
+                _credentialId,
                 null!));
     }
 
@@ -122,7 +118,7 @@ public sealed class UnavailableCredentialStoreTests
     {
         Assert.Throws<ArgumentException>(
             () => _store.SetPassword(
-                1,
+                _credentialId,
                 string.Empty));
     }
 }

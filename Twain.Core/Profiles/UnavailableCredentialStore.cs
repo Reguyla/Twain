@@ -14,27 +14,27 @@ public sealed class UnavailableCredentialStore : ICredentialStore
     public bool IsAvailable => false;
 
     /// <inheritdoc />
-    public bool HasPassword(int profileId)
+    public bool HasPassword(Guid credentialId)
     {
-        ValidateProfileID(profileId);
+        ValidateCredentialID(credentialId);
 
         return false;
     }
 
     /// <inheritdoc />
-    public string? GetPassword(int profileId)
+    public string? GetPassword(Guid credentialId)
     {
-        ValidateProfileID(profileId);
+        ValidateCredentialID(credentialId);
 
         return null;
     }
 
     /// <inheritdoc />
     public void SetPassword(
-        int profileId,
+        Guid credentialId,
         string password)
     {
-        ValidateProfileID(profileId);
+        ValidateCredentialID(credentialId);
 
         ArgumentException.ThrowIfNullOrEmpty(password);
 
@@ -44,19 +44,24 @@ public sealed class UnavailableCredentialStore : ICredentialStore
     }
 
     /// <inheritdoc />
-    public void DeletePassword(int profileId)
+    public void DeletePassword(Guid credentialId)
     {
-        ValidateProfileID(profileId);
+        ValidateCredentialID(credentialId);
 
         // No credentials are stored by this provider.
     }
 
     /// <summary>
-    /// Validates the supplied profile identifier.
+    /// Validates the supplied credential identifier.
     /// </summary>
-    private static void ValidateProfileID(int profileId)
+    private static void ValidateCredentialID(
+        Guid credentialId)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            profileId);
+        if (credentialId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "The credential identifier cannot be empty.",
+                nameof(credentialId));
+        }
     }
 }
