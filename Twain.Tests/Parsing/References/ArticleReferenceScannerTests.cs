@@ -1,7 +1,7 @@
 ﻿using NUnit.Framework;
 using Twain.Core.Parse.References;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Parsing.References;
 
 [TestFixture]
 public class ArticleReferenceScannerTests

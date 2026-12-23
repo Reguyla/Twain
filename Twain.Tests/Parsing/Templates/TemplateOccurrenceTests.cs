@@ -1,7 +1,7 @@
 ﻿using NUnit.Framework;
 using Twain.Core.Parse.Templates;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Parsing.Templates;
 
 [TestFixture]
 public class TemplateOccurrenceTests

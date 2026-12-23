@@ -26,7 +26,7 @@ using NUnit.Framework;
 using Twain.Core;
 using Twain.Core.Parse;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Parsing.Templates;
 
 [TestFixture]
 public class FixCitationTemplatesTests : RequiresParser

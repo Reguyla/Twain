@@ -27,7 +27,7 @@ using NUnit.Framework.Legacy;
 using Twain.Core;
 using Twain.Core.Parse;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Parsing.References;
 
 [TestFixture]
 public class FootnotesTests : RequiresInitialization
