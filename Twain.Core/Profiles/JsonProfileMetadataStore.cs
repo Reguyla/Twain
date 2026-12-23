@@ -1,0 +1,284 @@
+﻿using System.Text.Json;
+
+namespace Twain.Core.Profiles;
+
+/// <summary>
+/// Provides JSON-based persistence for non-secret profile metadata.
+/// </summary>
+/// <remarks>
+/// Authentication credentials must be stored separately.
+/// </remarks>
+public sealed class JsonProfileMetadataStore
+{
+    private readonly string _filePath;
+    private readonly string _backupFilePath;
+
+    private readonly object _syncRoot = new();
+
+    private static readonly JsonSerializerOptions SerializerOptions =
+        new()
+        {
+            WriteIndented = true
+        };
+
+    /// <summary>
+    /// Initializes a profile metadata store using the default
+    /// application storage paths.
+    /// </summary>
+    public JsonProfileMetadataStore()
+        : this(
+            ApplicationPaths.ProfilesFile,
+            ApplicationPaths.ProfilesBackupFile)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a profile metadata store using the specified paths.
+    /// </summary>
+    /// <param name="filePath">
+    /// The primary profile metadata file.
+    /// </param>
+    /// <param name="backupFilePath">
+    /// The profile metadata recovery backup.
+    /// </param>
+    public JsonProfileMetadataStore(
+        string filePath,
+        string backupFilePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupFilePath);
+
+        _filePath = Path.GetFullPath(filePath);
+        _backupFilePath = Path.GetFullPath(backupFilePath);
+
+        if (string.Equals(
+                _filePath,
+                _backupFilePath,
+                OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "The primary and backup paths must be different.",
+                nameof(backupFilePath));
+        }
+    }
+
+    /// <summary>
+    /// Loads the persistent profile metadata document.
+    /// </summary>
+    /// <remarks>
+    /// An empty document is returned only when neither the primary
+    /// file nor its recovery backup exists.
+    ///
+    /// Invalid or unreadable documents are not silently replaced.
+    /// </remarks>
+    public ProfileStorageDocument Load()
+    {
+        lock (_syncRoot)
+        {
+            if (!File.Exists(_filePath))
+            {
+                if (File.Exists(_backupFilePath))
+                {
+                    throw new InvalidDataException(
+                        "The primary profile file is missing, but " +
+                        "a recovery backup exists.");
+                }
+
+                return CreateEmptyDocument();
+            }
+
+            return ReadDocument(_filePath);
+        }
+    }
+
+    /// <summary>
+    /// Saves the supplied profile metadata document.
+    /// </summary>
+    /// <remarks>
+    /// The document is written to a temporary file before replacing
+    /// the existing file. The previous document is retained as
+    /// a recovery backup.
+    /// </remarks>
+    public void Save(ProfileStorageDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        lock (_syncRoot)
+        {
+            ValidateDocument(document);
+
+            bool primaryExists = File.Exists(_filePath);
+
+            if (primaryExists)
+            {
+                // Do not overwrite an invalid or unsupported
+                // existing profile document.
+                ReadDocument(_filePath);
+            }
+            else if (File.Exists(_backupFilePath))
+            {
+                throw new InvalidDataException(
+                    "The primary profile file is missing, but " +
+                    "a recovery backup exists.");
+            }
+
+            string directory =
+                Path.GetDirectoryName(_filePath)!;
+
+            Directory.CreateDirectory(directory);
+
+            string temporaryFilePath = Path.Combine(
+                directory,
+                $"{Path.GetFileName(_filePath)}.{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                using (FileStream stream = new(
+                    temporaryFilePath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None))
+                {
+                    JsonSerializer.Serialize(
+                        stream,
+                        document,
+                        SerializerOptions);
+
+                    stream.Flush(flushToDisk: true);
+                }
+
+                if (primaryExists)
+                {
+                    string backupDirectory =
+                        Path.GetDirectoryName(_backupFilePath)!;
+
+                    Directory.CreateDirectory(backupDirectory);
+
+                    File.Replace(
+                        temporaryFilePath,
+                        _filePath,
+                        _backupFilePath);
+                }
+                else
+                {
+                    File.Move(
+                        temporaryFilePath,
+                        _filePath);
+                }
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temporaryFilePath);
+                }
+                catch (IOException)
+                {
+                    // Temporary file cleanup must not hide
+                    // the original persistence failure.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Temporary file cleanup is best effort.
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Loads and validates a profile metadata document.
+    /// </summary>
+    private static ProfileStorageDocument ReadDocument(
+        string filePath)
+    {
+        using FileStream stream = File.OpenRead(filePath);
+
+        ProfileStorageDocument document =
+            JsonSerializer.Deserialize<ProfileStorageDocument>(
+                stream,
+                SerializerOptions)
+            ?? throw new InvalidDataException(
+                "The profile metadata document is empty.");
+
+        ValidateDocument(document);
+
+        return document;
+    }
+
+    /// <summary>
+    /// Creates an empty document using the current schema version.
+    /// </summary>
+    private static ProfileStorageDocument CreateEmptyDocument() =>
+        new()
+        {
+            SchemaVersion =
+                ProfileStorageDocument.CurrentSchemaVersion
+        };
+
+    /// <summary>
+    /// Validates the schema and profile metadata.
+    /// </summary>
+    private static void ValidateDocument(
+        ProfileStorageDocument document)
+    {
+        if (document.SchemaVersion !=
+            ProfileStorageDocument.CurrentSchemaVersion)
+        {
+            throw new InvalidDataException(
+                $"Unsupported profile storage schema version: " +
+                $"{document.SchemaVersion}.");
+        }
+
+        if (document.Profiles is null)
+        {
+            throw new InvalidDataException(
+                "The profile collection is missing.");
+        }
+
+        HashSet<int> profileIds = new();
+
+        foreach (ProfileMetadata profile in document.Profiles)
+        {
+            if (profile is null)
+            {
+                throw new InvalidDataException(
+                    "The profile collection contains an invalid entry.");
+            }
+
+            if (profile.ID <= 0)
+            {
+                throw new InvalidDataException(
+                    "A profile has an invalid identifier.");
+            }
+
+            if (!profileIds.Add(profile.ID))
+            {
+                throw new InvalidDataException(
+                    $"Duplicate profile identifier: {profile.ID}.");
+            }
+
+            if (string.IsNullOrWhiteSpace(profile.Username))
+            {
+                throw new InvalidDataException(
+                    $"Profile {profile.ID} has no username.");
+            }
+
+            if (profile.DefaultSettings is null ||
+                profile.Notes is null)
+            {
+                throw new InvalidDataException(
+                    $"Profile {profile.ID} contains invalid metadata.");
+            }
+        }
+
+        if (document.LastUsedProfileID is int lastUsedProfileId &&
+            !profileIds.Contains(lastUsedProfileId))
+        {
+            throw new InvalidDataException(
+                "The last-used profile identifier does not " +
+                "reference an existing profile.");
+        }
+    }
+}
