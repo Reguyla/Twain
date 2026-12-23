@@ -1,4 +1,5 @@
-﻿using Twain.Core.Parse.Shared;
+﻿using Twain.Core.Parse.References;
+using Twain.Core.Parse.Shared;
 
 namespace Twain.Core.Parse.Templates;
 
@@ -8,8 +9,8 @@ namespace Twain.Core.Parse.Templates;
 /// </summary>
 /// <remarks>
 /// Supports nested templates, template arguments, wikilinks,
-/// bracketed external links, HTML comments and recognized
-/// protected regions.
+/// bracketed external links, HTML comments, recognized
+/// protected regions and embedded reference occurrences.
 /// Unsupported or ambiguous structures return null.
 /// Parsing does not modify the original wikitext.
 /// </remarks>
@@ -71,7 +72,7 @@ public static class TemplateOccurrenceParser
         {
             char current = text[index];
 
-            // Preserve comments and protected regions
+            // Preserve comments, protected regions and references
             // without interpreting their internal delimiters.
             if (current == '<')
             {
@@ -107,6 +108,42 @@ public static class TemplateOccurrenceParser
                     ProtectedRegionScanStatus.Skipped)
                 {
                     index = protectedEnd;
+                    continue;
+                }
+
+                // Preserve complete embedded reference occurrences.
+                if (WikitextTagMatcher.IsTagAt(
+                    text,
+                    index,
+                    "<ref"))
+                {
+                    var reference =
+                        ReferenceOccurrenceParser.Parse(
+                            text,
+                            index);
+
+                    if (reference is null)
+                        return null;
+
+                    index = reference.End;
+                    continue;
+                }
+
+                // Preserve complete reference-list containers.
+                if (WikitextTagMatcher.IsTagAt(
+                    text,
+                    index,
+                    "<references"))
+                {
+                    var referenceList =
+                        ReferenceListOccurrenceParser.Parse(
+                            text,
+                            index);
+
+                    if (referenceList is null)
+                        return null;
+
+                    index = referenceList.End;
                     continue;
                 }
 

@@ -330,7 +330,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example|name=value")]
     [TestCase("{{Example|name=value}")]
     [TestCase("{{{argument}}}")]
-    [TestCase("{{Example|<ref>Source</ref>}}")]
     public void Parse_RejectsMalformedOrUnsupportedStructures(
         string input)
     {
@@ -651,7 +650,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Outer|{{{argument}}}}")]
     [TestCase("{{Outer|{{Inner|{{Deep}}}}")]
     [TestCase("{{Outer|{{{{Dynamic}}}}}}")]
-    [TestCase("{{Outer|{{Inner|<ref>Source</ref>}}}}")]
     public void Parse_RejectsMalformedOrUnsupportedNestedStructures(
     string input)
     {
@@ -957,7 +955,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example|value=<nowiki attr=\"unclosed>text}}")]
     [TestCase("{{Example|value=<nowiki>text</nowikix>}}")]
     [TestCase("{{Example|value=<nowikix>text</nowikix>}}")]
-    [TestCase("{{Example|value=<ref>Source</ref>}}")]
     [TestCase("{{Example|value=<span>Text</span>}}")]
     public void Parse_RejectsIncompleteOrUnsupportedTagMarkup(
     string input)
@@ -1295,6 +1292,319 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{Example|[https://example.org A|B]}}")]
     [TestCase("{{Example|value=[https://example.org?a=b Website]}}")]
     public void Parse_RejectsMalformedOrAmbiguousLinks(
+    string input)
+    {
+        Assert.That(
+            TemplateOccurrenceParser.Parse(input),
+            Is.Null);
+    }
+
+    [TestCase("<ref>Source</ref>")]
+    [TestCase("<ref name=\"Smith\">Source</ref>")]
+    [TestCase("<ref name='Smith'/>")]
+    [TestCase("<ref name=Smith />")]
+    [TestCase("<REF>Source</REF>")]
+    [TestCase("<ref group=\"note\" name=\"Smith\">Source</ref>")]
+    [TestCase("<ref name=\"Smith\" details=\"p. 25\" />")]
+    [TestCase("<ref follow=\"Smith\">Additional text</ref>")]
+    [TestCase("<ref dir=\"rtl\">Source</ref>")]
+    [TestCase("<ref custom=\"a|b=c\">Source</ref>")]
+    public void Parse_PreservesEmbeddedReferences(
+    string reference)
+    {
+        string input =
+            "{{Example|value=" +
+            reference +
+            "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(reference));
+
+        Assert.That(
+            result.Parameters[1].Name,
+            Is.EqualTo("next"));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [TestCase("<ref>name=value|additional text</ref>")]
+    [TestCase("<ref>{{cite book|title=Book|year=2020}}</ref>")]
+    [TestCase("<ref>[[Article|Display text]]</ref>")]
+    [TestCase("<ref>[https://example.org?a=b Source]</ref>")]
+    [TestCase("<ref>Literal }} and | characters</ref>")]
+    [TestCase("<ref>Text <!-- </ref> --> More text</ref>")]
+    [TestCase("<ref><nowiki></ref>|a=b</nowiki></ref>")]
+    public void Parse_PreservesDelimitersInsideReferences(
+    string reference)
+    {
+        string input =
+            "{{Example|" + reference + "|second}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsPositional, Is.True);
+        Assert.That(parameter.RawName, Is.Null);
+
+        Assert.That(
+            parameter.RawValue,
+            Is.EqualTo(reference));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("second"));
+    }
+
+    [Test]
+    public void Parse_PreservesMultipleEmbeddedReferences()
+    {
+        const string references =
+            "<ref name=\"Smith\">First source</ref>" +
+            "<ref name=\"Jones\">Second source</ref>" +
+            "<ref name=\"Smith\" details=\"p. 25\" />";
+
+        string input =
+            "{{Example|refs=" + references + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(references));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesReferenceInsideNestedTemplate()
+    {
+        const string nested =
+            "{{Nested|value=<ref>Source</ref>}}";
+
+        string input =
+            "{{Outer|value=" + nested + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(nested));
+    }
+
+    [Test]
+    public void Parse_PreservesReferenceInsideTemplateArgument()
+    {
+        const string argument =
+            "{{{source|<ref>Default source</ref>}}}";
+
+        string input =
+            "{{Example|value=" + argument + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(argument));
+    }
+
+    [Test]
+    public void Parse_PreservesReferenceInsideFileCaption()
+    {
+        const string link =
+            "[[File:Example.jpg|thumb|" +
+            "Caption<ref>Source</ref>]]";
+
+        string input =
+            "{{Example|image=" + link + "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(link));
+    }
+
+    [TestCase("<references/>")]
+    [TestCase("<references />")]
+    [TestCase("<references group=\"note\" />")]
+    [TestCase("<references></references>")]
+    [TestCase("<references><ref name=\"Smith\">Source</ref></references>")]
+    [TestCase("<references group=\"note\"><ref name=\"Smith\">Source</ref></references>")]
+    public void Parse_PreservesEmbeddedReferenceLists(
+    string referenceList)
+    {
+        string input =
+            "{{Example|value=" +
+            referenceList +
+            "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(referenceList));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesTemplateBasedReferenceList()
+    {
+        const string references =
+            "\n" +
+            "<ref name=\"Smith\">" +
+            "{{cite book|title=Example Book|year=2020}}" +
+            "</ref>\n" +
+            "<ref name=\"Jones\">" +
+            "{{cite web|title=Example Website|" +
+            "url=https://example.org?a=b}}" +
+            "</ref>\n";
+
+        string input =
+            "{{Reflist\n" +
+            "|group=note\n" +
+            "|refs=" + references +
+            "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Name, Is.EqualTo("Reflist"));
+        Assert.That(result.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        var group = result.Parameters[0];
+        var refs = result.Parameters[1];
+
+        Assert.That(group.Name, Is.EqualTo("group"));
+        Assert.That(group.RawValue, Is.EqualTo("note\n"));
+
+        Assert.That(refs.Name, Is.EqualTo("refs"));
+        Assert.That(refs.RawValue, Is.EqualTo(references));
+    }
+
+    [Test]
+    public void Parse_PreservesSubReferenceMarkup()
+    {
+        const string references =
+            "<ref name=\"Smith\">Main source</ref>" +
+            "<ref name=\"Smith\" details=\"p. 25\" />" +
+            "<ref name=\"Smith\" details=\"p. 42\" />";
+
+        string input =
+            "{{Reflist|refs=" + references + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].Name,
+            Is.EqualTo("refs"));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(references));
+    }
+
+    [Test]
+    public void Parse_PreservesEmbeddedReferenceSourcePositions()
+    {
+        const string input =
+            "Before {{Reflist" +
+            "|group=note" +
+            "|refs=<ref name=\"Smith\">" +
+            "{{cite book|title=Book}}" +
+            "</ref>" +
+            "|colwidth=30em}} After";
+
+        int start = input.IndexOf(
+            "{{",
+            StringComparison.Ordinal);
+
+        var result = TemplateOccurrenceParser.Parse(
+            input,
+            start);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Start, Is.EqualTo(start));
+        Assert.That(result.Parameters.Count, Is.EqualTo(3));
+
+        Assert.That(
+            input.Substring(result.Start, result.Length),
+            Is.EqualTo(result.RawText));
+
+        foreach (var parameter in result.Parameters)
+        {
+            Assert.That(
+                input.Substring(
+                    parameter.Start,
+                    parameter.Length),
+                Is.EqualTo(parameter.RawText));
+
+            Assert.That(
+                input.Substring(
+                    parameter.ValueStart,
+                    parameter.ValueLength),
+                Is.EqualTo(parameter.RawValue));
+
+            Assert.That(parameter.NameStart, Is.Not.Null);
+
+            Assert.That(
+                input.Substring(
+                    parameter.NameStart!.Value,
+                    parameter.NameLength),
+                Is.EqualTo(parameter.RawName));
+        }
+    }
+
+    [TestCase("{{Example|<ref>Unclosed}}")]
+    [TestCase("{{Example|<ref name=\"Smith>Source</ref>}}")]
+    [TestCase("{{Example|<ref name=>Source</ref>}}")]
+    [TestCase("{{Example|</ref>}}")]
+    [TestCase("{{Example|<ref><ref>Nested</ref></ref>}}")]
+    [TestCase("{{Example|<references>Unclosed}}")]
+    [TestCase("{{Example|</references>}}")]
+    [TestCase("{{Example|<references><ref>Unclosed</references>}}")]
+    [TestCase("{{Example|<references><references/></references>}}")]
+    [TestCase("{{Example|<refexample>Source</refexample>}}")]
+    [TestCase("{{Example|<span>Source</span>}}")]
+    [TestCase("{{Example|<math>x=y</math>}}")]
+    public void Parse_RejectsMalformedOrUnsupportedReferences(
     string input)
     {
         Assert.That(
