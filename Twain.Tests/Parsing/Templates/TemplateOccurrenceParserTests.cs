@@ -332,8 +332,6 @@ public class TemplateOccurrenceParserTests
     [TestCase("{{{argument}}}")]
     [TestCase("{{Example|[[Page|Label]]}}")]
     [TestCase("{{Example|[https://example.org Label]}}")]
-    [TestCase("{{Example|<!-- comment -->}}")]
-    [TestCase("{{Example|<nowiki>text</nowiki>}}")]
     [TestCase("{{Example|<ref>Source</ref>}}")]
     public void Parse_RejectsMalformedOrUnsupportedStructures(
         string input)
@@ -688,5 +686,287 @@ public class TemplateOccurrenceParserTests
             Is.EqualTo(nested));
 
         Assert.That(result.RawText, Is.EqualTo(input));
+    }
+
+    [TestCase("<!-- comment -->")]
+    [TestCase("<!-- |hidden=value -->")]
+    [TestCase("<!-- {{Nested|a=b}} -->")]
+    [TestCase("<!-- {{{argument|default}}} -->")]
+    [TestCase("<!-- }} -->")]
+    [TestCase("<!-- [[Page|Label]] -->")]
+    [TestCase("<!-- <ref>Source</ref> -->")]
+    [TestCase("<!---->")]
+    public void Parse_PreservesCommentsInParameterValues(
+    string comment)
+    {
+        string input =
+            "{{Example|value=Before" +
+            comment +
+            "After|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("Before" + comment + "After"));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [Test]
+    public void Parse_PreservesCommentInTemplateName()
+    {
+        const string input =
+            "{{Example<!-- comment -->|value=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+
+        Assert.That(
+            result!.RawName,
+            Is.EqualTo("Example<!-- comment -->"));
+
+        Assert.That(result.Parameters.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Parse_PreservesCommentInParameterName()
+    {
+        const string input =
+            "{{Example|name<!-- |hidden=value -->=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        var parameter = result.Parameters[0];
+
+        Assert.That(parameter.IsNamed, Is.True);
+
+        Assert.That(
+            parameter.RawName,
+            Is.EqualTo("name<!-- |hidden=value -->"));
+
+        Assert.That(parameter.RawValue, Is.EqualTo("Smith"));
+    }
+
+    [TestCase("nowiki")]
+    [TestCase("pre")]
+    [TestCase("source")]
+    [TestCase("syntaxhighlight")]
+    [TestCase("NOWIKI")]
+    public void Parse_PreservesProtectedRegions(
+    string tagName)
+    {
+        string protectedText =
+            $"<{tagName}>" +
+            "{{Hidden|name=value}}|extra=value" +
+            $"</{tagName}>";
+
+        string input =
+            "{{Example|value=" +
+            protectedText +
+            "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.RawText, Is.EqualTo(input));
+        Assert.That(result.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(protectedText));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("Smith"));
+    }
+
+    [TestCase("<syntaxhighlight lang=\"csharp\">a|b=c</syntaxhighlight>")]
+    [TestCase("<source lang='xml'>{{Hidden}}</source>")]
+    [TestCase("<nowiki data-value=\"a>b|c=d\">}}</nowiki>")]
+    public void Parse_PreservesProtectedTagsWithAttributes(
+    string protectedText)
+    {
+        string input =
+            "{{Example|value=" +
+            protectedText +
+            "|next=Smith}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(protectedText));
+
+        Assert.That(
+            result.Parameters[1].Name,
+            Is.EqualTo("next"));
+    }
+
+    [TestCase("<nowiki/>")]
+    [TestCase("<nowiki />")]
+    [TestCase("<NOWIKI />")]
+    public void Parse_PreservesSelfClosingProtectedTags(
+    string protectedText)
+    {
+        string input =
+            "{{Example|value=Before" +
+            protectedText +
+            "After}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo("Before" + protectedText + "After"));
+    }
+
+    [TestCase("<!-- name=value|hidden -->")]
+    [TestCase("<nowiki>name=value|hidden</nowiki>")]
+    public void Parse_DoesNotInterpretProtectedEqualsSigns(
+    string protectedText)
+    {
+        string input =
+            "{{Example|" + protectedText + "|second}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        var first = result.Parameters[0];
+
+        Assert.That(first.IsPositional, Is.True);
+        Assert.That(first.RawName, Is.Null);
+        Assert.That(first.RawValue, Is.EqualTo(protectedText));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("second"));
+    }
+
+    [Test]
+    public void Parse_PreservesCommentsInsideNestedTemplates()
+    {
+        const string nested =
+            "{{Nested|value=<!-- }}|a=b -->Smith}}";
+
+        string input =
+            "{{Outer|source=" + nested + "|next=2020}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(2));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(nested));
+
+        Assert.That(
+            result.Parameters[1].RawValue,
+            Is.EqualTo("2020"));
+    }
+
+    [Test]
+    public void Parse_PreservesProtectedRegionsInsideArguments()
+    {
+        const string argument =
+            "{{{name|<nowiki>}}|a=b</nowiki>}}}";
+
+        string input =
+            "{{Outer|value=" + argument + "}}";
+
+        var result = TemplateOccurrenceParser.Parse(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Parameters.Count, Is.EqualTo(1));
+
+        Assert.That(
+            result.Parameters[0].RawValue,
+            Is.EqualTo(argument));
+    }
+
+    [Test]
+    public void Parse_PreservesProtectedMarkupSourcePositions()
+    {
+        const string input =
+            "Before {{Example" +
+            "|first=<!-- |a=b -->Smith" +
+            "|second=<nowiki>{{Hidden}}</nowiki>" +
+            "|third=2020}} After";
+
+        int start = input.IndexOf(
+            "{{",
+            StringComparison.Ordinal);
+
+        var result = TemplateOccurrenceParser.Parse(
+            input,
+            start);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Start, Is.EqualTo(start));
+        Assert.That(result.Parameters.Count, Is.EqualTo(3));
+
+        Assert.That(
+            input.Substring(result.Start, result.Length),
+            Is.EqualTo(result.RawText));
+
+        foreach (var parameter in result.Parameters)
+        {
+            Assert.That(
+                input.Substring(
+                    parameter.Start,
+                    parameter.Length),
+                Is.EqualTo(parameter.RawText));
+
+            Assert.That(
+                input.Substring(
+                    parameter.ValueStart,
+                    parameter.ValueLength),
+                Is.EqualTo(parameter.RawValue));
+
+            Assert.That(parameter.NameStart, Is.Not.Null);
+
+            Assert.That(
+                input.Substring(
+                    parameter.NameStart!.Value,
+                    parameter.NameLength),
+                Is.EqualTo(parameter.RawName));
+        }
+    }
+
+    [TestCase("{{Example|value=<!-- unclosed}}")]
+    [TestCase("{{Example|value=<nowiki>unclosed}}")]
+    [TestCase("{{Example|value=<pre>unclosed}}")]
+    [TestCase("{{Example|value=<source>unclosed}}")]
+    [TestCase("{{Example|value=<syntaxhighlight>unclosed}}")]
+    [TestCase("{{Example|value=<nowiki attr=\"unclosed>text}}")]
+    [TestCase("{{Example|value=<nowiki>text</nowikix>}}")]
+    [TestCase("{{Example|value=<nowikix>text</nowikix>}}")]
+    [TestCase("{{Example|value=<ref>Source</ref>}}")]
+    [TestCase("{{Example|value=<span>Text</span>}}")]
+    public void Parse_RejectsIncompleteOrUnsupportedTagMarkup(
+    string input)
+    {
+        Assert.That(
+            TemplateOccurrenceParser.Parse(input),
+            Is.Null);
     }
 }

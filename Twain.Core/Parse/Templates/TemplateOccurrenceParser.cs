@@ -1,11 +1,14 @@
-﻿namespace Twain.Core.Parse.Templates;
+﻿using Twain.Core.Parse.Shared;
+
+namespace Twain.Core.Parse.Templates;
 
 /// <summary>
 /// Parses individual template invocations while preserving
 /// their original text and absolute source positions.
 /// </summary>
 /// <remarks>
-/// Supports nested templates and template arguments.
+/// Supports nested templates, template arguments, HTML
+/// comments and recognized protected regions.
 /// Unsupported or ambiguous structures return null.
 /// Parsing does not modify the original wikitext.
 /// </remarks>
@@ -64,6 +67,52 @@ public static class TemplateOccurrenceParser
         while (index < text.Length)
         {
             char current = text[index];
+
+            // Comments and protected regions may contain
+            // literal braces, pipes and equals signs.
+            // Preserve their content without interpreting
+            // those characters as template delimiters.
+            if (current == '<')
+            {
+                if (WikitextCommentScanner.IsCommentAt(
+                    text,
+                    index))
+                {
+                    if (!WikitextCommentScanner.TrySkip(
+                        text,
+                        index,
+                        out int commentEnd))
+                    {
+                        return null;
+                    }
+
+                    index = commentEnd;
+                    continue;
+                }
+
+                var protectedStatus =
+                    ProtectedRegionScanner.Skip(
+                        text,
+                        index,
+                        out int protectedEnd);
+
+                if (protectedStatus ==
+                    ProtectedRegionScanStatus.Incomplete)
+                {
+                    return null;
+                }
+
+                if (protectedStatus ==
+                    ProtectedRegionScanStatus.Skipped)
+                {
+                    index = protectedEnd;
+                    continue;
+                }
+
+                // Other tag-based markup will be supported
+                // in subsequent parser improvements.
+                return null;
+            }
 
             // Recognize nested template and argument openings.
             if (current == '{')
@@ -142,9 +191,8 @@ public static class TemplateOccurrenceParser
                     parameters.AsReadOnly());
             }
 
-            // Links and tag-based markup require their own
-            // structural handling in subsequent improvements.
-            if (current is '[' or ']' or '<')
+            // Links require separate structural handling.
+            if (current is '[' or ']')
             {
                 return null;
             }
