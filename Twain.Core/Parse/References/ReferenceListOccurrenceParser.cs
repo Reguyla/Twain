@@ -26,6 +26,8 @@ public static class ReferenceListOccurrenceParser
                 null);
         }
 
+        List<ReferenceOccurrence> references = new();
+
         int index = openingTag.End;
 
         while (index < text.Length)
@@ -103,7 +105,10 @@ public static class ReferenceListOccurrenceParser
                     text.Substring(
                         openingTag.End,
                         index - openingTag.End),
-                    index);
+                    index)
+                {
+                    References = references.AsReadOnly()
+                };
             }
 
             // Nested reference-list containers are ambiguous.
@@ -115,9 +120,7 @@ public static class ReferenceListOccurrenceParser
                 return null;
             }
 
-            // Parse enclosed references as complete occurrences.
-            // This prevents markup inside a reference from being
-            // mistaken for a reference-list boundary.
+            // Discover and retain enclosed references.
             if (ReferenceOccurrenceParser.IsTagAt(
                 text,
                 index,
@@ -130,6 +133,8 @@ public static class ReferenceListOccurrenceParser
 
                 if (reference is null)
                     return null;
+
+                references.Add(reference);
 
                 index = reference.End;
                 continue;

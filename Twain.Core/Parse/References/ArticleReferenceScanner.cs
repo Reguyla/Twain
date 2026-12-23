@@ -1,14 +1,16 @@
 ﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
-/// Discovers reference occurrences throughout article wikitext
-/// without modifying the article.
+/// Discovers reference occurrences and reference-list
+/// containers throughout article wikitext without
+/// modifying the article.
 /// </summary>
 public static class ArticleReferenceScanner
 {
     public static ArticleReferenceScanResult Scan(string text)
     {
         List<ReferenceOccurrence> references = new();
+        List<ReferenceListOccurrence> referenceLists = new();
 
         int index = 0;
 
@@ -31,12 +33,60 @@ public static class ArticleReferenceScanner
                 continue;
             }
 
-            if (ReferenceOccurrenceParser.IsTagAt(
-                text, index, "<ref"))
-            {
-                var reference = ReferenceOccurrenceParser.Parse(
+            // Ignore references inside protected regions.
+            var protectedStatus =
+                ReferenceProtectedRegionScanner.Skip(
                     text,
-                    index);
+                    index,
+                    out int protectedEnd);
+
+            if (protectedStatus ==
+                ProtectedRegionScanStatus.Incomplete)
+            {
+                return Incomplete();
+            }
+
+            if (protectedStatus ==
+                ProtectedRegionScanStatus.Skipped)
+            {
+                index = protectedEnd;
+                continue;
+            }
+
+            // Discover complete reference-list containers.
+            if (ReferenceOccurrenceParser.IsTagAt(
+                text,
+                index,
+                "<references"))
+            {
+                var referenceList =
+                    ReferenceListOccurrenceParser.Parse(
+                        text,
+                        index);
+
+                if (referenceList is null)
+                    return Incomplete();
+
+                referenceLists.Add(referenceList);
+
+                // Reuse the enclosed references already
+                // discovered by the reference-list parser.
+                references.AddRange(referenceList.References);
+
+                index = referenceList.End;
+                continue;
+            }
+
+            // Discover references outside reference lists.
+            if (ReferenceOccurrenceParser.IsTagAt(
+                text,
+                index,
+                "<ref"))
+            {
+                var reference =
+                    ReferenceOccurrenceParser.Parse(
+                        text,
+                        index);
 
                 if (reference is null)
                     return Incomplete();
@@ -47,18 +97,14 @@ public static class ArticleReferenceScanner
                 continue;
             }
 
-            var protectedStatus = ReferenceProtectedRegionScanner.Skip(
+            // An unmatched reference-list closing tag
+            // indicates ambiguous reference-list structure.
+            if (ReferenceOccurrenceParser.IsTagAt(
                 text,
                 index,
-                out int protectedEnd);
-
-            if (protectedStatus == ProtectedRegionScanStatus.Incomplete)
-                return Incomplete();
-
-            if (protectedStatus == ProtectedRegionScanStatus.Skipped)
+                "</references"))
             {
-                index = protectedEnd;
-                continue;
+                return Incomplete();
             }
 
             index++;
@@ -66,13 +112,19 @@ public static class ArticleReferenceScanner
 
         return new ArticleReferenceScanResult(
             references.AsReadOnly(),
-            null);
+            null)
+        {
+            ReferenceLists = referenceLists.AsReadOnly()
+        };
 
         ArticleReferenceScanResult Incomplete()
         {
             return new ArticleReferenceScanResult(
                 references.AsReadOnly(),
-                index);
+                index)
+            {
+                ReferenceLists = referenceLists.AsReadOnly()
+            };
         }
     }
 }

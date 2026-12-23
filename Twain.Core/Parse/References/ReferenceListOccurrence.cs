@@ -10,6 +10,16 @@ public sealed record ReferenceListOccurrence(
     string Content,
     int? ClosingTagStart)
 {
+    /// <summary>
+    /// Gets the reference occurrences discovered within
+    /// this reference-list container.
+    /// </summary>
+    public IReadOnlyList<ReferenceOccurrence> References
+    {
+        get;
+        init;
+    } = Array.Empty<ReferenceOccurrence>();
+
     public int Start => OpeningTag.Start;
 
     public int Length => RawText.Length;
