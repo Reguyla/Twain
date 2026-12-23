@@ -1,8 +1,8 @@
 ﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
-/// Analyzes reference attributes and occurrences without
-/// modifying article wikitext.
+/// Analyzes reference attributes, occurrences and structural
+/// context without modifying article wikitext.
 /// </summary>
 public static class ArticleReferenceAnalyzer
 {
@@ -24,7 +24,13 @@ public static class ArticleReferenceAnalyzer
 
         foreach (var occurrence in scanResult.References)
         {
-            references.Add(AnalyzeOccurrence(occurrence));
+            var containingReferenceList =
+                scanResult.GetContainingReferenceList(occurrence);
+
+            references.Add(
+                AnalyzeOccurrence(
+                    occurrence,
+                    containingReferenceList));
         }
 
         return new ArticleReferenceAnalysis(
@@ -33,7 +39,8 @@ public static class ArticleReferenceAnalyzer
     }
 
     private static AnalyzedReference AnalyzeOccurrence(
-        ReferenceOccurrence occurrence)
+        ReferenceOccurrence occurrence,
+        ReferenceListOccurrence? containingReferenceList)
     {
         var attributes = occurrence.OpeningTag.Attributes
             .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
@@ -51,15 +58,67 @@ public static class ArticleReferenceAnalyzer
             .Select(a => a.Key)
             .ToList();
 
+        string? explicitGroup = GetUniqueValue("group");
+
+        string? inheritedGroup = null;
+
+        bool hasAmbiguousGroup =
+            attributes.TryGetValue("group", out var explicitGroups) &&
+            explicitGroups.Length > 1;
+
+        if (containingReferenceList is not null)
+        {
+            var inheritedGroups =
+                containingReferenceList.OpeningTag.Attributes
+                    .Where(a => a.Name.Equals(
+                        "group",
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+
+            if (inheritedGroups.Length == 1)
+            {
+                inheritedGroup = inheritedGroups[0].Value;
+            }
+            else if (inheritedGroups.Length > 1)
+            {
+                hasAmbiguousGroup = true;
+            }
+
+            // Do not assume which group takes precedence
+            // when explicit and inherited groups conflict.
+            if (explicitGroup is not null &&
+                inheritedGroup is not null &&
+                !string.Equals(
+                    explicitGroup,
+                    inheritedGroup,
+                    StringComparison.Ordinal))
+            {
+                hasAmbiguousGroup = true;
+            }
+
+            // An explicitly grouped reference inside a
+            // default-group list also requires further analysis.
+            if (!string.IsNullOrEmpty(explicitGroup) &&
+                inheritedGroups.Length == 0)
+            {
+                hasAmbiguousGroup = true;
+            }
+        }
+
         return new AnalyzedReference(
             occurrence,
             GetUniqueValue("name"),
-            GetUniqueValue("group"),
+            explicitGroup,
             GetUniqueValue("details"),
             GetUniqueValue("follow"),
             GetUniqueValue("dir"),
             unknownAttributes.AsReadOnly(),
-            duplicateAttributeNames.AsReadOnly());
+            duplicateAttributeNames.AsReadOnly())
+        {
+            ContainingReferenceList = containingReferenceList,
+            InheritedGroup = inheritedGroup,
+            HasAmbiguousGroup = hasAmbiguousGroup
+        };
 
         string? GetUniqueValue(string name)
         {

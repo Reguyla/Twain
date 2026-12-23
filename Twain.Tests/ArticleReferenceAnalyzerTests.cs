@@ -125,4 +125,248 @@ public class ArticleReferenceAnalyzerTests
         Assert.That(success, Is.False);
         Assert.That(names, Is.Null);
     }
+
+    [TestCase("<ref>Source</ref>", null)]
+    [TestCase("<ref group=\"note\">Source</ref>", "note")]
+    [TestCase("<ref GROUP=\"note\">Source</ref>", "note")]
+    [TestCase("<ref group=\"Note\">Source</ref>", "Note")]
+    public void Analyze_ResolvesInlineReferenceGroups(
+    string input,
+    string? expectedGroup)
+    {
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        Assert.That(result.IsComplete, Is.True);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.ExplicitGroup, Is.EqualTo(expectedGroup));
+        Assert.That(reference.EffectiveGroup, Is.EqualTo(expectedGroup));
+        Assert.That(reference.InheritedGroup, Is.Null);
+        Assert.That(reference.IsListContained, Is.False);
+        Assert.That(reference.IsGroupInherited, Is.False);
+        Assert.That(reference.HasAmbiguousGroup, Is.False);
+        Assert.That(reference.ContainingReferenceList, Is.Null);
+    }
+
+    [TestCase("group")]
+    [TestCase("GROUP")]
+    [TestCase("Group")]
+    public void Analyze_InheritsReferenceListGroup(
+    string attributeName)
+    {
+        string input =
+            $"<references {attributeName}=\"note\">" +
+            @"<ref name=""Smith"">Example Note</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        Assert.That(result.IsComplete, Is.True);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.ExplicitGroup, Is.Null);
+        Assert.That(reference.InheritedGroup, Is.EqualTo("note"));
+        Assert.That(reference.EffectiveGroup, Is.EqualTo("note"));
+        Assert.That(reference.IsListContained, Is.True);
+        Assert.That(reference.IsGroupInherited, Is.True);
+        Assert.That(reference.HasAmbiguousGroup, Is.False);
+
+        Assert.That(
+            reference.ContainingReferenceList,
+            Is.SameAs(result.ScanResult.ReferenceLists[0]));
+    }
+
+    [Test]
+    public void Analyze_RecognizesDefaultReferenceListGroup()
+    {
+        const string input =
+            "<references>" +
+            @"<ref name=""Smith"">Example Book</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.IsListContained, Is.True);
+        Assert.That(reference.ExplicitGroup, Is.Null);
+        Assert.That(reference.InheritedGroup, Is.Null);
+        Assert.That(reference.EffectiveGroup, Is.Null);
+        Assert.That(reference.IsGroupInherited, Is.False);
+        Assert.That(reference.HasAmbiguousGroup, Is.False);
+    }
+
+    [Test]
+    public void Analyze_RecognizesMatchingReferenceGroups()
+    {
+        const string input =
+            @"<references group=""note"">" +
+            @"<ref name=""Smith"" group=""note"">Example Note</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.ExplicitGroup, Is.EqualTo("note"));
+        Assert.That(reference.InheritedGroup, Is.EqualTo("note"));
+        Assert.That(reference.EffectiveGroup, Is.EqualTo("note"));
+        Assert.That(reference.IsListContained, Is.True);
+        Assert.That(reference.IsGroupInherited, Is.False);
+        Assert.That(reference.HasAmbiguousGroup, Is.False);
+    }
+
+    [TestCase("note", "other")]
+    [TestCase("note", "Note")]
+    [TestCase("note", "")]
+    public void Analyze_IdentifiesConflictingReferenceGroups(
+    string inheritedGroup,
+    string explicitGroup)
+    {
+        string input =
+            $"<references group=\"{inheritedGroup}\">" +
+            $"<ref name=\"Smith\" group=\"{explicitGroup}\">" +
+            "Example Note</ref></references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.ExplicitGroup, Is.EqualTo(explicitGroup));
+        Assert.That(reference.InheritedGroup, Is.EqualTo(inheritedGroup));
+        Assert.That(reference.EffectiveGroup, Is.Null);
+        Assert.That(reference.HasAmbiguousGroup, Is.True);
+        Assert.That(reference.IsGroupInherited, Is.False);
+        Assert.That(reference.IsListContained, Is.True);
+    }
+
+    [Test]
+    public void Analyze_IdentifiesGroupConflictWithDefaultList()
+    {
+        const string input =
+            "<references>" +
+            @"<ref name=""Smith"" group=""note"">Example Note</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.ExplicitGroup, Is.EqualTo("note"));
+        Assert.That(reference.InheritedGroup, Is.Null);
+        Assert.That(reference.EffectiveGroup, Is.Null);
+        Assert.That(reference.HasAmbiguousGroup, Is.True);
+        Assert.That(reference.IsListContained, Is.True);
+    }
+
+    [TestCase("note", "other")]
+    [TestCase("note", "note")]
+    public void Analyze_IdentifiesDuplicateExplicitGroups(
+    string firstGroup,
+    string secondGroup)
+    {
+        string input =
+            $"<ref name=\"Smith\" group=\"{firstGroup}\" " +
+            $"GROUP=\"{secondGroup}\"/>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.HasDuplicateAttributes, Is.True);
+        Assert.That(reference.HasAmbiguousGroup, Is.True);
+        Assert.That(reference.ExplicitGroup, Is.Null);
+        Assert.That(reference.EffectiveGroup, Is.Null);
+        Assert.That(reference.IsGroupInherited, Is.False);
+    }
+
+    [TestCase("note", "other")]
+    [TestCase("note", "note")]
+    public void Analyze_IdentifiesDuplicateInheritedGroups(
+    string firstGroup,
+    string secondGroup)
+    {
+        string input =
+            $"<references group=\"{firstGroup}\" " +
+            $"GROUP=\"{secondGroup}\">" +
+            @"<ref name=""Smith"">Example Note</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(result.IsComplete, Is.True);
+        Assert.That(reference.IsListContained, Is.True);
+        Assert.That(reference.HasAmbiguousGroup, Is.True);
+        Assert.That(reference.InheritedGroup, Is.Null);
+        Assert.That(reference.EffectiveGroup, Is.Null);
+        Assert.That(reference.IsGroupInherited, Is.False);
+    }
+
+    [Test]
+    public void Analyze_DoesNotInheritUnrelatedReferenceListGroups()
+    {
+        const string input =
+            @"<ref name=""Smith""/>" +
+            @"<references group=""note"">" +
+            @"<ref name=""Smith"">Example Note</ref>" +
+            "</references>" +
+            @"<ref name=""Jones""/>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        Assert.That(result.IsComplete, Is.True);
+        Assert.That(result.References.Count, Is.EqualTo(3));
+
+        Assert.That(result.References[0].EffectiveGroup, Is.Null);
+        Assert.That(result.References[0].IsListContained, Is.False);
+
+        Assert.That(
+            result.References[1].EffectiveGroup,
+            Is.EqualTo("note"));
+
+        Assert.That(result.References[1].IsGroupInherited, Is.True);
+
+        Assert.That(result.References[2].EffectiveGroup, Is.Null);
+        Assert.That(result.References[2].IsListContained, Is.False);
+    }
+
+    [Test]
+    public void Analyze_InheritsGroupForSubReferences()
+    {
+        const string input =
+            @"<references group=""note"">" +
+            @"<ref name=""Smith"" details=""p. 25"">Example Book</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        var reference = result.References[0];
+
+        Assert.That(reference.Name, Is.EqualTo("Smith"));
+        Assert.That(reference.Details, Is.EqualTo("p. 25"));
+        Assert.That(reference.EffectiveGroup, Is.EqualTo("note"));
+        Assert.That(reference.IsGroupInherited, Is.True);
+        Assert.That(reference.HasAmbiguousGroup, Is.False);
+    }
+
+    [Test]
+    public void TryGetReservedReferenceNames_IncludesInheritedGroups()
+    {
+        const string input =
+            @"<references group=""note"">" +
+            @"<ref name=""Smith"">Example Note</ref>" +
+            "</references>";
+
+        var result = ArticleReferenceAnalyzer.Analyze(input);
+
+        Assert.That(
+            result.TryGetReservedReferenceNames(out var names),
+            Is.True);
+
+        Assert.That(names!.Contains("Smith"), Is.True);
+    }
 }
