@@ -1,4 +1,4 @@
-﻿namespace Twain.Core.Parse;
+﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
 /// Represents a parsed reference opening tag while

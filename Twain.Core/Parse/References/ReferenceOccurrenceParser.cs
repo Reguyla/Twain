@@ -1,4 +1,4 @@
-﻿namespace Twain.Core.Parse;
+﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
 /// Reads an individual reference occurrence without
