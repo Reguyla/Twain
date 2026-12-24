@@ -433,7 +433,7 @@
                 <TabItem
                     x:Name="ProcessingTab"
                     Classes="twain-tab"
-                    Header="Processing">
+                    Header="Editing">
                 <ScrollViewer
                     VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled">
@@ -502,16 +502,6 @@
 
                             </StackPanel>
                         </Border>
-
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem Classes="twain-tab" Header="Editing">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel
-                    Margin="{DynamicResource TwainContentPadding}"
-                    Spacing="{DynamicResource TwainSpacingMedium}">
 
                 <Border Classes="twain-section">
                     <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
