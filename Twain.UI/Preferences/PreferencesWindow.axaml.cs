@@ -692,6 +692,51 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
+    /// Selects every available article alert.
+    /// </summary>
+    private void SelectAllAlerts_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        SetAllAlertSelections(true);
+    }
+
+    /// <summary>
+    /// Deselects every available article alert.
+    /// </summary>
+    private void DeselectAllAlerts_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        SetAllAlertSelections(false);
+    }
+
+    /// <summary>
+    /// Updates the selection state of every article alert.
+    /// </summary>
+    private void SetAllAlertSelections(bool selected)
+    {
+        foreach (CheckBox checkBox in _alertCheckBoxes.Values)
+        {
+            checkBox.IsChecked = selected;
+        }
+
+        UpdateAlertSelectionCount();
+    }
+
+    /// <summary>
+    /// Updates the displayed number of selected article alerts.
+    /// </summary>
+    private void UpdateAlertSelectionCount()
+    {
+        int selectedCount = _alertCheckBoxes.Values.Count(
+            checkBox => checkBox.IsChecked == true);
+
+        AlertSelectionCountText.Text =
+            $"{selectedCount} of {_alertCheckBoxes.Count} selected";
+    }
+
+    /// <summary>
     /// Validates the custom regex typo list URL when
     /// the custom source is selected.
     /// </summary>
@@ -1241,12 +1286,17 @@ public partial class PreferencesWindow : UserControl
                 IsChecked = true
             };
 
+            checkBox.IsCheckedChanged += (_, _) =>
+                UpdateAlertSelectionCount();
+
             _alertCheckBoxes.Add(
                 alertId,
                 checkBox);
 
             AlertCheckBoxPanel.Children.Add(checkBox);
         }
+
+        UpdateAlertSelectionCount();
     }
 
     /// <summary>

@@ -684,26 +684,50 @@
                 Classes="twain-tab"
                 Header="Alerts">
                 <Border Classes="twain-section" Margin="{DynamicResource TwainContentPadding}">
-                <Grid
-                    RowDefinitions="Auto,*"
-                    RowSpacing="{DynamicResource TwainSpacingMedium}">
+                    <Grid RowDefinitions="Auto,Auto,*"
+                          RowSpacing="8">
 
-                    <TextBlock
-                        Grid.Row="0"
-                        Text="Select the alerts that should be enabled."
-                        TextWrapping="Wrap" />
+                        <TextBlock
+                            Grid.Row="0"
+                            Text="Select the alerts that should be enabled."
+                            TextWrapping="Wrap" />
 
-                    <ScrollViewer
-                        Grid.Row="1"
-                        VerticalScrollBarVisibility="Auto">
+                        <Grid
+                            Grid.Row="1"
+                            ColumnDefinitions="Auto,Auto,*"
+                            ColumnSpacing="8">
 
-                        <StackPanel
-                            x:Name="AlertCheckBoxPanel"
-                            Spacing="6" />
+                            <Button
+                                Grid.Column="0"
+                                Classes="twain-command-button"
+                                Content="Select all"
+                                Click="SelectAllAlerts_Click" />
 
-                    </ScrollViewer>
+                            <Button
+                                Grid.Column="1"
+                                Classes="twain-command-button"
+                                Content="Deselect all"
+                                Click="DeselectAllAlerts_Click" />
 
-                </Grid>
+                            <TextBlock
+                                Grid.Column="2"
+                                x:Name="AlertSelectionCountText"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center" />
+
+                        </Grid>
+
+                        <ScrollViewer
+                            Grid.Row="2"
+                            VerticalScrollBarVisibility="Auto">
+
+                            <StackPanel
+                                x:Name="AlertCheckBoxPanel"
+                                Spacing="6" />
+
+                        </ScrollViewer>
+
+                    </Grid>
                 </Border>
             </TabItem>
 
