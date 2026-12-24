@@ -6,7 +6,7 @@
     xmlns:vm="using:Twain.UI.FindReplace"
     x:DataType="vm:FindReplaceViewModel"
     Title="Find and Replace"
-    Width="1000"
+    Width="1400"
     Height="650"
     MinWidth="800"
     MinHeight="500"
@@ -76,120 +76,62 @@
             CanUserResizeColumns="True"
             CanUserSortColumns="False"
             GridLinesVisibility="All"
-            IsReadOnly="False">
-
-            <DataGrid.ContextMenu>
-                <ContextMenu>
-
-                    <MenuItem Header="Enabled">
-                        <MenuItem
-                            Header="Enable all"
-                            Command="{Binding EnableAllCommand}" />
-                        <MenuItem
-                            Header="Disable all"
-                            Command="{Binding DisableAllCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="Regular expressions">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllRegexCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllRegexCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="Case sensitive">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllCaseSensitiveCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllCaseSensitiveCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="Multiline">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllMultilineCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllMultilineCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="Singleline">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllSinglelineCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllSinglelineCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="Minor">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllMinorCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllMinorCommand}" />
-                    </MenuItem>
-
-                    <MenuItem Header="After processing">
-                        <MenuItem
-                            Header="Check all"
-                            Command="{Binding CheckAllAfterCommand}" />
-                        <MenuItem
-                            Header="Uncheck all"
-                            Command="{Binding UncheckAllAfterCommand}" />
-                    </MenuItem>
-
-                </ContextMenu>
-            </DataGrid.ContextMenu>
+            IsReadOnly="False"
+            HorizontalScrollBarVisibility="Auto">
 
             <DataGrid.Columns>
 
                 <DataGridTextColumn
                     Header="Find"
-                    Width="*"
+                    Width="5*"
+                    MinWidth="200"
                     Binding="{ReflectionBinding Find, Mode=TwoWay}" />
 
                 <DataGridTextColumn
                     Header="Replace"
-                    Width="*"
+                    Width="5*"
+                    MinWidth="200"
                     Binding="{ReflectionBinding Replace, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Enabled"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding Enabled, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Regex"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding IsRegex, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Case sensitive"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding CaseSensitive, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Multiline"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding Multiline, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Singleline"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding Singleline, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="Minor"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding Minor, Mode=TwoWay}" />
 
                 <DataGridCheckBoxColumn
                     Header="After"
+                    Width="SizeToHeader"
                     Binding="{ReflectionBinding BeforeOrAfter, Mode=TwoWay}" />
 
                 <DataGridTextColumn
                     Header="Comment"
-                    Width="200"
+                    Width="2*"
+                    MinWidth="150"
                     Binding="{ReflectionBinding Comment, Mode=TwoWay}" />
 
             </DataGrid.Columns>
