@@ -189,6 +189,54 @@ public sealed class JsonProfileMetadataStore
     }
 
     /// <summary>
+    /// Creates a read-only preview of the profiles and
+    /// credential availability in a recoverable backup.
+    /// </summary>
+    /// <remarks>
+    /// The preview represents the storage state at the
+    /// time of inspection. Restoration must independently
+    /// revalidate the backup before making changes.
+    /// </remarks>
+    public ProfileStorageRecoveryPreview PreviewRecovery(
+        ICredentialStore credentialStore)
+    {
+        ArgumentNullException.ThrowIfNull(
+            credentialStore);
+
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            ProfileStorageHealth health = new(
+                InspectFile(_filePath),
+                InspectFile(_backupFilePath));
+
+            if (!health.CanRecoverFromBackup)
+            {
+                throw new InvalidOperationException(
+                    "Profile storage cannot be restored from " +
+                    "the available backup.");
+            }
+
+            ProfileStorageDocument document =
+                ReadDocument(_backupFilePath);
+
+            ProfileCredentialInspector inspector =
+                new(credentialStore);
+
+            IReadOnlyList<ProfileCredentialAssessment>
+                assessments = inspector.InspectAll(document);
+
+            return new ProfileStorageRecoveryPreview(
+                health,
+                assessments,
+                document.LastUsedProfileID,
+                document.HighestAllocatedProfileID);
+        }
+    }
+
+    /// <summary>
     /// Generates a unique path for preserving a damaged
     /// primary profile metadata file.
     /// </summary>
