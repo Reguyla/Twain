@@ -48,4 +48,14 @@ public sealed record ProfileStorageHealth(
     public bool HasAccessProblem =>
         PrimaryStatus == ProfileStorageFileStatus.Inaccessible ||
         BackupStatus == ProfileStorageFileStatus.Inaccessible;
+
+    /// <summary>
+    /// Indicates whether either storage file uses an
+    /// unsupported schema version.
+    /// </summary>
+    public bool HasUnsupportedSchema =>
+        PrimaryStatus ==
+            ProfileStorageFileStatus.UnsupportedSchema ||
+        BackupStatus ==
+            ProfileStorageFileStatus.UnsupportedSchema;
 }

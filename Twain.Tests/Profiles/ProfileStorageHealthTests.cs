@@ -135,4 +135,89 @@ public sealed class ProfileStorageHealthTests
             Assert.That(health.RequiresAttention, Is.False);
         });
     }
+
+    [Test]
+    public void PrimaryUnsupportedSchema_ValidBackup_CannotRecover()
+    {
+        ProfileStorageHealth health = new(
+            ProfileStorageFileStatus.UnsupportedSchema,
+            ProfileStorageFileStatus.Valid);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.HasUnsupportedSchema,
+                Is.True);
+
+            Assert.That(
+                health.CanRecoverFromBackup,
+                Is.False);
+
+            Assert.That(
+                health.RequiresAttention,
+                Is.True);
+
+            Assert.That(
+                health.IsPrimaryValid,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void PrimaryInvalid_BackupUnsupportedSchema_CannotRecover()
+    {
+        ProfileStorageHealth health = new(
+            ProfileStorageFileStatus.Invalid,
+            ProfileStorageFileStatus.UnsupportedSchema);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.HasUnsupportedSchema,
+                Is.True);
+
+            Assert.That(
+                health.CanRecoverFromBackup,
+                Is.False);
+
+            Assert.That(
+                health.RequiresAttention,
+                Is.True);
+        });
+    }
+
+    [Test]
+    public void PrimaryValid_BackupUnsupportedSchema_IsDetected()
+    {
+        ProfileStorageHealth health = new(
+            ProfileStorageFileStatus.Valid,
+            ProfileStorageFileStatus.UnsupportedSchema);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.HasUnsupportedSchema,
+                Is.True);
+
+            Assert.That(
+                health.IsPrimaryValid,
+                Is.True);
+
+            Assert.That(
+                health.CanRecoverFromBackup,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void BothFilesValid_HasNoUnsupportedSchema()
+    {
+        ProfileStorageHealth health = new(
+            ProfileStorageFileStatus.Valid,
+            ProfileStorageFileStatus.Valid);
+
+        Assert.That(
+            health.HasUnsupportedSchema,
+            Is.False);
+    }
 }

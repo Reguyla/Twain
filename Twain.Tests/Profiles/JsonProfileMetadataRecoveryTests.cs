@@ -368,4 +368,164 @@ public sealed class JsonProfileMetadataRecoveryTests
 
         return document;
     }
+
+    [TestCase("""{"Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":0,"Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":-1,"Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":"1","Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":null,"Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":1.5,"Profiles":[]}""")]
+    [TestCase("""{"SchemaVersion":{},"Profiles":[]}""")]
+    [TestCase("""[]""")]
+    [TestCase("""null""")]
+    public void InspectStorage_InvalidSchemaMetadata_ReturnsInvalid(
+    string json)
+    {
+        File.WriteAllText(
+            _filePath,
+            json);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.That(
+            health.PrimaryStatus,
+            Is.EqualTo(
+                ProfileStorageFileStatus.Invalid));
+    }
+
+    [Test]
+    public void RestoreFromBackup_UnsupportedPrimary_PreservesBothFiles()
+    {
+        CreateBackup();
+
+        const string futureMetadata =
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """;
+
+        File.WriteAllText(
+            _filePath,
+            futureMetadata);
+
+        string backupBefore =
+            File.ReadAllText(_backupFilePath);
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.RestoreFromBackup());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(futureMetadata));
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(backupBefore));
+
+            Assert.That(
+                Directory.GetFiles(
+                    _directory,
+                    "*.corrupt-*"),
+                Is.Empty);
+        });
+    }
+
+    [Test]
+    public void RestoreFromBackup_UnsupportedBackup_PreservesBothFiles()
+    {
+        const string damagedPrimary =
+            "{invalid primary";
+
+        const string futureBackup =
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """;
+
+        File.WriteAllText(
+            _filePath,
+            damagedPrimary);
+
+        File.WriteAllText(
+            _backupFilePath,
+            futureBackup);
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.RestoreFromBackup());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(damagedPrimary));
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(futureBackup));
+        });
+    }
+
+
+    [Test]
+    public void InspectStorage_UnsupportedSchema_ReturnsUnsupportedSchema()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.PrimaryStatus,
+                Is.EqualTo(
+                    ProfileStorageFileStatus.UnsupportedSchema));
+
+            Assert.That(
+                health.HasUnsupportedSchema,
+                Is.True);
+
+            Assert.That(
+                health.CanRecoverFromBackup,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_FutureSchemaWithDifferentStructure_IsDetected()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": {
+                "Accounts": [],
+                "Sites": []
+            }
+        }
+        """);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.That(
+            health.PrimaryStatus,
+            Is.EqualTo(
+                ProfileStorageFileStatus.UnsupportedSchema));
+    }
 }

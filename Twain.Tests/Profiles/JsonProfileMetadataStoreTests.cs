@@ -946,4 +946,38 @@ public sealed class JsonProfileMetadataStoreTests
                 Is.EqualTo(backupBefore));
         });
     }
+
+    [Test]
+    public void InspectStorage_UnsupportedBackupSchema_IsDetected()
+    {
+        _store.Save(CreateDocument());
+
+        File.WriteAllText(
+            _filePath + ".bak",
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.IsPrimaryValid,
+                Is.True);
+
+            Assert.That(
+                health.BackupStatus,
+                Is.EqualTo(
+                    ProfileStorageFileStatus.UnsupportedSchema));
+
+            Assert.That(
+                health.HasUnsupportedSchema,
+                Is.True);
+        });
+    }
 }

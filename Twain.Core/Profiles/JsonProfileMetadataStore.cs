@@ -201,14 +201,59 @@ public sealed class JsonProfileMetadataStore
 
     /// <summary>
     /// Determines whether a profile metadata file exists,
-    /// is accessible, and contains valid metadata.
+    /// is accessible, uses a supported schema, and contains
+    /// valid metadata.
     /// </summary>
     private static ProfileStorageFileStatus InspectFile(
         string filePath)
     {
         try
         {
-            ReadDocument(filePath);
+            using FileStream stream =
+                File.OpenRead(filePath);
+
+            using JsonDocument json =
+                JsonDocument.Parse(stream);
+
+            if (json.RootElement.ValueKind !=
+                JsonValueKind.Object)
+            {
+                return ProfileStorageFileStatus.Invalid;
+            }
+
+            if (!json.RootElement.TryGetProperty(
+                    nameof(ProfileStorageDocument.SchemaVersion),
+                    out JsonElement schemaElement))
+            {
+                return ProfileStorageFileStatus.Invalid;
+            }
+
+            if (schemaElement.ValueKind !=
+                    JsonValueKind.Number ||
+                !schemaElement.TryGetInt32(
+                    out int schemaVersion) ||
+                schemaVersion <= 0)
+            {
+                return ProfileStorageFileStatus.Invalid;
+            }
+
+            if (schemaVersion !=
+                ProfileStorageDocument.CurrentSchemaVersion)
+            {
+                return ProfileStorageFileStatus.UnsupportedSchema;
+            }
+
+            ProfileStorageDocument? document =
+                json.RootElement
+                    .Deserialize<ProfileStorageDocument>(
+                        SerializerOptions);
+
+            if (document is null)
+            {
+                return ProfileStorageFileStatus.Invalid;
+            }
+
+            ValidateDocument(document);
 
             return ProfileStorageFileStatus.Valid;
         }

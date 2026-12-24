@@ -23,5 +23,11 @@ public enum ProfileStorageFileStatus
     /// <summary>
     /// The storage file could not be accessed.
     /// </summary>
-    Inaccessible
+    Inaccessible,
+
+    /// <summary>
+    /// The storage file uses a schema version that this
+    /// version of Twain does not support.
+    /// </summary>
+    UnsupportedSchema
 }
