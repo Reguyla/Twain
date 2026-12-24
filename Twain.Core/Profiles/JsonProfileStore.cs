@@ -395,13 +395,121 @@ public sealed class JsonProfileStore : IProfileStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Retained for compatibility with existing profile consumers.
+    /// The persistent document stores the numeric profile identifier
+    /// rather than the username.
+    /// </remarks>
     public string LastUsedAccount
     {
-        get => throw new NotSupportedException(
-            "Last-used account retrieval is not yet implemented.");
+        get
+        {
+            lock (_syncRoot)
+            {
+                ProfileStorageDocument document =
+                    _metadataStore.Load();
 
-        set => throw new NotSupportedException(
-            "Last-used account persistence is not yet implemented.");
+                if (document.LastUsedProfileID is not int id)
+                    return string.Empty;
+
+                return FindMetadata(document, id)?.Username
+                    ?? string.Empty;
+            }
+        }
+
+        set
+        {
+            lock (_syncRoot)
+            {
+                ProfileStorageDocument document =
+                    _metadataStore.Load();
+
+                int? profileId = null;
+
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    ProfileMetadata? metadata =
+                        document.Profiles.FirstOrDefault(
+                            profile => string.Equals(
+                                profile.Username,
+                                value,
+                                StringComparison.Ordinal));
+
+                    profileId = metadata?.ID;
+                }
+
+                SaveLastUsedProfileID(
+                    document,
+                    profileId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the identifier of the last-used profile.
+    /// </summary>
+    /// <returns>
+    /// The last-used profile identifier, or
+    /// <see langword="null"/> if no profile is recorded.
+    /// </returns>
+    public int? GetLastUsedProfileID()
+    {
+        lock (_syncRoot)
+        {
+            return _metadataStore.Load().LastUsedProfileID;
+        }
+    }
+
+    /// <summary>
+    /// Sets the identifier of the last-used profile.
+    /// </summary>
+    /// <param name="id">
+    /// The profile identifier, or <see langword="null"/>
+    /// to clear the last-used profile reference.
+    /// </param>
+    public void SetLastUsedProfileID(int? id)
+    {
+        if (id.HasValue && id.Value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(id));
+        }
+
+        lock (_syncRoot)
+        {
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            if (id.HasValue &&
+                FindMetadata(document, id.Value) is null)
+            {
+                throw new InvalidOperationException(
+                    $"Profile {id.Value} does not exist.");
+            }
+
+            SaveLastUsedProfileID(
+                document,
+                id);
+        }
+    }
+
+    /// <summary>
+    /// Persists a changed last-used profile reference.
+    /// </summary>
+    /// <remarks>
+    /// Unchanged references do not require rewriting
+    /// the profile metadata document.
+    /// </remarks>
+    private void SaveLastUsedProfileID(
+        ProfileStorageDocument document,
+        int? id)
+    {
+        if (document.LastUsedProfileID == id)
+            return;
+
+        document.LastUsedProfileID = id;
+
+        _metadataStore.Save(document);
     }
 
     /// <summary>

@@ -1410,5 +1410,347 @@ public sealed class JsonProfileStoreTests
         });
     }
 
+    [Test]
+    public void GetLastUsedProfileID_NoProfiles_ReturnsNull()
+    {
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.Null);
+    }
+
+    [Test]
+    public void GetLastUsedProfileID_NoSelection_ReturnsNull()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.Null);
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_ExistingProfile_PersistsReference()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetLastUsedProfileID(),
+                Is.EqualTo(profile.ID));
+
+            Assert.That(
+                _metadataStore.Load().LastUsedProfileID,
+                Is.EqualTo(profile.ID));
+        });
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_NewStoreInstance_PreservesReference()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        JsonProfileMetadataStore newMetadataStore = new(
+            _filePath,
+            _filePath + ".bak");
+
+        JsonProfileStore newStore = new(
+            newMetadataStore,
+            _credentialStore);
+
+        Assert.That(
+            newStore.GetLastUsedProfileID(),
+            Is.EqualTo(profile.ID));
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_Null_ClearsReference()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        _store.SetLastUsedProfileID(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetLastUsedProfileID(),
+                Is.Null);
+
+            Assert.That(
+                _store.LastUsedAccount,
+                Is.Empty);
+        });
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    public void SetLastUsedProfileID_InvalidID_Throws(int id)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _store.SetLastUsedProfileID(id));
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_UnknownProfile_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => _store.SetLastUsedProfileID(99));
+
+        Assert.That(
+            File.Exists(_filePath),
+            Is.False);
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_UnknownProfile_PreservesExistingReference()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.SetLastUsedProfileID(99));
+
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.EqualTo(profile.ID));
+    }
+
+    [Test]
+    public void LastUsedAccount_NoSelection_ReturnsEmptyString()
+    {
+        Assert.That(
+            _store.LastUsedAccount,
+            Is.Empty);
+    }
+
+    [Test]
+    public void LastUsedAccount_SetUsername_PersistsProfileID()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.LastUsedAccount = "ExampleUser";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetLastUsedProfileID(),
+                Is.EqualTo(profile.ID));
+
+            Assert.That(
+                _store.LastUsedAccount,
+                Is.EqualTo("ExampleUser"));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("UnknownUser")]
+    public void LastUsedAccount_UnmatchedUsername_ClearsReference(
+        string username)
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        _store.LastUsedAccount = username;
+
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.Null);
+    }
+
+    [Test]
+    public void LastUsedAccount_UsernameMatching_IsCaseSensitive()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.LastUsedAccount = "exampleuser";
+
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.Null);
+    }
+
+    [Test]
+    public void LastUsedAccount_DuplicateUsernames_SelectsFirstMatch()
+    {
+        Profile first = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        Profile second = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        _store.LastUsedAccount = "ExampleUser";
+
+        Assert.That(
+            _store.GetLastUsedProfileID(),
+            Is.EqualTo(first.ID));
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_DuplicateUsernames_SelectsExactProfile()
+    {
+        Profile first = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        Profile second = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        _store.SetLastUsedProfileID(second.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetLastUsedProfileID(),
+                Is.EqualTo(second.ID));
+
+            Assert.That(
+                _store.LastUsedAccount,
+                Is.EqualTo("ExampleUser"));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_RenamedProfile_PreservesLastUsedReference()
+    {
+        Profile profile = new()
+        {
+            Username = "OriginalUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        profile.Username = "UpdatedUser";
+
+        _store.SaveProfile(profile);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetLastUsedProfileID(),
+                Is.EqualTo(profile.ID));
+
+            Assert.That(
+                _store.LastUsedAccount,
+                Is.EqualTo("UpdatedUser"));
+        });
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_UnchangedReference_DoesNotRotateBackup()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        string originalBackup =
+            File.ReadAllText(_filePath + ".bak");
+
+        _store.SetLastUsedProfileID(profile.ID);
+
+        Assert.That(
+            File.ReadAllText(_filePath + ".bak"),
+            Is.EqualTo(originalBackup));
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_NullWithoutProfiles_DoesNotCreateFile()
+    {
+        _store.SetLastUsedProfileID(null);
+
+        Assert.That(
+            File.Exists(_filePath),
+            Is.False);
+    }
+
+    [Test]
+    public void SetLastUsedProfileID_UnavailableCredentialStore_Succeeds()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        JsonProfileStore store = new(
+            _metadataStore,
+            new UnavailableCredentialStore());
+
+        store.SetLastUsedProfileID(profile.ID);
+
+        Assert.That(
+            store.GetLastUsedProfileID(),
+            Is.EqualTo(profile.ID));
+    }
+
 
 }
