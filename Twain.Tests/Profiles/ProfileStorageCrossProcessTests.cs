@@ -27,6 +27,11 @@ public sealed class ProfileStorageCrossProcessTests
     "ProfileStorageCrossProcessTests." +
     "ProfileRevisionWorker";
 
+    private const string InterruptedWorkerTestName =
+    "Twain.Tests.Profiles." +
+    "ProfileStorageCrossProcessTests." +
+    "InterruptedStorageWorker";
+
     [Test]
     public void Acquire_SeparateProcess_WaitsForRelease()
     {
@@ -725,5 +730,158 @@ public sealed class ProfileStorageCrossProcessTests
         File.WriteAllText(
             rejectedFile,
             string.Empty);
+    }
+
+    [Test]
+    public void Acquire_InterruptedProcess_DetectsAbandonedMutex()
+    {
+        if (!string.IsNullOrEmpty(
+                Environment.GetEnvironmentVariable(
+                    WorkerEnvironmentVariable)))
+        {
+            Assert.Ignore(
+                "Not executed inside a worker process.");
+        }
+
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "TwainProfileStorageCrossProcessTests",
+            Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(directory);
+
+        string acquiredFile = Path.Combine(
+            directory,
+            "worker-acquired");
+
+        Process? worker = null;
+
+        try
+        {
+            // Initialize the parent's mutex handle before
+            // starting the worker. This keeps the named
+            // mutex alive after the worker terminates.
+            using (ProfileStorageSynchronization.Acquire())
+            {
+            }
+
+            worker = StartWorker(
+                directory,
+                InterruptedWorkerTestName);
+
+            Assert.That(
+                WaitForFile(
+                    acquiredFile,
+                    worker,
+                    TimeSpan.FromSeconds(30)),
+                Is.True,
+                "The worker did not acquire the storage mutex.");
+
+            // Terminate the worker without allowing it
+            // to release the mutex normally.
+            worker.Kill(entireProcessTree: true);
+
+            Assert.That(
+                worker.WaitForExit(30000),
+                Is.True,
+                "The interrupted worker did not exit.");
+
+            InvalidOperationException? exception =
+                Assert.Throws<InvalidOperationException>(
+                    () =>
+                    {
+                        using IDisposable storageLock =
+                            ProfileStorageSynchronization.Acquire();
+                    });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    exception!.InnerException,
+                    Is.TypeOf<AbandonedMutexException>());
+
+                Assert.That(
+                    exception.Message,
+                    Does.Contain(
+                        "profile storage operation was interrupted"));
+            });
+
+            // Confirm that detecting the abandoned mutex
+            // does not leave the synchronization mechanism
+            // permanently locked.
+            Assert.DoesNotThrow(() =>
+            {
+                using IDisposable storageLock =
+                    ProfileStorageSynchronization.Acquire();
+            });
+        }
+        finally
+        {
+            try
+            {
+                if (worker is not null)
+                {
+                    try
+                    {
+                        if (!worker.HasExited)
+                        {
+                            worker.Kill(
+                                entireProcessTree: true);
+
+                            worker.WaitForExit(5000);
+                        }
+                    }
+                    finally
+                    {
+                        worker.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(
+                        directory,
+                        recursive: true);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void InterruptedStorageWorker()
+    {
+        string? directory =
+            Environment.GetEnvironmentVariable(
+                WorkerEnvironmentVariable);
+
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            Assert.Ignore(
+                "This test is executed by a separate " +
+                "profile storage integration test process.");
+
+            return;
+        }
+
+        string acquiredFile = Path.Combine(
+            directory,
+            "worker-acquired");
+
+        using IDisposable storageLock =
+            ProfileStorageSynchronization.Acquire();
+
+        File.WriteAllText(
+            acquiredFile,
+            string.Empty);
+
+        // Keep ownership of the mutex until the parent
+        // process forcibly terminates this worker.
+        Thread.Sleep(TimeSpan.FromSeconds(60));
+
+        Assert.Fail(
+            "The parent process did not terminate " +
+            "the interrupted storage worker.");
     }
 }
