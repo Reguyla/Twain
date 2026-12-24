@@ -551,6 +551,11 @@ public sealed class JsonProfileStore : IProfileStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Retained for compatibility with existing profile consumers.
+    /// Identity-aware password updates should be preferred when
+    /// a loaded profile is available.
+    /// </remarks>
     public void SetPassword(
         int id,
         string password)
@@ -571,32 +576,136 @@ public sealed class JsonProfileStore : IProfileStore
                 ?? throw new InvalidOperationException(
                     $"Profile {id} does not exist.");
 
-            if (metadata.RequiresCredentialVerification)
-            {
-                throw new InvalidOperationException(
-                    "The recovered profile requires explicit " +
-                    "credential replacement.");
-            }
+            ValidateCredentialUpdateAvailability(metadata);
 
-            if (!_credentialStore.IsAvailable)
-            {
-                throw new PlatformNotSupportedException(
-                    "Secure credential storage is unavailable " +
-                    "on the current system.");
-            }
-
-            if (password.Length == 0)
-            {
-                _credentialStore.DeletePassword(
-                    metadata.CredentialID);
-
-                return;
-            }
-
-            _credentialStore.SetPassword(
-                metadata.CredentialID,
+            SetProfileCredential(
+                metadata,
                 password);
         }
+    }
+
+    /// <summary>
+    /// Updates or removes the saved password associated
+    /// with a previously loaded profile.
+    /// </summary>
+    /// <remarks>
+    /// Validates the permanent profile identity, metadata
+    /// revision and existing credential state before
+    /// modifying secure credential storage.
+    /// </remarks>
+    public void SetPassword(
+        Profile profile,
+        string password)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            profile.ID);
+
+        ArgumentNullException.ThrowIfNull(password);
+
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata metadata =
+                FindMetadata(document, profile.ID)
+                ?? throw new InvalidOperationException(
+                    $"Profile {profile.ID} does not exist.");
+
+            ValidateProfileIdentity(
+                profile,
+                metadata);
+
+            ValidateProfileRevision(
+                profile,
+                metadata);
+
+            ValidateCredentialUpdateAvailability(metadata);
+
+            if (!string.Equals(
+                    profile.Username,
+                    metadata.Username,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "The profile username has changed. " +
+                    "Reload the profile before updating " +
+                    "its saved password.");
+            }
+
+            string? currentPassword =
+                _credentialStore.GetPassword(
+                    metadata.CredentialID);
+
+            ValidateCredentialRevision(
+                profile,
+                currentPassword);
+
+            SetProfileCredential(
+                metadata,
+                password);
+
+            // Update the application-facing profile only
+            // after successful credential persistence.
+            profile.Password = password;
+
+            profile.OriginalSavedPassword =
+                password.Length == 0
+                    ? null
+                    : password;
+        }
+    }
+
+    /// <summary>
+    /// Verifies that an ordinary credential update is
+    /// permitted for the specified profile.
+    /// </summary>
+    private void ValidateCredentialUpdateAvailability(
+        ProfileMetadata metadata)
+    {
+        if (metadata.RequiresCredentialVerification)
+        {
+            throw new InvalidOperationException(
+                "The recovered profile requires explicit " +
+                "credential replacement.");
+        }
+
+        if (!_credentialStore.IsAvailable)
+        {
+            throw new PlatformNotSupportedException(
+                "Secure credential storage is unavailable " +
+                "on the current system.");
+        }
+    }
+
+    /// <summary>
+    /// Updates or removes the credential associated with
+    /// the specified profile metadata.
+    /// </summary>
+    /// <remarks>
+    /// The caller must hold the profile storage lock
+    /// and complete the required validation.
+    /// </remarks>
+    private void SetProfileCredential(
+        ProfileMetadata metadata,
+        string password)
+    {
+        if (password.Length == 0)
+        {
+            _credentialStore.DeletePassword(
+                metadata.CredentialID);
+
+            return;
+        }
+
+        _credentialStore.SetPassword(
+            metadata.CredentialID,
+            password);
     }
 
     /// <summary>
