@@ -26,6 +26,11 @@ public partial class FindReplaceViewModel : ObservableObject
     public ObservableCollection<FindReplaceRowViewModel> Rows { get; } = [];
 
     /// <summary>
+    /// Gets whether any find and replace rules exist.
+    /// </summary>
+    public bool HasRules => Rows.Count > 0;
+
+    /// <summary>
     /// Gets or sets the currently selected find and replace rule.
     /// </summary>
     [ObservableProperty]
@@ -370,6 +375,8 @@ public partial class FindReplaceViewModel : ObservableObject
         MoveRuleToTopCommand.NotifyCanExecuteChanged();
         MoveRuleToBottomCommand.NotifyCanExecuteChanged();
         ClearRulesCommand.NotifyCanExecuteChanged();
+
+        OnPropertyChanged(nameof(HasRules));
     }
 
     [RelayCommand]

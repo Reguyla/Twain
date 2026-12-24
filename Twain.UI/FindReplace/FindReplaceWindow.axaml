@@ -185,8 +185,9 @@
 
                 <Button
                     Classes="twain-command-button"
-                    Command="{Binding ClearRulesCommand}"
-                    Content="Clear all" />
+                    IsEnabled="{Binding HasRules}"
+                    Content="Clear all"
+                    Click="ClearAllButton_Click" />
 
             </WrapPanel>
 

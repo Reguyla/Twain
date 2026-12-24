@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Twain.UI.Controls;
 
 namespace Twain.UI.FindReplace;
 
@@ -60,5 +61,43 @@ public partial class FindReplaceWindow : Window
         RoutedEventArgs e)
     {
         Close(false);
+    }
+
+    /// <summary>
+    /// Requests confirmation before clearing all find and
+    /// replace rules.
+    /// </summary>
+    private async void ClearAllButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is not FindReplaceViewModel viewModel ||
+            !viewModel.ClearRulesCommand.CanExecute(null))
+        {
+            return;
+        }
+
+        int ruleCount = viewModel.Rows.Count;
+
+        string ruleDescription = ruleCount == 1
+            ? "1 Find and Replace rule"
+            : $"{ruleCount} Find and Replace rules";
+
+        MessageDialogWindow dialog = new(
+            $"This will remove {ruleDescription} from the " +
+            "current configuration.\n\n" +
+            "Are you sure you want to continue?",
+            "Clear all rules",
+            true,
+            "Clear all",
+            "Cancel");
+
+        bool? confirmed = await dialog.ShowDialog<bool?>(this);
+
+        if (confirmed == true &&
+            viewModel.ClearRulesCommand.CanExecute(null))
+        {
+            viewModel.ClearRulesCommand.Execute(null);
+        }
     }
 }

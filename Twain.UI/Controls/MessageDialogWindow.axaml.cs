@@ -20,21 +20,46 @@ public partial class MessageDialogWindow : Avalonia.Controls.Window
     }
 
     /// <summary>
-    /// Initializes a new message dialog.
+    /// Initializes a new message or confirmation dialog.
     /// </summary>
     public MessageDialogWindow(
         string message,
         string title,
-        bool showYesNo)
+        bool showYesNo,
+        string confirmButtonText = "Yes",
+        string cancelButtonText = "No")
     {
         InitializeComponent();
 
         MessageTextBlock.Text = message;
         Title = title;
 
+        YesButton.Content = confirmButtonText;
+        NoButton.Content = cancelButtonText;
+
         YesButton.IsVisible = showYesNo;
         NoButton.IsVisible = showYesNo;
         OkButton.IsVisible = !showYesNo;
+
+        YesButton.IsDefault = false;
+
+        NoButton.IsDefault = showYesNo;
+        NoButton.IsCancel = showYesNo;
+
+        OkButton.IsDefault = !showYesNo;
+        OkButton.IsCancel = !showYesNo;
+
+        Opened += (_, _) =>
+        {
+            if (showYesNo)
+            {
+                NoButton.Focus();
+            }
+            else
+            {
+                OkButton.Focus();
+            }
+        };
     }
 
     /// <summary>

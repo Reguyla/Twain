@@ -11,6 +11,7 @@
     Width="440"
     SizeToContent="Height"
     CanResize="False"
+    ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner"
     Background="{DynamicResource TwainApplicationBackgroundBrush}"
     Foreground="{DynamicResource TwainTextPrimaryBrush}">
