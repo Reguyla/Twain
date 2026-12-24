@@ -22,6 +22,11 @@ public sealed class ProfileStorageCrossProcessTests
     "ProfileStorageCrossProcessTests." +
     "ProfileCreationWorker";
 
+    private const string RevisionWorkerTestName =
+    "Twain.Tests.Profiles." +
+    "ProfileStorageCrossProcessTests." +
+    "ProfileRevisionWorker";
+
     [Test]
     public void Acquire_SeparateProcess_WaitsForRelease()
     {
@@ -458,5 +463,267 @@ public sealed class ProfileStorageCrossProcessTests
         }
 
         return File.Exists(filePath);
+    }
+
+    [Test]
+    public void SaveProfile_SeparateProcesses_RejectsStaleRevision()
+    {
+        if (!string.IsNullOrEmpty(
+                Environment.GetEnvironmentVariable(
+                    WorkerEnvironmentVariable)))
+        {
+            Assert.Ignore(
+                "Not executed inside a worker process.");
+        }
+
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "TwainProfileStorageCrossProcessTests",
+            Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(directory);
+
+        string filePath = Path.Combine(
+            directory,
+            "profiles.json");
+
+        string readyFile = Path.Combine(
+            directory,
+            "worker-ready");
+
+        string continueFile = Path.Combine(
+            directory,
+            "continue-update");
+
+        string rejectedFile = Path.Combine(
+            directory,
+            "stale-update-rejected");
+
+        Process? worker = null;
+
+        try
+        {
+            JsonProfileMetadataStore metadataStore = new(
+                filePath,
+                filePath + ".bak");
+
+            JsonProfileStore store = new(
+                metadataStore,
+                new UnavailableCredentialStore());
+
+            Profile profile = new()
+            {
+                Username = "ExampleUser",
+                Notes = "Original notes"
+            };
+
+            store.SaveProfile(profile);
+
+            Guid originalRevision =
+                metadataStore.Load()
+                    .Profiles.Single().RevisionID;
+
+            worker = StartWorker(
+                directory,
+                RevisionWorkerTestName);
+
+            // The worker loads the original profile before
+            // signalling that it is ready.
+            Assert.That(
+                WaitForFile(
+                    readyFile,
+                    worker,
+                    TimeSpan.FromSeconds(30)),
+                Is.True,
+                "The profile revision worker did not start.");
+
+            // Update the profile after the worker has loaded
+            // its original revision.
+            profile.Notes = "Parent updated notes";
+
+            store.SaveProfile(profile);
+
+            Guid updatedRevision =
+                metadataStore.Load()
+                    .Profiles.Single().RevisionID;
+
+            Assert.That(
+                updatedRevision,
+                Is.Not.EqualTo(originalRevision));
+
+            string expectedJson =
+                File.ReadAllText(filePath);
+
+            // Allow the worker to attempt its stale update.
+            File.WriteAllText(
+                continueFile,
+                string.Empty);
+
+            Assert.That(
+                WaitForFile(
+                    rejectedFile,
+                    worker,
+                    TimeSpan.FromSeconds(30)),
+                Is.True,
+                "The stale profile update was not rejected.");
+
+            Assert.That(
+                worker.WaitForExit(30000),
+                Is.True,
+                "The profile revision worker did not exit.");
+
+            Assert.That(
+                worker.ExitCode,
+                Is.Zero,
+                "The profile revision worker failed.");
+
+            Profile? storedProfile =
+                store.GetProfile(profile.ID);
+
+            ProfileStorageDocument document =
+                metadataStore.Load();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    storedProfile?.Notes,
+                    Is.EqualTo("Parent updated notes"));
+
+                Assert.That(
+                    document.Profiles,
+                    Has.Count.EqualTo(1));
+
+                Assert.That(
+                    document.Profiles.Single().RevisionID,
+                    Is.EqualTo(updatedRevision));
+
+                Assert.That(
+                    File.ReadAllText(filePath),
+                    Is.EqualTo(expectedJson));
+            });
+        }
+        finally
+        {
+            try
+            {
+                if (worker is not null)
+                {
+                    try
+                    {
+                        if (!worker.HasExited)
+                        {
+                            worker.Kill(
+                                entireProcessTree: true);
+
+                            worker.WaitForExit(5000);
+                        }
+                    }
+                    finally
+                    {
+                        worker.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(
+                        directory,
+                        recursive: true);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void ProfileRevisionWorker()
+    {
+        string? directory =
+            Environment.GetEnvironmentVariable(
+                WorkerEnvironmentVariable);
+
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            Assert.Ignore(
+                "This test is executed by a separate " +
+                "profile storage integration test process.");
+
+            return;
+        }
+
+        string filePath = Path.Combine(
+            directory,
+            "profiles.json");
+
+        string readyFile = Path.Combine(
+            directory,
+            "worker-ready");
+
+        string continueFile = Path.Combine(
+            directory,
+            "continue-update");
+
+        string rejectedFile = Path.Combine(
+            directory,
+            "stale-update-rejected");
+
+        JsonProfileMetadataStore metadataStore = new(
+            filePath,
+            filePath + ".bak");
+
+        JsonProfileStore store = new(
+            metadataStore,
+            new UnavailableCredentialStore());
+
+        Profile? profile =
+            store.GetProfile("ExampleUser");
+
+        Assert.That(
+            profile,
+            Is.Not.Null,
+            "The original profile could not be loaded.");
+
+        Assert.That(
+            profile!.Notes,
+            Is.EqualTo("Original notes"));
+
+        // Signal that the original revision has been loaded.
+        File.WriteAllText(
+            readyFile,
+            string.Empty);
+
+        Stopwatch stopwatch =
+            Stopwatch.StartNew();
+
+        while (!File.Exists(continueFile))
+        {
+            if (stopwatch.Elapsed >=
+                TimeSpan.FromSeconds(30))
+            {
+                Assert.Fail(
+                    "Timed out waiting for the parent " +
+                    "process to update the profile.");
+            }
+
+            Thread.Sleep(25);
+        }
+
+        profile.Notes = "Worker outdated notes";
+
+        InvalidOperationException? exception =
+            Assert.Throws<InvalidOperationException>(
+                () => store.SaveProfile(profile));
+
+        Assert.That(
+            exception!.Message,
+            Does.Contain(
+                "modified since it was loaded"));
+
+        // Signal that the expected revision validation
+        // exception was encountered.
+        File.WriteAllText(
+            rejectedFile,
+            string.Empty);
     }
 }
