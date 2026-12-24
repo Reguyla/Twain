@@ -495,4 +495,418 @@ public sealed class JsonProfileStoreTests
 
         _metadataStore.Save(document);
     }
+
+    [Test]
+    public void SaveProfile_NewProfile_AssignsIdentifier()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            DefaultSettings = "ExampleSettings.xml",
+            Notes = "Example notes"
+        };
+
+        _store.SaveProfile(profile);
+
+        Assert.That(
+            profile.ID,
+            Is.EqualTo(1));
+
+        Profile? loaded =
+            _store.GetProfile(profile.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                loaded?.Username,
+                Is.EqualTo(profile.Username));
+
+            Assert.That(
+                loaded?.DefaultSettings,
+                Is.EqualTo(profile.DefaultSettings));
+
+            Assert.That(
+                loaded?.Notes,
+                Is.EqualTo(profile.Notes));
+
+            Assert.That(
+                loaded?.HasSavedPassword,
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveProfile_MultipleNewProfiles_AssignsUniqueIdentifiers()
+    {
+        Profile first = new()
+        {
+            Username = "FirstUser"
+        };
+
+        Profile second = new()
+        {
+            Username = "SecondUser"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        ProfileStorageDocument document =
+            _metadataStore.Load();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.ID, Is.EqualTo(1));
+
+            Assert.That(second.ID, Is.EqualTo(2));
+
+            Assert.That(
+                document.HighestAllocatedProfileID,
+                Is.EqualTo(2));
+
+            Assert.That(
+                document.Profiles[0].CredentialID,
+                Is.Not.EqualTo(
+                    document.Profiles[1].CredentialID));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_NewProfileWithPassword_StoresSecureCredential()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        ProfileMetadata metadata =
+            _metadataStore.Load().Profiles.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                metadata.CredentialID,
+                Is.Not.EqualTo(Guid.Empty));
+
+            Assert.That(
+                _credentialStore.GetPassword(
+                    metadata.CredentialID),
+                Is.EqualTo("ExamplePassword"));
+
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.EqualTo("ExamplePassword"));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_PasswordIsNotWrittenToJson()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "UniqueSecretPassword123"
+        };
+
+        _store.SaveProfile(profile);
+
+        string json = File.ReadAllText(_filePath);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                json,
+                Does.Not.Contain(profile.Password));
+
+            Assert.That(
+                json,
+                Does.Not.Contain("\"Password\""));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_ExistingProfile_UpdatesMetadata()
+    {
+        Profile profile = new()
+        {
+            Username = "OriginalUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        int originalId = profile.ID;
+
+        Guid originalCredentialId =
+            _metadataStore.Load()
+                .Profiles.Single().CredentialID;
+
+        profile.Username = "UpdatedUser";
+        profile.DefaultSettings = "UpdatedSettings.xml";
+        profile.Notes = "Updated notes";
+
+        _store.SaveProfile(profile);
+
+        ProfileMetadata metadata =
+            _metadataStore.Load().Profiles.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                metadata.ID,
+                Is.EqualTo(originalId));
+
+            Assert.That(
+                metadata.CredentialID,
+                Is.EqualTo(originalCredentialId));
+
+            Assert.That(
+                metadata.Username,
+                Is.EqualTo("UpdatedUser"));
+
+            Assert.That(
+                metadata.DefaultSettings,
+                Is.EqualTo("UpdatedSettings.xml"));
+
+            Assert.That(
+                metadata.Notes,
+                Is.EqualTo("Updated notes"));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_ExistingProfile_UpdatesPassword()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        Guid originalCredentialId =
+            _metadataStore.Load()
+                .Profiles.Single().CredentialID;
+
+        profile.Password = "UpdatedPassword";
+
+        _store.SaveProfile(profile);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.EqualTo("UpdatedPassword"));
+
+            Assert.That(
+                _metadataStore.Load()
+                    .Profiles.Single().CredentialID,
+                Is.EqualTo(originalCredentialId));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_EmptyPassword_PreservesExistingCredential()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        profile.Password = string.Empty;
+        profile.Notes = "Updated notes";
+
+        _store.SaveProfile(profile);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.EqualTo("OriginalPassword"));
+
+            Assert.That(
+                _store.GetProfile(profile.ID)?.Notes,
+                Is.EqualTo("Updated notes"));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_DuplicateUsernames_KeepsCredentialsSeparate()
+    {
+        Profile first = new()
+        {
+            Username = "ExampleUser",
+            Password = "FirstPassword"
+        };
+
+        Profile second = new()
+        {
+            Username = "ExampleUser",
+            Password = "SecondPassword"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                first.ID,
+                Is.Not.EqualTo(second.ID));
+
+            Assert.That(
+                _store.GetPassword(first.ID),
+                Is.EqualTo("FirstPassword"));
+
+            Assert.That(
+                _store.GetPassword(second.ID),
+                Is.EqualTo("SecondPassword"));
+        });
+    }
+
+    [Test]
+    public void SaveProfile_NullProfile_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => _store.SaveProfile(null!));
+    }
+
+    [TestCase(-2)]
+    [TestCase(0)]
+    public void SaveProfile_InvalidID_Throws(int id)
+    {
+        Profile profile = new()
+        {
+            ID = id,
+            Username = "ExampleUser"
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _store.SaveProfile(profile));
+    }
+
+    [Test]
+    public void SaveProfile_UnknownExistingID_Throws()
+    {
+        Profile profile = new()
+        {
+            ID = 99,
+            Username = "ExampleUser"
+        };
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.SaveProfile(profile));
+
+        Assert.That(
+            File.Exists(_filePath),
+            Is.False);
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("   ")]
+    public void SaveProfile_InvalidUsername_Throws(
+        string username)
+    {
+        Profile profile = new()
+        {
+            Username = username
+        };
+
+        Assert.Throws<ArgumentException>(
+            () => _store.SaveProfile(profile));
+
+        Assert.That(
+            profile.ID,
+            Is.EqualTo(-1));
+    }
+
+    [Test]
+    public void SaveProfile_UnavailableCredentialStore_WithoutPassword_Succeeds()
+    {
+        JsonProfileStore store = new(
+            _metadataStore,
+            new UnavailableCredentialStore());
+
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        store.SaveProfile(profile);
+
+        Assert.That(
+            store.GetProfile(profile.ID)?.Username,
+            Is.EqualTo("ExampleUser"));
+    }
+
+    [Test]
+    public void SaveProfile_UnavailableCredentialStore_WithPassword_Throws()
+    {
+        JsonProfileStore store = new(
+            _metadataStore,
+            new UnavailableCredentialStore());
+
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        Assert.Throws<PlatformNotSupportedException>(
+            () => store.SaveProfile(profile));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                profile.ID,
+                Is.EqualTo(-1));
+
+            Assert.That(
+                File.Exists(_filePath),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void SaveProfile_InvalidExistingDocument_DoesNotOverwrite()
+    {
+        const string invalidJson =
+            """
+        {
+          "SchemaVersion": 999,
+          "Profiles": []
+        }
+        """;
+
+        File.WriteAllText(
+            _filePath,
+            invalidJson);
+
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.SaveProfile(profile));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                profile.ID,
+                Is.EqualTo(-1));
+
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(invalidJson));
+        });
+    }
 }

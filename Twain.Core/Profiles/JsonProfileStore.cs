@@ -129,9 +129,162 @@ public sealed class JsonProfileStore : IProfileStore
     }
 
     /// <inheritdoc />
-    public void SaveProfile(Profile profile) =>
-        throw new NotSupportedException(
-            "Profile persistence is not yet implemented.");
+    public void SaveProfile(Profile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        ValidateProfile(profile);
+
+        lock (_syncRoot)
+        {
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            bool isNewProfile = profile.ID == -1;
+
+            ProfileMetadata metadata;
+
+            if (isNewProfile)
+            {
+                int profileId =
+                    ProfileIdAllocator.Allocate(document);
+
+                metadata = ProfileMetadataFactory.Create(
+                    profileId,
+                    profile.Username,
+                    profile.DefaultSettings,
+                    profile.Notes);
+
+                document.Profiles.Add(metadata);
+            }
+            else
+            {
+                metadata = FindMetadata(document, profile.ID)
+                    ?? throw new InvalidOperationException(
+                        $"Profile {profile.ID} does not exist.");
+
+                metadata.Username = profile.Username;
+                metadata.DefaultSettings = profile.DefaultSettings;
+                metadata.Notes = profile.Notes;
+            }
+
+            SaveProfileDocument(
+                document,
+                metadata,
+                profile.Password);
+
+            // Do not assign a newly allocated identifier until
+            // persistence has completed successfully.
+            profile.ID = metadata.ID;
+        }
+    }
+
+    /// <summary>
+    /// Validates an application-facing profile before persistence.
+    /// </summary>
+    private static void ValidateProfile(Profile profile)
+    {
+        if (profile.ID != -1 && profile.ID <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(profile),
+                "The profile identifier is invalid.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            profile.Username);
+
+        ArgumentNullException.ThrowIfNull(
+            profile.Password);
+
+        ArgumentNullException.ThrowIfNull(
+            profile.DefaultSettings);
+
+        ArgumentNullException.ThrowIfNull(
+            profile.Notes);
+    }
+
+    /// <summary>
+    /// Coordinates profile metadata persistence with secure
+    /// credential storage.
+    /// </summary>
+    /// <remarks>
+    /// If metadata persistence fails after a credential update,
+    /// an attempt is made to restore the previous credential state.
+    /// </remarks>
+    private void SaveProfileDocument(
+        ProfileStorageDocument document,
+        ProfileMetadata metadata,
+        string password)
+    {
+        if (string.IsNullOrEmpty(password))
+        {
+            // An empty password does not implicitly remove
+            // an existing saved credential.
+            _metadataStore.Save(document);
+
+            return;
+        }
+
+        if (!_credentialStore.IsAvailable)
+        {
+            throw new PlatformNotSupportedException(
+                "Secure credential storage is unavailable " +
+                "on the current system.");
+        }
+
+        Guid credentialId = metadata.CredentialID;
+
+        string? previousPassword =
+            _credentialStore.GetPassword(credentialId);
+
+        if (string.Equals(
+                previousPassword,
+                password,
+                StringComparison.Ordinal))
+        {
+            // The credential has not changed.
+            _metadataStore.Save(document);
+
+            return;
+        }
+
+        _credentialStore.SetPassword(
+            credentialId,
+            password);
+
+        try
+        {
+            _metadataStore.Save(document);
+        }
+        catch (Exception persistenceException)
+        {
+            try
+            {
+                if (previousPassword is null)
+                {
+                    _credentialStore.DeletePassword(
+                        credentialId);
+                }
+                else
+                {
+                    _credentialStore.SetPassword(
+                        credentialId,
+                        previousPassword);
+                }
+            }
+            catch (Exception recoveryException)
+            {
+                throw new AggregateException(
+                    "Profile persistence failed and the " +
+                    "previous credential state could not be restored.",
+                    persistenceException,
+                    recoveryException);
+            }
+
+            throw;
+        }
+    }
 
     /// <inheritdoc />
     public void DeleteProfile(int id) =>
