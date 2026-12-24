@@ -1,13 +1,15 @@
-﻿namespace Twain.Core.Profiles;
+﻿using System;
+
+namespace Twain.Core.Profiles;
 
 /// <summary>
-/// Creates metadata for new saved profiles.
+/// Creates metadata for newly allocated profiles.
 /// </summary>
 public static class ProfileMetadataFactory
 {
     /// <summary>
-    /// Creates metadata for a new profile using a permanent
-    /// credential identifier.
+    /// Creates a profile with unique credential and
+    /// revision identifiers.
     /// </summary>
     public static ProfileMetadata Create(
         int profileId,
@@ -32,6 +34,8 @@ public static class ProfileMetadataFactory
             ID = profileId,
 
             CredentialID = Guid.NewGuid(),
+
+            RevisionID = Guid.NewGuid(),
 
             Username = username,
 

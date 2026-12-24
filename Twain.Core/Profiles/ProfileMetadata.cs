@@ -33,7 +33,7 @@ public sealed class ProfileMetadata
     /// A new revision identifier is assigned whenever
     /// the profile metadata is saved through the profile store.
     /// </remarks>
-    public Guid RevisionID { get; set; } = Guid.NewGuid();
+    public Guid RevisionID { get; set; }
 
     /// <summary>
     /// Gets or sets the username associated with the profile.

@@ -980,4 +980,135 @@ public sealed class JsonProfileMetadataStoreTests
                 Is.True);
         });
     }
+
+    [Test]
+    public void Save_EmptyRevisionID_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        document.Profiles[0].RevisionID =
+            Guid.Empty;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+
+        Assert.That(
+            File.Exists(_filePath),
+            Is.False);
+    }
+
+    [Test]
+    public void Save_DuplicateRevisionIDs_Throws()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        ProfileMetadata second =
+            ProfileMetadataFactory.Create(
+                2,
+                "SecondUser");
+
+        second.RevisionID =
+            document.Profiles[0].RevisionID;
+
+        document.Profiles.Add(second);
+
+        document.HighestAllocatedProfileID = 2;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+    }
+
+    [Test]
+    public void SaveAndLoad_PreservesRevisionID()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        Guid expectedRevision =
+            document.Profiles[0].RevisionID;
+
+        _store.Save(document);
+
+        ProfileStorageDocument loaded =
+            _store.Load();
+
+        Assert.That(
+            loaded.Profiles[0].RevisionID,
+            Is.EqualTo(expectedRevision));
+    }
+
+    [Test]
+    public void Load_MissingRevisionID_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+        {
+            "SchemaVersion": 1,
+            "HighestAllocatedProfileID": 1,
+            "Profiles": [
+                {
+                    "ID": 1,
+                    "CredentialID": "11111111-1111-1111-1111-111111111111",
+                    "Username": "ExampleUser",
+                    "DefaultSettings": "",
+                    "Notes": ""
+                }
+            ]
+        }
+        """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Load_EmptyRevisionID_Throws()
+    {
+        File.WriteAllText(
+            _filePath,
+            """
+        {
+            "SchemaVersion": 1,
+            "HighestAllocatedProfileID": 1,
+            "Profiles": [
+                {
+                    "ID": 1,
+                    "CredentialID": "11111111-1111-1111-1111-111111111111",
+                    "RevisionID": "00000000-0000-0000-0000-000000000000",
+                    "Username": "ExampleUser",
+                    "DefaultSettings": "",
+                    "Notes": ""
+                }
+            ]
+        }
+        """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Load());
+    }
+
+    [Test]
+    public void Save_InvalidRevisionID_PreservesExistingFile()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalContent =
+            File.ReadAllText(_filePath);
+
+        document.Profiles[0].RevisionID =
+            Guid.Empty;
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+
+        Assert.That(
+            File.ReadAllText(_filePath),
+            Is.EqualTo(originalContent));
+    }
 }

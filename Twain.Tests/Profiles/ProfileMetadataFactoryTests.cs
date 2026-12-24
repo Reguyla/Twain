@@ -176,4 +176,48 @@ public sealed class ProfileMetadataFactoryTests
             profile.CredentialID,
             Is.EqualTo(originalCredentialId));
     }
+
+    [Test]
+    public void Create_GeneratesNonEmptyRevisionID()
+    {
+        ProfileMetadata metadata =
+            ProfileMetadataFactory.Create(
+                1,
+                "ExampleUser");
+
+        Assert.That(
+            metadata.RevisionID,
+            Is.Not.EqualTo(Guid.Empty));
+    }
+
+    [Test]
+    public void Create_GeneratesUniqueRevisionIDs()
+    {
+        ProfileMetadata first =
+            ProfileMetadataFactory.Create(
+                1,
+                "FirstUser");
+
+        ProfileMetadata second =
+            ProfileMetadataFactory.Create(
+                2,
+                "SecondUser");
+
+        Assert.That(
+            first.RevisionID,
+            Is.Not.EqualTo(second.RevisionID));
+    }
+
+    [Test]
+    public void Create_RevisionIDIsIndependentOfCredentialID()
+    {
+        ProfileMetadata metadata =
+            ProfileMetadataFactory.Create(
+                1,
+                "ExampleUser");
+
+        Assert.That(
+            metadata.RevisionID,
+            Is.Not.EqualTo(metadata.CredentialID));
+    }
 }

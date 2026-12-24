@@ -470,6 +470,7 @@ public sealed class JsonProfileMetadataStore
 
         HashSet<int> profileIds = new();
         HashSet<Guid> credentialIds = new();
+        HashSet<Guid> revisionIds = new();
 
         foreach (ProfileMetadata profile in document.Profiles)
         {
@@ -501,6 +502,18 @@ public sealed class JsonProfileMetadataStore
             {
                 throw new InvalidDataException(
                     "Multiple profiles share the same credential identifier.");
+            }
+
+            if (profile.RevisionID == Guid.Empty)
+            {
+                throw new InvalidDataException(
+                    $"Profile {profile.ID} has an invalid revision identifier.");
+            }
+
+            if (!revisionIds.Add(profile.RevisionID))
+            {
+                throw new InvalidDataException(
+                    $"Profile {profile.ID} has a duplicate revision identifier.");
             }
 
             if (string.IsNullOrWhiteSpace(profile.Username))
