@@ -287,16 +287,112 @@ public sealed class JsonProfileStore : IProfileStore
     }
 
     /// <inheritdoc />
-    public void DeleteProfile(int id) =>
-        throw new NotSupportedException(
-            "Profile deletion is not yet implemented.");
+    public void DeleteProfile(int id)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+
+        lock (_syncRoot)
+        {
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata? metadata =
+                FindMetadata(document, id);
+
+            if (metadata is null)
+                return;
+
+            if (!_credentialStore.IsAvailable)
+            {
+                throw new PlatformNotSupportedException(
+                    "The profile cannot be deleted because " +
+                    "secure credential storage is unavailable.");
+            }
+
+            string? previousPassword =
+                _credentialStore.GetPassword(
+                    metadata.CredentialID);
+
+            document.Profiles.Remove(metadata);
+
+            if (document.LastUsedProfileID == id)
+            {
+                document.LastUsedProfileID = null;
+            }
+
+            if (previousPassword is not null)
+            {
+                _credentialStore.DeletePassword(
+                    metadata.CredentialID);
+            }
+
+            try
+            {
+                _metadataStore.Save(document);
+            }
+            catch (Exception persistenceException)
+            {
+                if (previousPassword is not null)
+                {
+                    try
+                    {
+                        _credentialStore.SetPassword(
+                            metadata.CredentialID,
+                            previousPassword);
+                    }
+                    catch (Exception recoveryException)
+                    {
+                        throw new AggregateException(
+                            "Profile deletion failed and the " +
+                            "previous credential could not be restored.",
+                            persistenceException,
+                            recoveryException);
+                    }
+                }
+
+                throw;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public void SetPassword(
         int id,
-        string password) =>
-        throw new NotSupportedException(
-            "Password persistence is not yet implemented.");
+        string password)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+        ArgumentNullException.ThrowIfNull(password);
+
+        lock (_syncRoot)
+        {
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata metadata =
+                FindMetadata(document, id)
+                ?? throw new InvalidOperationException(
+                    $"Profile {id} does not exist.");
+
+            if (!_credentialStore.IsAvailable)
+            {
+                throw new PlatformNotSupportedException(
+                    "Secure credential storage is unavailable " +
+                    "on the current system.");
+            }
+
+            if (password.Length == 0)
+            {
+                _credentialStore.DeletePassword(
+                    metadata.CredentialID);
+
+                return;
+            }
+
+            _credentialStore.SetPassword(
+                metadata.CredentialID,
+                password);
+        }
+    }
 
     /// <inheritdoc />
     public string LastUsedAccount

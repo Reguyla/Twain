@@ -909,4 +909,506 @@ public sealed class JsonProfileStoreTests
                 Is.EqualTo(invalidJson));
         });
     }
+
+    [Test]
+    public void SetPassword_ProfileWithoutCredential_CreatesCredential()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetPassword(
+            profile.ID,
+            "ExamplePassword");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.EqualTo("ExamplePassword"));
+
+            Assert.That(
+                _store.GetProfile(profile.ID)?.HasSavedPassword,
+                Is.True);
+        });
+    }
+
+    [Test]
+    public void SetPassword_ExistingCredential_ReplacesPassword()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetPassword(
+            profile.ID,
+            "UpdatedPassword");
+
+        Assert.That(
+            _store.GetPassword(profile.ID),
+            Is.EqualTo("UpdatedPassword"));
+    }
+
+    [Test]
+    public void SetPassword_EmptyPassword_RemovesCredential()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.SetPassword(
+            profile.ID,
+            string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.Empty);
+
+            Assert.That(
+                _store.GetProfile(profile.ID)?.HasSavedPassword,
+                Is.False);
+
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public void SetPassword_EmptyPasswordWithoutCredential_Succeeds()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        Assert.DoesNotThrow(
+            () => _store.SetPassword(
+                profile.ID,
+                string.Empty));
+    }
+
+    [Test]
+    public void SetPassword_DoesNotModifyMetadataFile()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        string originalJson =
+            File.ReadAllText(_filePath);
+
+        _store.SetPassword(
+            profile.ID,
+            "ExamplePassword");
+
+        Assert.That(
+            File.ReadAllText(_filePath),
+            Is.EqualTo(originalJson));
+    }
+
+    [Test]
+    public void SetPassword_DoesNotAffectOtherProfiles()
+    {
+        Profile first = new()
+        {
+            Username = "ExampleUser",
+            Password = "FirstPassword"
+        };
+
+        Profile second = new()
+        {
+            Username = "ExampleUser",
+            Password = "SecondPassword"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        _store.SetPassword(
+            first.ID,
+            "UpdatedPassword");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetPassword(first.ID),
+                Is.EqualTo("UpdatedPassword"));
+
+            Assert.That(
+                _store.GetPassword(second.ID),
+                Is.EqualTo("SecondPassword"));
+        });
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    public void SetPassword_InvalidID_Throws(int id)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _store.SetPassword(
+                id,
+                "ExamplePassword"));
+    }
+
+    [Test]
+    public void SetPassword_UnknownProfile_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => _store.SetPassword(
+                99,
+                "ExamplePassword"));
+    }
+
+    [Test]
+    public void SetPassword_NullPassword_Throws()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        Assert.Throws<ArgumentNullException>(
+            () => _store.SetPassword(
+                profile.ID,
+                null!));
+    }
+
+    [TestCase("ExamplePassword")]
+    [TestCase("")]
+    public void SetPassword_UnavailableCredentialStore_Throws(
+        string password)
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        JsonProfileStore store = new(
+            _metadataStore,
+            new UnavailableCredentialStore());
+
+        Assert.Throws<PlatformNotSupportedException>(
+            () => store.SetPassword(
+                profile.ID,
+                password));
+
+        Assert.That(
+            _store.GetPassword(profile.ID),
+            Is.EqualTo("OriginalPassword"));
+    }
+
+    [Test]
+    public void DeleteProfile_ExistingProfile_RemovesMetadata()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.DeleteProfile(profile.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Null);
+
+            Assert.That(
+                _store.GetProfiles(),
+                Is.Empty);
+
+            Assert.That(
+                _metadataStore.Load().Profiles,
+                Is.Empty);
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_WithSavedPassword_RemovesCredential()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        Guid credentialId =
+            _metadataStore.Load()
+                .Profiles.Single().CredentialID;
+
+        _store.DeleteProfile(profile.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _credentialStore.HasPassword(credentialId),
+                Is.False);
+
+            Assert.That(
+                _credentialStore.GetPassword(credentialId),
+                Is.Null);
+
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Null);
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_DoesNotAffectOtherProfiles()
+    {
+        Profile first = new()
+        {
+            Username = "ExampleUser",
+            Password = "FirstPassword"
+        };
+
+        Profile second = new()
+        {
+            Username = "ExampleUser",
+            Password = "SecondPassword"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        _store.DeleteProfile(first.ID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(first.ID),
+                Is.Null);
+
+            Assert.That(
+                _store.GetProfile(second.ID),
+                Is.Not.Null);
+
+            Assert.That(
+                _store.GetPassword(second.ID),
+                Is.EqualTo("SecondPassword"));
+
+            Assert.That(
+                _store.GetProfiles(),
+                Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_LastUsedProfile_ClearsReference()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        ProfileStorageDocument document =
+            _metadataStore.Load();
+
+        document.LastUsedProfileID = profile.ID;
+
+        _metadataStore.Save(document);
+
+        _store.DeleteProfile(profile.ID);
+
+        Assert.That(
+            _metadataStore.Load().LastUsedProfileID,
+            Is.Null);
+    }
+
+    [Test]
+    public void DeleteProfile_OtherProfile_PreservesLastUsedReference()
+    {
+        Profile first = new()
+        {
+            Username = "FirstUser"
+        };
+
+        Profile second = new()
+        {
+            Username = "SecondUser"
+        };
+
+        _store.SaveProfile(first);
+        _store.SaveProfile(second);
+
+        ProfileStorageDocument document =
+            _metadataStore.Load();
+
+        document.LastUsedProfileID = second.ID;
+
+        _metadataStore.Save(document);
+
+        _store.DeleteProfile(first.ID);
+
+        Assert.That(
+            _metadataStore.Load().LastUsedProfileID,
+            Is.EqualTo(second.ID));
+    }
+
+    [Test]
+    public void DeleteProfile_PreservesHighestAllocatedID()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser"
+        };
+
+        _store.SaveProfile(profile);
+
+        int originalId = profile.ID;
+
+        _store.DeleteProfile(profile.ID);
+
+        Assert.That(
+            _metadataStore.Load().HighestAllocatedProfileID,
+            Is.EqualTo(originalId));
+    }
+
+    [Test]
+    public void DeleteProfile_NewProfileDoesNotReuseDeletedID()
+    {
+        Profile original = new()
+        {
+            Username = "OriginalUser",
+            Password = "OriginalPassword"
+        };
+
+        _store.SaveProfile(original);
+
+        Guid originalCredentialId =
+            _metadataStore.Load()
+                .Profiles.Single().CredentialID;
+
+        _store.DeleteProfile(original.ID);
+
+        Profile replacement = new()
+        {
+            Username = "ReplacementUser"
+        };
+
+        _store.SaveProfile(replacement);
+
+        Guid replacementCredentialId =
+            _metadataStore.Load()
+                .Profiles.Single().CredentialID;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                replacement.ID,
+                Is.GreaterThan(original.ID));
+
+            Assert.That(
+                replacementCredentialId,
+                Is.Not.EqualTo(originalCredentialId));
+
+            Assert.That(
+                _store.GetPassword(replacement.ID),
+                Is.Empty);
+
+            Assert.That(
+                _credentialStore.HasPassword(
+                    originalCredentialId),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_UnknownProfile_DoesNotCreateFile()
+    {
+        Assert.DoesNotThrow(
+            () => _store.DeleteProfile(99));
+
+        Assert.That(
+            File.Exists(_filePath),
+            Is.False);
+    }
+
+    [Test]
+    public void DeleteProfile_AlreadyDeletedProfile_DoesNotThrow()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        _store.DeleteProfile(profile.ID);
+
+        Assert.DoesNotThrow(
+            () => _store.DeleteProfile(profile.ID));
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    public void DeleteProfile_InvalidID_Throws(int id)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _store.DeleteProfile(id));
+    }
+
+    [Test]
+    public void DeleteProfile_UnavailableCredentialStore_PreservesProfile()
+    {
+        Profile profile = new()
+        {
+            Username = "ExampleUser",
+            Password = "ExamplePassword"
+        };
+
+        _store.SaveProfile(profile);
+
+        JsonProfileStore store = new(
+            _metadataStore,
+            new UnavailableCredentialStore());
+
+        Assert.Throws<PlatformNotSupportedException>(
+            () => store.DeleteProfile(profile.ID));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Not.Null);
+
+            Assert.That(
+                _store.GetPassword(profile.ID),
+                Is.EqualTo("ExamplePassword"));
+        });
+    }
+
+
 }
