@@ -412,6 +412,11 @@ public sealed class JsonProfileStore : IProfileStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Retained for compatibility with existing profile consumers.
+    /// Identity-aware deletion should be preferred when a loaded
+    /// profile is available.
+    /// </remarks>
     public void DeleteProfile(int id)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
@@ -430,56 +435,118 @@ public sealed class JsonProfileStore : IProfileStore
             if (metadata is null)
                 return;
 
-            if (!_credentialStore.IsAvailable)
-            {
-                throw new PlatformNotSupportedException(
-                    "The profile cannot be deleted because " +
-                    "secure credential storage is unavailable.");
-            }
+            DeleteProfileDocument(
+                document,
+                metadata);
+        }
+    }
 
-            string? previousPassword =
-                _credentialStore.GetPassword(
-                    metadata.CredentialID);
+    /// <summary>
+    /// Deletes a previously loaded profile after verifying
+    /// its permanent identity and revision.
+    /// </summary>
+    /// <remarks>
+    /// Prevents deletion of a different or modified profile
+    /// when a numeric identifier has been reused or the
+    /// supplied profile is no longer current.
+    /// </remarks>
+    public void DeleteProfile(Profile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
 
-            document.Profiles.Remove(metadata);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            profile.ID);
 
-            if (document.LastUsedProfileID == id)
-            {
-                document.LastUsedProfileID = null;
-            }
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
 
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata metadata =
+                FindMetadata(document, profile.ID)
+                ?? throw new InvalidOperationException(
+                    $"Profile {profile.ID} no longer exists.");
+
+            ValidateProfileIdentity(
+                profile,
+                metadata);
+
+            ValidateProfileRevision(
+                profile,
+                metadata);
+
+            DeleteProfileDocument(
+                document,
+                metadata);
+        }
+    }
+
+    /// <summary>
+    /// Coordinates profile metadata deletion with secure
+    /// credential removal.
+    /// </summary>
+    /// <remarks>
+    /// The caller must hold the profile storage lock.
+    ///
+    /// If metadata persistence fails, an attempt is made
+    /// to restore the previous credential state.
+    /// </remarks>
+    private void DeleteProfileDocument(
+        ProfileStorageDocument document,
+        ProfileMetadata metadata)
+    {
+        if (!_credentialStore.IsAvailable)
+        {
+            throw new PlatformNotSupportedException(
+                "The profile cannot be deleted because " +
+                "secure credential storage is unavailable.");
+        }
+
+        string? previousPassword =
+            _credentialStore.GetPassword(
+                metadata.CredentialID);
+
+        document.Profiles.Remove(metadata);
+
+        if (document.LastUsedProfileID == metadata.ID)
+        {
+            document.LastUsedProfileID = null;
+        }
+
+        if (previousPassword is not null)
+        {
+            _credentialStore.DeletePassword(
+                metadata.CredentialID);
+        }
+
+        try
+        {
+            _metadataStore.Save(document);
+        }
+        catch (Exception persistenceException)
+        {
             if (previousPassword is not null)
             {
-                _credentialStore.DeletePassword(
-                    metadata.CredentialID);
-            }
-
-            try
-            {
-                _metadataStore.Save(document);
-            }
-            catch (Exception persistenceException)
-            {
-                if (previousPassword is not null)
+                try
                 {
-                    try
-                    {
-                        _credentialStore.SetPassword(
-                            metadata.CredentialID,
-                            previousPassword);
-                    }
-                    catch (Exception recoveryException)
-                    {
-                        throw new AggregateException(
-                            "Profile deletion failed and the " +
-                            "previous credential could not be restored.",
-                            persistenceException,
-                            recoveryException);
-                    }
+                    _credentialStore.SetPassword(
+                        metadata.CredentialID,
+                        previousPassword);
                 }
-
-                throw;
+                catch (Exception recoveryException)
+                {
+                    throw new AggregateException(
+                        "Profile deletion failed and the " +
+                        "previous credential could not be restored.",
+                        persistenceException,
+                        recoveryException);
+                }
             }
+
+            throw;
         }
     }
 
