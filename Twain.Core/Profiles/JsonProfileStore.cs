@@ -532,6 +532,78 @@ public sealed class JsonProfileStore : IProfileStore
         }
     }
 
+    /// <summary>
+    /// Explicitly replaces the saved credential associated
+    /// with a recovered profile.
+    /// </summary>
+    /// <remarks>
+    /// The credential restriction is removed only after
+    /// successful credential and metadata persistence.
+    ///
+    /// This operation does not verify authentication
+    /// with a remote wiki.
+    /// </remarks>
+    public void ReplaceRecoveredCredential(
+        Profile profile,
+        string password)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            profile.ID);
+
+        ArgumentException.ThrowIfNullOrEmpty(password);
+
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata metadata =
+                FindMetadata(document, profile.ID)
+                ?? throw new InvalidOperationException(
+                    $"Profile {profile.ID} does not exist.");
+
+            ValidateProfileIdentity(profile, metadata);
+
+            ValidateProfileRevision(profile, metadata);
+
+            if (!metadata.RequiresCredentialVerification)
+            {
+                throw new InvalidOperationException(
+                    "The profile does not require " +
+                    "credential replacement.");
+            }
+
+            if (!_credentialStore.IsAvailable)
+            {
+                throw new PlatformNotSupportedException(
+                    "Secure credential storage is unavailable " +
+                    "on the current system.");
+            }
+
+            metadata.RequiresCredentialVerification = false;
+
+            metadata.RevisionID = Guid.NewGuid();
+
+            SaveProfileDocument(
+                document,
+                metadata,
+                password);
+
+            // Update the application-facing profile only
+            // after successful persistence.
+            profile.RevisionID = metadata.RevisionID;
+
+            profile.Password = password;
+
+            profile.OriginalSavedPassword = password;
+        }
+    }
+
     /// <inheritdoc />
     /// <remarks>
     /// Retained for compatibility with existing profile consumers.
