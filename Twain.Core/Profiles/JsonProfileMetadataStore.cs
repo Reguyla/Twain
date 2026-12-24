@@ -9,6 +9,7 @@ namespace Twain.Core.Profiles;
 /// Authentication credentials must be stored separately.
 /// </remarks>
 public sealed class JsonProfileMetadataStore
+    : IProfileMetadataStore
 {
     private readonly string _filePath;
     private readonly string _backupFilePath;

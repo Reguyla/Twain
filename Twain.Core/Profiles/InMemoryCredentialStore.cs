@@ -17,6 +17,20 @@ internal sealed class InMemoryCredentialStore : ICredentialStore
 
     public bool IsAvailable => true;
 
+    public int CredentialCount => _passwords.Count;
+
+    public int GetPasswordAttempts { get; private set; }
+
+    public int SetPasswordAttempts { get; private set; }
+
+    public int DeletePasswordAttempts { get; private set; }
+
+    public Exception? GetPasswordException { get; set; }
+
+    public Exception? SetPasswordException { get; set; }
+
+    public Exception? DeletePasswordException { get; set; }
+
     public bool HasPassword(Guid credentialId)
     {
         ValidateCredentialID(credentialId);
@@ -27,6 +41,11 @@ internal sealed class InMemoryCredentialStore : ICredentialStore
     public string? GetPassword(Guid credentialId)
     {
         ValidateCredentialID(credentialId);
+
+        GetPasswordAttempts++;
+
+        if (GetPasswordException is not null)
+            throw GetPasswordException;
 
         return _passwords.TryGetValue(
             credentialId,
@@ -43,12 +62,22 @@ internal sealed class InMemoryCredentialStore : ICredentialStore
 
         ArgumentException.ThrowIfNullOrEmpty(password);
 
+        SetPasswordAttempts++;
+
+        if (SetPasswordException is not null)
+            throw SetPasswordException;
+
         _passwords[credentialId] = password;
     }
 
     public void DeletePassword(Guid credentialId)
     {
         ValidateCredentialID(credentialId);
+
+        DeletePasswordAttempts++;
+
+        if (DeletePasswordException is not null)
+            throw DeletePasswordException;
 
         _passwords.Remove(credentialId);
     }

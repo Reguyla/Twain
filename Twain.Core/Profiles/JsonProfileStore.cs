@@ -13,7 +13,7 @@
 /// </remarks>
 public sealed class JsonProfileStore : IProfileStore
 {
-    private readonly JsonProfileMetadataStore _metadataStore;
+    private readonly IProfileMetadataStore _metadataStore;
 
     private readonly ICredentialStore _credentialStore;
 
@@ -24,18 +24,18 @@ public sealed class JsonProfileStore : IProfileStore
     /// metadata and credential providers.
     /// </summary>
     public JsonProfileStore(
-        JsonProfileMetadataStore metadataStore,
-        ICredentialStore credentialStore)
-    {
-        ArgumentNullException.ThrowIfNull(metadataStore);
-        ArgumentNullException.ThrowIfNull(credentialStore);
+    IProfileMetadataStore metadataStore,
+    ICredentialStore credentialStore)
+{
+    ArgumentNullException.ThrowIfNull(metadataStore);
+    ArgumentNullException.ThrowIfNull(credentialStore);
 
-        _metadataStore = metadataStore;
-        _credentialStore = credentialStore;
-    }
+    _metadataStore = metadataStore;
+    _credentialStore = credentialStore;
+}
 
-    /// <inheritdoc />
-    public IReadOnlyList<Profile> GetProfiles()
+/// <inheritdoc />
+public IReadOnlyList<Profile> GetProfiles()
     {
         lock (_syncRoot)
         {
