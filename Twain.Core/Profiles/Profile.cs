@@ -30,6 +30,17 @@ public class Profile
     public int ID { get; set; } = -1;
 
     /// <summary>
+    /// Gets or sets the permanent credential identifier associated
+    /// with this profile.
+    /// </summary>
+    /// <remarks>
+    /// Used internally to verify profile identity during persistence.
+    /// Legacy profiles and unsaved profiles do not have an assigned
+    /// credential identifier.
+    /// </remarks>
+    internal Guid CredentialID { get; set; }
+
+    /// <summary>
     /// Gets or sets the username associated with the profile.
     /// </summary>
     public string Username { get; set; } = string.Empty;

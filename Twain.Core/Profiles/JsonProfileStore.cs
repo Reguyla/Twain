@@ -146,6 +146,13 @@ public IReadOnlyList<Profile> GetProfiles()
 
             if (isNewProfile)
             {
+                if (profile.CredentialID != Guid.Empty)
+                {
+                    throw new InvalidOperationException(
+                        "An unsaved profile cannot already have " +
+                        "a permanent credential identifier.");
+                }
+
                 int profileId =
                     ProfileIdAllocator.Allocate(document);
 
@@ -163,6 +170,8 @@ public IReadOnlyList<Profile> GetProfiles()
                     ?? throw new InvalidOperationException(
                         $"Profile {profile.ID} does not exist.");
 
+                ValidateProfileIdentity(profile, metadata);
+
                 metadata.Username = profile.Username;
                 metadata.DefaultSettings = profile.DefaultSettings;
                 metadata.Notes = profile.Notes;
@@ -173,9 +182,33 @@ public IReadOnlyList<Profile> GetProfiles()
                 metadata,
                 profile.Password);
 
-            // Do not assign a newly allocated identifier until
-            // persistence has completed successfully.
+            // Assign identifiers only after successful persistence.
             profile.ID = metadata.ID;
+            profile.CredentialID = metadata.CredentialID;
+        }
+    }
+
+    /// <summary>
+    /// Verifies that an application-facing profile still represents
+    /// the same permanently identified stored profile.
+    /// </summary>
+    private static void ValidateProfileIdentity(
+        Profile profile,
+        ProfileMetadata metadata)
+    {
+        if (profile.CredentialID == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                "The profile does not have a permanent " +
+                "credential identifier. Reload the profile " +
+                "before attempting to save it.");
+        }
+
+        if (profile.CredentialID != metadata.CredentialID)
+        {
+            throw new InvalidOperationException(
+                "The stored profile identity has changed. " +
+                "Reload the profile before attempting to save it.");
         }
     }
 
@@ -530,6 +563,8 @@ public IReadOnlyList<Profile> GetProfiles()
         new()
         {
             ID = metadata.ID,
+
+            CredentialID = metadata.CredentialID,
 
             Username = metadata.Username,
 
