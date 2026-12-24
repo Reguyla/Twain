@@ -442,33 +442,6 @@
                         Margin="{DynamicResource TwainContentPadding}"
                         Spacing="{DynamicResource TwainSpacingMedium}">
 
-                        <!-- General fixes -->
-                        <Border Classes="twain-section">
-                            <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
-
-                                <TextBlock
-                                    Classes="twain-section-heading"
-                                    Text="General fixes" />
-
-                                <CheckBox
-                                    x:Name="ReplaceReferenceTagsCheckBox"
-                                    Content="Replace reference tags" />
-
-                                <CheckBox
-                                    x:Name="RestrictDefaultSortCheckBox"
-                                    Content="Restrict DEFAULTSORT changes" />
-
-                                <CheckBox
-                                    x:Name="RestrictOrphanTaggingCheckBox"
-                                    Content="Restrict orphan tagging to pages without links" />
-
-                                <CheckBox
-                                    x:Name="NoMosComplianceFixesCheckBox"
-                                    Content="Do not apply WP:MOS fixes" />
-
-                            </StackPanel>
-                        </Border>
-
                         <!-- Regex typo fixing -->
                         <Border Classes="twain-section">
                             <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
@@ -733,8 +706,50 @@
 
             <!-- General Fixes -->
             <TabItem Classes="twain-tab" Header="General Fixes">
-                <generalFixes:GeneralFixesView
-                    x:Name="GeneralFixesControl" />
+
+                <Grid
+                    RowDefinitions="Auto,*"
+                    Margin="{DynamicResource TwainContentPadding}"
+                    RowSpacing="{DynamicResource TwainSpacingMedium}">
+
+                    <!-- General fix configuration -->
+                    <Border
+                        Grid.Row="0"
+                        Classes="twain-section">
+
+                        <StackPanel
+                            Spacing="{DynamicResource TwainSpacingMedium}">
+
+                            <TextBlock
+                                Classes="twain-section-heading"
+                                Text="General fix options" />
+
+                            <CheckBox
+                                x:Name="ReplaceReferenceTagsCheckBox"
+                                Content="Replace reference tags" />
+
+                            <CheckBox
+                                x:Name="RestrictDefaultSortCheckBox"
+                                Content="Restrict DEFAULTSORT changes" />
+
+                            <CheckBox
+                                x:Name="RestrictOrphanTaggingCheckBox"
+                                Content="Restrict orphan tagging to pages without links" />
+
+                            <CheckBox
+                                x:Name="NoMosComplianceFixesCheckBox"
+                                Content="Do not apply WP:MOS fixes" />
+
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Individual general fixes -->
+                    <generalFixes:GeneralFixesView
+                        Grid.Row="1"
+                        x:Name="GeneralFixesControl" />
+
+                </Grid>
+
             </TabItem>
 
         </TabControl>
