@@ -1,8 +1,8 @@
 ﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
-/// Represents the attributed characteristics and structural
-/// context of a reference occurrence.
+/// Represents the non-destructive analysis of an
+/// individual reference occurrence.
 /// </summary>
 public sealed record AnalyzedReference(
     ReferenceOccurrence Occurrence,
@@ -14,9 +14,17 @@ public sealed record AnalyzedReference(
     IReadOnlyList<ReferenceAttribute> UnknownAttributes,
     IReadOnlyList<string> DuplicateAttributeNames)
 {
+    public bool IsSelfClosing =>
+        Occurrence.IsSelfClosing;
+
+    public bool HasDuplicateAttributes =>
+        DuplicateAttributeNames.Count > 0;
+
+    public bool HasUnknownAttributes =>
+        UnknownAttributes.Count > 0;
+
     /// <summary>
-    /// Gets the reference-list container associated with
-    /// this reference, when one was discovered.
+    /// Native references element containing this reference.
     /// </summary>
     public ReferenceListOccurrence? ContainingReferenceList
     {
@@ -25,8 +33,16 @@ public sealed record AnalyzedReference(
     }
 
     /// <summary>
-    /// Gets the group declared by the containing
-    /// reference-list container.
+    /// Template-based group resolution, when requested.
+    /// </summary>
+    public ReferenceTemplateGroupResolution? TemplateGroupResolution
+    {
+        get;
+        init;
+    }
+
+    /// <summary>
+    /// Group inherited from a native references element.
     /// </summary>
     public string? InheritedGroup
     {
@@ -34,50 +50,74 @@ public sealed record AnalyzedReference(
         init;
     }
 
-    /// <summary>
-    /// Indicates whether the reference group cannot
-    /// be reliably determined.
-    /// </summary>
     public bool HasAmbiguousGroup
     {
         get;
         init;
     }
 
-    /// <summary>
-    /// Indicates whether the reference occurs within
-    /// a discovered reference-list container.
-    /// </summary>
-    public bool IsListContained =>
+    public bool IsNativeListContained =>
         ContainingReferenceList is not null;
 
-    /// <summary>
-    /// Indicates whether the effective group originates
-    /// from the containing reference list.
-    /// </summary>
-    public bool IsGroupInherited =>
-        !HasAmbiguousGroup &&
-        ExplicitGroup is null &&
-        InheritedGroup is not null;
+    public bool IsTemplateListContained =>
+        TemplateGroupResolution?.Association is not null;
+
+    public bool IsListContained =>
+        IsNativeListContained ||
+        IsTemplateListContained;
+
+    public bool HasUnresolvedTemplateGroup =>
+        TemplateGroupResolution?.Status ==
+        ReferenceTemplateGroupStatus.Unresolved;
+
+    public bool HasAmbiguousTemplateGroup =>
+        TemplateGroupResolution?.Status ==
+        ReferenceTemplateGroupStatus.Ambiguous;
 
     /// <summary>
-    /// Gets the effective reference group determined
-    /// from explicit and inherited group declarations.
+    /// Indicates whether the effective group cannot
+    /// be determined confidently.
+    /// </summary>
+    public bool HasUnresolvedGroup =>
+        HasAmbiguousGroup ||
+        HasAmbiguousTemplateGroup ||
+        HasUnresolvedTemplateGroup;
+
+    /// <summary>
+    /// Returns the inherited group from the applicable
+    /// reference-list container.
+    /// </summary>
+    public string? EffectiveInheritedGroup
+    {
+        get
+        {
+            if (HasUnresolvedGroup)
+                return null;
+
+            if (TemplateGroupResolution?.IsResolved == true)
+            {
+                return TemplateGroupResolution.InheritedGroup;
+            }
+
+            return InheritedGroup;
+        }
+    }
+
+    public bool IsGroupInherited =>
+        !HasUnresolvedGroup &&
+        ExplicitGroup is null &&
+        EffectiveInheritedGroup is not null;
+
+    /// <summary>
+    /// Returns the locally determined effective group.
     /// </summary>
     /// <remarks>
-    /// A null value represents either the default group
-    /// or an unresolved group when HasAmbiguousGroup is true.
+    /// A null value can represent either the default group
+    /// or an unresolved group. Consumers must also check
+    /// HasUnresolvedGroup.
     /// </remarks>
     public string? EffectiveGroup =>
-        HasAmbiguousGroup
+        HasUnresolvedGroup
             ? null
-            : ExplicitGroup ?? InheritedGroup;
-
-    public bool IsSelfClosing => Occurrence.IsSelfClosing;
-
-    public bool HasDuplicateAttributes =>
-        DuplicateAttributeNames.Count > 0;
-
-    public bool HasUnknownAttributes =>
-        UnknownAttributes.Count > 0;
+            : ExplicitGroup ?? EffectiveInheritedGroup;
 }

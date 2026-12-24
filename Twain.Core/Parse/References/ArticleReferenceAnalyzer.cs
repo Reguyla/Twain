@@ -1,8 +1,7 @@
 ﻿namespace Twain.Core.Parse.References;
 
 /// <summary>
-/// Analyzes reference attributes, occurrences and structural
-/// context without modifying article wikitext.
+/// Provides non-destructive analysis of article references.
 /// </summary>
 public static class ArticleReferenceAnalyzer
 {
@@ -16,76 +15,154 @@ public static class ArticleReferenceAnalyzer
             "dir"
         };
 
-    public static ArticleReferenceAnalysis Analyze(string text)
+    /// <summary>
+    /// Performs reference analysis without template-based
+    /// reference-list discovery.
+    /// </summary>
+    public static ArticleReferenceAnalysis Analyze(
+        string text)
     {
-        var scanResult = ArticleReferenceScanner.Scan(text);
+        ArgumentNullException.ThrowIfNull(text);
 
+        var scanResult =
+            ArticleReferenceScanner.Scan(text);
+
+        return AnalyzeScan(
+            scanResult,
+            templateAnalysis: null);
+    }
+
+    /// <summary>
+    /// Performs expanded reference analysis, including
+    /// recognized template-based reference-list containers.
+    /// </summary>
+    /// <remarks>
+    /// This method does not modify article text.
+    /// Template recognition and group resolution describe
+    /// local source-level candidates, not verified
+    /// server-side expansion behavior.
+    /// </remarks>
+    public static ArticleReferenceAnalysis AnalyzeUnified(
+        string text,
+        ReferenceListTemplateOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var templateAnalysis =
+            ReferenceTemplateAssociationAnalyzer.Analyze(
+                text,
+                options);
+
+        return AnalyzeScan(
+            templateAnalysis.ReferenceScan,
+            templateAnalysis);
+    }
+
+    private static ArticleReferenceAnalysis AnalyzeScan(
+        ArticleReferenceScanResult scanResult,
+        ReferenceTemplateAssociationAnalysis? templateAnalysis)
+    {
         List<AnalyzedReference> references = new();
 
         foreach (var occurrence in scanResult.References)
         {
-            var containingReferenceList =
-                scanResult.GetContainingReferenceList(occurrence);
+            var containingList =
+                scanResult.GetContainingReferenceList(
+                    occurrence);
 
-            references.Add(
+            var reference =
                 AnalyzeOccurrence(
                     occurrence,
-                    containingReferenceList));
+                    containingList);
+
+            if (templateAnalysis is not null)
+            {
+                var resolution =
+                    ReferenceTemplateGroupResolver.Resolve(
+                        occurrence,
+                        templateAnalysis);
+
+                reference = reference with
+                {
+                    TemplateGroupResolution = resolution
+                };
+            }
+
+            references.Add(reference);
         }
 
         return new ArticleReferenceAnalysis(
             scanResult,
-            references.AsReadOnly());
+            references.AsReadOnly())
+        {
+            TemplateAssociationAnalysis = templateAnalysis
+        };
     }
 
     private static AnalyzedReference AnalyzeOccurrence(
         ReferenceOccurrence occurrence,
-        ReferenceListOccurrence? containingReferenceList)
+        ReferenceListOccurrence? containingList)
     {
-        var attributes = occurrence.OpeningTag.Attributes
-            .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.ToArray(),
-                StringComparer.OrdinalIgnoreCase);
+        var attributes =
+            occurrence.OpeningTag.Attributes;
 
-        var unknownAttributes = occurrence.OpeningTag.Attributes
-            .Where(a => !KnownAttributes.Contains(a.Name))
-            .ToList();
+        var attributeGroups =
+            attributes
+                .GroupBy(
+                    attribute => attribute.Name,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.ToList(),
+                    StringComparer.OrdinalIgnoreCase);
 
-        var duplicateAttributeNames = attributes
-            .Where(a => a.Value.Length > 1)
-            .Select(a => a.Key)
-            .ToList();
+        var unknownAttributes =
+            attributes
+                .Where(attribute =>
+                    !KnownAttributes.Contains(
+                        attribute.Name))
+                .ToList()
+                .AsReadOnly();
 
-        string? explicitGroup = GetUniqueValue("group");
+        var duplicateAttributeNames =
+            attributeGroups
+                .Where(group => group.Value.Count > 1)
+                .Select(group => group.Key)
+                .ToList()
+                .AsReadOnly();
+
+        string? explicitGroup =
+            GetUniqueValue("group");
 
         string? inheritedGroup = null;
 
         bool hasAmbiguousGroup =
-            attributes.TryGetValue("group", out var explicitGroups) &&
-            explicitGroups.Length > 1;
+            attributeGroups.TryGetValue(
+                "group",
+                out var explicitGroupAttributes) &&
+            explicitGroupAttributes.Count > 1;
 
-        if (containingReferenceList is not null)
+        if (containingList is not null)
         {
-            var inheritedGroups =
-                containingReferenceList.OpeningTag.Attributes
-                    .Where(a => a.Name.Equals(
-                        "group",
-                        StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
+            var inheritedGroupAttributes =
+                containingList.OpeningTag.Attributes
+                    .Where(attribute =>
+                        string.Equals(
+                            attribute.Name,
+                            "group",
+                            StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
-            if (inheritedGroups.Length == 1)
+            if (inheritedGroupAttributes.Count == 1)
             {
-                inheritedGroup = inheritedGroups[0].Value;
+                inheritedGroup =
+                    inheritedGroupAttributes[0].Value;
             }
-            else if (inheritedGroups.Length > 1)
+            else if (inheritedGroupAttributes.Count > 1)
             {
                 hasAmbiguousGroup = true;
             }
 
-            // Do not assume which group takes precedence
-            // when explicit and inherited groups conflict.
             if (explicitGroup is not null &&
                 inheritedGroup is not null &&
                 !string.Equals(
@@ -96,10 +173,8 @@ public static class ArticleReferenceAnalyzer
                 hasAmbiguousGroup = true;
             }
 
-            // An explicitly grouped reference inside a
-            // default-group list also requires further analysis.
             if (!string.IsNullOrEmpty(explicitGroup) &&
-                inheritedGroups.Length == 0)
+                inheritedGroupAttributes.Count == 0)
             {
                 hasAmbiguousGroup = true;
             }
@@ -112,23 +187,26 @@ public static class ArticleReferenceAnalyzer
             GetUniqueValue("details"),
             GetUniqueValue("follow"),
             GetUniqueValue("dir"),
-            unknownAttributes.AsReadOnly(),
-            duplicateAttributeNames.AsReadOnly())
+            unknownAttributes,
+            duplicateAttributeNames)
         {
-            ContainingReferenceList = containingReferenceList,
+            ContainingReferenceList = containingList,
             InheritedGroup = inheritedGroup,
             HasAmbiguousGroup = hasAmbiguousGroup
         };
 
         string? GetUniqueValue(string name)
         {
-            if (attributes.TryGetValue(name, out var matches) &&
-                matches.Length == 1)
+            if (!attributeGroups.TryGetValue(
+                    name,
+                    out var matches))
             {
-                return matches[0].Value;
+                return null;
             }
 
-            return null;
+            return matches.Count == 1
+                ? matches[0].Value
+                : null;
         }
     }
 }

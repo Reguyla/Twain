@@ -3,29 +3,58 @@
 namespace Twain.Core.Parse.References;
 
 /// <summary>
-/// Contains the reference analysis results for an article.
+/// Represents the non-destructive reference analysis
+/// of an article.
 /// </summary>
 public sealed record ArticleReferenceAnalysis(
     ArticleReferenceScanResult ScanResult,
     IReadOnlyList<AnalyzedReference> References)
 {
-    public bool IsComplete => ScanResult.IsComplete;
+    /// <summary>
+    /// Template-based reference container analysis,
+    /// when explicitly requested.
+    /// </summary>
+    public ReferenceTemplateAssociationAnalysis?
+        TemplateAssociationAnalysis
+    {
+        get;
+        init;
+    }
 
     /// <summary>
-    /// Collects locally reserved reference names from
-    /// all successfully scanned reference occurrences.
+    /// Indicates whether native reference scanning completed.
     /// </summary>
-    /// <remarks>
-    /// Names from ambiguous and unsupported attributes
-    /// are included as a safety precaution.
-    /// </remarks>
+    public bool IsComplete =>
+        ScanResult.IsComplete;
+
+    public bool IncludesTemplateAnalysis =>
+        TemplateAssociationAnalysis is not null;
+
+    /// <summary>
+    /// Indicates whether both reference and template
+    /// source scans completed.
+    /// </summary>
+    public bool IsUnifiedAnalysisComplete =>
+        IsComplete &&
+        TemplateAssociationAnalysis?.IsComplete == true;
+
+    public bool HasUnresolvedGroups =>
+        References.Any(
+            reference => reference.HasUnresolvedGroup);
+
+    public bool HasTemplateReferenceAssociations =>
+        TemplateAssociationAnalysis?.HasAssociations == true;
+
+    /// <summary>
+    /// Attempts to obtain a conservative inventory of
+    /// reference names already reserved in the article.
+    /// </summary>
     public bool TryGetReservedReferenceNames(
-        [NotNullWhen(true)] out IReadOnlySet<string>? names)
+        [NotNullWhen(true)]
+        out IReadOnlySet<string>? names)
     {
         names = null;
 
-        // Do not report a complete inventory when part
-        // of the article could not be scanned.
         if (!IsComplete)
             return false;
 
@@ -34,7 +63,8 @@ public sealed record ArticleReferenceAnalysis(
 
         foreach (var occurrence in ScanResult.References)
         {
-            foreach (var attribute in occurrence.OpeningTag.Attributes)
+            foreach (var attribute in
+                     occurrence.OpeningTag.Attributes)
             {
                 if (!attribute.Name.Equals(
                         "name",
@@ -50,13 +80,12 @@ public sealed record ArticleReferenceAnalysis(
                     continue;
 
                 reserved.Add(attribute.Value);
-
-                // Conservatively reserve the trimmed form as well.
                 reserved.Add(attribute.Value.Trim());
             }
         }
 
         names = reserved;
+
         return true;
     }
 }
