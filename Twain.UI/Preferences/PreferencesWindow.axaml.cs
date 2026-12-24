@@ -1155,16 +1155,29 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
-    /// Initializes preferences for a new editing session.
+    /// Begins editing the supplied user preferences.
     /// </summary>
-    public void BeginEditing(
-        UserPrefs preferences)
+    public void BeginEditing(UserPrefs preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
         _themeAccepted = false;
 
         InitializeThemeSelection();
+
+        RefreshLoadedPreferences(preferences);
+    }
+
+    /// <summary>
+    /// Refreshes the settings file preferences without resetting
+    /// application-wide appearance settings or theme preview state.
+    /// </summary>
+    /// <param name="preferences">
+    /// The currently active user preferences.
+    /// </param>
+    public void RefreshLoadedPreferences(UserPrefs preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
 
         InitializeProjectSelection(preferences.Project);
         InitializeLanguageSelection(preferences.LanguageCode);

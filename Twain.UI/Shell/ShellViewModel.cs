@@ -24,6 +24,12 @@ public sealed partial class ShellViewModel : ViewModelBase
     public event EventHandler? NewTalkMessagesDetected;
 
     /// <summary>
+    /// Raised after a settings file has been successfully loaded
+    /// and applied to the active workspace.
+    /// </summary>
+    public event EventHandler? SettingsLoaded;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ShellViewModel"/> class.
     /// </summary>
     /// <param name="updateService">
@@ -324,6 +330,9 @@ public sealed partial class ShellViewModel : ViewModelBase
         Workspace.ApplyLoadedSettings();
 
         CurrentSettingsFile = file;
+
+        // Notify interested UI components that settings have changed.
+        SettingsLoaded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.Controls;
 using Twain.Core.Parse;
+using Twain.Core.TwainSettings;
 using Twain.CustomModules;
 using Twain.UI.BotSettings;
 using Twain.UI.Controls;
@@ -52,6 +53,17 @@ public partial class WorkspaceView : UserControl
         RoutedEventArgs e)
     {
         OpenEmbeddedPreferences();
+    }
+
+    /// <summary>
+    /// Refreshes the embedded Preferences controls after
+    /// a settings file has been successfully loaded.
+    /// </summary>
+    public void RefreshLoadedPreferences(UserPrefs preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+
+        PreferencesView.RefreshLoadedPreferences(preferences);
     }
 
     public WorkspaceView()

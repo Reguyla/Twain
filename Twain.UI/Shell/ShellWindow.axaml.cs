@@ -91,6 +91,10 @@ public partial class ShellWindow : Window
             _subscribedShellViewModel.NewTalkMessagesDetected -=
                 ShellViewModel_NewTalkMessagesDetected;
 
+            // Unsubscribe from settings-loaded notifications.
+            _subscribedShellViewModel.SettingsLoaded -=
+                ShellViewModel_SettingsLoaded;
+
             _subscribedShellViewModel.Workspace
                 .NewTalkMessagesNotificationRequested = null;
 
@@ -126,6 +130,10 @@ public partial class ShellWindow : Window
         viewModel.NewTalkMessagesDetected +=
             ShellViewModel_NewTalkMessagesDetected;
 
+        // Subscribe to settings-loaded notifications.
+        viewModel.SettingsLoaded +=
+            ShellViewModel_SettingsLoaded;
+
         viewModel.Workspace.NewTalkMessagesNotificationRequested =
             () => ShellViewModel_NewTalkMessagesDetected(
                 viewModel,
@@ -133,6 +141,24 @@ public partial class ShellWindow : Window
 
         viewModel.Workspace.CaptchaVerificationRequested =
             ShellViewModel_CaptchaVerificationRequested;
+    }
+
+    /// <summary>
+    /// Synchronizes the embedded Preferences controls
+    /// with the newly loaded settings file.
+    /// </summary>
+    private void ShellViewModel_SettingsLoaded(
+        object? sender,
+        EventArgs e)
+    {
+        if (sender is not ShellViewModel viewModel ||
+            !ReferenceEquals(_subscribedShellViewModel, viewModel))
+        {
+            return;
+        }
+
+        MainWorkspaceView.RefreshLoadedPreferences(
+            viewModel.Preferences);
     }
 
     /// <summary>
