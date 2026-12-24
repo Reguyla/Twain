@@ -84,6 +84,122 @@ public sealed class JsonProfileMetadataStore
     }
 
     /// <summary>
+    /// Explicitly restores profile metadata from a valid backup
+    /// when the primary storage file is missing or invalid.
+    /// </summary>
+    /// <remarks>
+    /// The original backup is preserved. If an invalid primary
+    /// file exists, it is retained separately for investigation.
+    /// Restored profiles receive new revision identifiers.
+    /// </remarks>
+    public ProfileStorageRecoveryResult RestoreFromBackup()
+    {
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            ProfileStorageHealth health = new(
+                InspectFile(_filePath),
+                InspectFile(_backupFilePath));
+
+            if (!health.CanRecoverFromBackup)
+            {
+                throw new InvalidOperationException(
+                    "Profile storage cannot be restored from " +
+                    "the available backup.");
+            }
+
+            ProfileStorageDocument document =
+                ReadDocument(_backupFilePath);
+
+            foreach (ProfileMetadata profile in document.Profiles)
+            {
+                profile.RevisionID = Guid.NewGuid();
+            }
+
+            ValidateDocument(document);
+
+            string directory =
+                Path.GetDirectoryName(_filePath)!;
+
+            Directory.CreateDirectory(directory);
+
+            string temporaryFilePath = Path.Combine(
+                directory,
+                $"{Path.GetFileName(_filePath)}." +
+                $"{Guid.NewGuid():N}.recovery.tmp");
+
+            string? preservedPrimaryFilePath = null;
+
+            try
+            {
+                using (FileStream stream = new(
+                    temporaryFilePath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None))
+                {
+                    JsonSerializer.Serialize(
+                        stream,
+                        document,
+                        SerializerOptions);
+
+                    stream.Flush(flushToDisk: true);
+                }
+
+                if (health.PrimaryStatus ==
+                    ProfileStorageFileStatus.Invalid)
+                {
+                    preservedPrimaryFilePath =
+                        CreatePreservedPrimaryFilePath();
+
+                    File.Replace(
+                        temporaryFilePath,
+                        _filePath,
+                        preservedPrimaryFilePath);
+                }
+                else
+                {
+                    File.Move(
+                        temporaryFilePath,
+                        _filePath);
+                }
+
+                return new ProfileStorageRecoveryResult(
+                    document.Profiles.Count,
+                    preservedPrimaryFilePath);
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temporaryFilePath);
+                }
+                catch (IOException)
+                {
+                    // Best-effort temporary file cleanup.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Best-effort temporary file cleanup.
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Generates a unique path for preserving a damaged
+    /// primary profile metadata file.
+    /// </summary>
+    private string CreatePreservedPrimaryFilePath()
+    {
+        return $"{_filePath}.corrupt-" +
+               $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-" +
+               $"{Guid.NewGuid():N}";
+    }
+
+    /// <summary>
     /// Determines whether a profile metadata file exists,
     /// is accessible, and contains valid metadata.
     /// </summary>
