@@ -79,6 +79,9 @@ public sealed class JsonProfileMetadataStore
     {
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             if (!File.Exists(_filePath))
             {
                 if (File.Exists(_backupFilePath))
@@ -109,6 +112,9 @@ public sealed class JsonProfileMetadataStore
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ValidateDocument(document);
 
             bool primaryExists = File.Exists(_filePath);

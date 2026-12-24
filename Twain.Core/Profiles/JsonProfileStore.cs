@@ -27,19 +27,22 @@ public sealed class JsonProfileStore : IProfileStore
     public JsonProfileStore(
     IProfileMetadataStore metadataStore,
     ICredentialStore credentialStore)
-{
-    ArgumentNullException.ThrowIfNull(metadataStore);
-    ArgumentNullException.ThrowIfNull(credentialStore);
+    {
+        ArgumentNullException.ThrowIfNull(metadataStore);
+        ArgumentNullException.ThrowIfNull(credentialStore);
 
-    _metadataStore = metadataStore;
-    _credentialStore = credentialStore;
-}
+        _metadataStore = metadataStore;
+        _credentialStore = credentialStore;
+    }
 
-/// <inheritdoc />
-public IReadOnlyList<Profile> GetProfiles()
+    /// <inheritdoc />
+    public IReadOnlyList<Profile> GetProfiles()
     {
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -57,6 +60,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -77,6 +83,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -101,6 +110,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -117,6 +129,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -138,6 +153,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -390,6 +408,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -462,6 +483,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
@@ -503,6 +527,9 @@ public IReadOnlyList<Profile> GetProfiles()
         {
             lock (_syncRoot)
             {
+                using IDisposable storageLock =
+                    ProfileStorageSynchronization.Acquire();
+
                 ProfileStorageDocument document =
                     _metadataStore.Load();
 
@@ -518,6 +545,9 @@ public IReadOnlyList<Profile> GetProfiles()
         {
             lock (_syncRoot)
             {
+                using IDisposable storageLock =
+                    ProfileStorageSynchronization.Acquire();
+
                 ProfileStorageDocument document =
                     _metadataStore.Load();
 
@@ -553,6 +583,8 @@ public IReadOnlyList<Profile> GetProfiles()
     {
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
             return _metadataStore.Load().LastUsedProfileID;
         }
     }
@@ -574,6 +606,9 @@ public IReadOnlyList<Profile> GetProfiles()
 
         lock (_syncRoot)
         {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
             ProfileStorageDocument document =
                 _metadataStore.Load();
 
