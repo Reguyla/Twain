@@ -1,7 +1,4 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Threading;
+﻿using System.Diagnostics;
 using NUnit.Framework;
 using Twain.Core.Profiles;
 
@@ -19,6 +16,11 @@ public sealed class ProfileStorageCrossProcessTests
         "Twain.Tests.Profiles." +
         "ProfileStorageCrossProcessTests." +
         "MutexWorker";
+
+    private const string ProfileWorkerTestName =
+    "Twain.Tests.Profiles." +
+    "ProfileStorageCrossProcessTests." +
+    "ProfileCreationWorker";
 
     [Test]
     public void Acquire_SeparateProcess_WaitsForRelease()
@@ -155,7 +157,9 @@ public sealed class ProfileStorageCrossProcessTests
             string.Empty);
     }
 
-    private static Process StartWorker(string directory)
+    private static Process StartWorker(
+        string directory,
+        string testName = WorkerTestName)
     {
         string assemblyPath =
             typeof(ProfileStorageCrossProcessTests)
@@ -178,7 +182,7 @@ public sealed class ProfileStorageCrossProcessTests
         startInfo.ArgumentList.Add(assemblyPath);
 
         startInfo.ArgumentList.Add(
-            $"/TestCaseFilter:FullyQualifiedName={WorkerTestName}");
+            $"/TestCaseFilter:FullyQualifiedName={testName}");
 
         startInfo.Environment[WorkerEnvironmentVariable] =
             directory;
@@ -187,6 +191,252 @@ public sealed class ProfileStorageCrossProcessTests
             ?? throw new InvalidOperationException(
                 "Unable to start the profile storage " +
                 "integration test worker.");
+    }
+
+    [Test]
+    public void SaveProfile_SeparateProcesses_PreservesAllProfiles()
+    {
+        if (!string.IsNullOrEmpty(
+                Environment.GetEnvironmentVariable(
+                    WorkerEnvironmentVariable)))
+        {
+            Assert.Ignore(
+                "Not executed inside a worker process.");
+        }
+
+        const int profilesPerProcess = 20;
+
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "TwainProfileStorageCrossProcessTests",
+            Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(directory);
+
+        string filePath = Path.Combine(
+            directory,
+            "profiles.json");
+
+        string readyFile = Path.Combine(
+            directory,
+            "worker-ready");
+
+        string startFile = Path.Combine(
+            directory,
+            "start-creation");
+
+        Process? worker = null;
+
+        try
+        {
+            JsonProfileMetadataStore metadataStore = new(
+                filePath,
+                filePath + ".bak");
+
+            JsonProfileStore store = new(
+                metadataStore,
+                new UnavailableCredentialStore());
+
+            worker = StartWorker(
+                directory,
+                ProfileWorkerTestName);
+
+            Assert.That(
+                WaitForFile(
+                    readyFile,
+                    worker,
+                    TimeSpan.FromSeconds(30)),
+                Is.True,
+                "The profile creation worker did not start.");
+
+            File.WriteAllText(
+                startFile,
+                string.Empty);
+
+            for (int index = 1;
+                 index <= profilesPerProcess;
+                 index++)
+            {
+                Profile profile = new()
+                {
+                    Username = $"ParentUser{index}",
+
+                    Notes = $"Parent profile {index}"
+                };
+
+                store.SaveProfile(profile);
+            }
+
+            Assert.That(
+                worker.WaitForExit(30000),
+                Is.True,
+                "The profile creation worker did not exit.");
+
+            Assert.That(
+                worker.ExitCode,
+                Is.Zero,
+                "The profile creation worker failed.");
+
+            ProfileStorageDocument document =
+                metadataStore.Load();
+
+            int expectedCount =
+                profilesPerProcess * 2;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    document.Profiles,
+                    Has.Count.EqualTo(expectedCount));
+
+                Assert.That(
+                    document.Profiles
+                        .Select(profile => profile.ID)
+                        .Distinct()
+                        .Count(),
+                    Is.EqualTo(expectedCount));
+
+                Assert.That(
+                    document.Profiles
+                        .Select(profile => profile.CredentialID)
+                        .Distinct()
+                        .Count(),
+                    Is.EqualTo(expectedCount));
+
+                Assert.That(
+                    document.Profiles
+                        .Select(profile => profile.RevisionID)
+                        .Distinct()
+                        .Count(),
+                    Is.EqualTo(expectedCount));
+
+                Assert.That(
+                    document.HighestAllocatedProfileID,
+                    Is.EqualTo(expectedCount));
+
+                for (int index = 1;
+                     index <= profilesPerProcess;
+                     index++)
+                {
+                    Assert.That(
+                        store.GetProfile(
+                            $"ParentUser{index}")?.Notes,
+                        Is.EqualTo(
+                            $"Parent profile {index}"));
+
+                    Assert.That(
+                        store.GetProfile(
+                            $"WorkerUser{index}")?.Notes,
+                        Is.EqualTo(
+                            $"Worker profile {index}"));
+                }
+            });
+        }
+        finally
+        {
+            try
+            {
+                if (worker is not null)
+                {
+                    try
+                    {
+                        if (!worker.HasExited)
+                        {
+                            worker.Kill(
+                                entireProcessTree: true);
+
+                            worker.WaitForExit(5000);
+                        }
+                    }
+                    finally
+                    {
+                        worker.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(
+                        directory,
+                        recursive: true);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void ProfileCreationWorker()
+    {
+        string? directory =
+            Environment.GetEnvironmentVariable(
+                WorkerEnvironmentVariable);
+
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            Assert.Ignore(
+                "This test is executed by a separate " +
+                "profile storage integration test process.");
+
+            return;
+        }
+
+        const int profilesPerProcess = 20;
+
+        string filePath = Path.Combine(
+            directory,
+            "profiles.json");
+
+        string readyFile = Path.Combine(
+            directory,
+            "worker-ready");
+
+        string startFile = Path.Combine(
+            directory,
+            "start-creation");
+
+        JsonProfileMetadataStore metadataStore = new(
+            filePath,
+            filePath + ".bak");
+
+        JsonProfileStore store = new(
+            metadataStore,
+            new UnavailableCredentialStore());
+
+        File.WriteAllText(
+            readyFile,
+            string.Empty);
+
+        Stopwatch stopwatch =
+            Stopwatch.StartNew();
+
+        while (!File.Exists(startFile))
+        {
+            if (stopwatch.Elapsed >=
+                TimeSpan.FromSeconds(30))
+            {
+                Assert.Fail(
+                    "Timed out waiting for the parent " +
+                    "process to begin profile creation.");
+            }
+
+            Thread.Sleep(25);
+        }
+
+        for (int index = 1;
+             index <= profilesPerProcess;
+             index++)
+        {
+            Profile profile = new()
+            {
+                Username = $"WorkerUser{index}",
+
+                Notes = $"Worker profile {index}"
+            };
+
+            store.SaveProfile(profile);
+        }
     }
 
     private static bool WaitForFile(
