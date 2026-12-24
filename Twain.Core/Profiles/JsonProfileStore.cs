@@ -17,7 +17,8 @@ public sealed class JsonProfileStore : IProfileStore
 
     private readonly ICredentialStore _credentialStore;
 
-    private readonly object _syncRoot = new();
+    private static readonly object _syncRoot =
+        ProfileStorageSynchronization.SyncRoot;
 
     /// <summary>
     /// Initializes a profile store using the specified

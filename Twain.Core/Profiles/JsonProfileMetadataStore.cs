@@ -14,7 +14,8 @@ public sealed class JsonProfileMetadataStore
     private readonly string _filePath;
     private readonly string _backupFilePath;
 
-    private readonly object _syncRoot = new();
+    private static readonly object _syncRoot =
+        ProfileStorageSynchronization.SyncRoot;
 
     private static readonly JsonSerializerOptions SerializerOptions =
         new()
