@@ -1,6 +1,8 @@
 ﻿using NUnit.Framework;
 using Twain.Core;
+using Twain.Core.Alerts;
 using Twain.Core.Parse;
+using Twain.Core.TwainSettings;
 
 namespace Twain.Tests.Alerts;
 
@@ -383,4 +385,176 @@ public class ArticleAlertTests : RequiresInitialization
         });
     }
 
+    [TestCase(false, new int[] { }, new int[] { 1, 2, 3 })]
+    [TestCase(false, new int[] { 1, 3 }, new int[] { 1, 3 })]
+    [TestCase(true, new int[] { }, new int[] { })]
+    [TestCase(true, new int[] { 1, 3 }, new int[] { 1, 3 })]
+    [TestCase(true, new int[] { 1, 1, 3 }, new int[] { 1, 3 })]
+    public void ResolveEnabledAlertIds_RespectsConfiguration(
+    bool preferencesConfigured,
+    int[] selectedAlertIds,
+    int[] expectedAlertIds)
+    {
+        int[] availableAlertIds = { 1, 2, 3 };
+
+        List<int> result =
+            ArticleAlertHelper.ResolveEnabledAlertIds(
+                availableAlertIds,
+                selectedAlertIds,
+                preferencesConfigured);
+
+        Assert.That(
+            result,
+            Is.EqualTo(expectedAlertIds));
+    }
+
+    [TestCase(false, new int[] { }, 1, true)]
+    [TestCase(false, new int[] { 1, 3 }, 1, true)]
+    [TestCase(false, new int[] { 1, 3 }, 2, false)]
+    [TestCase(true, new int[] { }, 1, false)]
+    [TestCase(true, new int[] { 1, 3 }, 1, true)]
+    [TestCase(true, new int[] { 1, 3 }, 2, false)]
+    public void IsAlertEnabled_RespectsConfiguration(
+        bool preferencesConfigured,
+        int[] enabledAlertIds,
+        int alertId,
+        bool expected)
+    {
+        bool result =
+            ArticleAlertHelper.IsAlertEnabled(
+                enabledAlertIds,
+                alertId,
+                preferencesConfigured);
+
+        Assert.That(result, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ResolveEnabledAlertIds_RemovesDuplicateAvailableIds()
+    {
+        int[] availableAlertIds = { 1, 1, 2, 3, 3 };
+
+        List<int> result =
+            ArticleAlertHelper.ResolveEnabledAlertIds(
+                availableAlertIds,
+                Array.Empty<int>(),
+                preferencesConfigured: false);
+
+        Assert.That(
+            result,
+            Is.EqualTo(new[] { 1, 2, 3 }));
+    }
+
+    [Test]
+    public void AlertPreferences_DefaultConfiguration()
+    {
+        UserPrefs preferences = new();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                preferences.General.AlertPreferencesConfigured,
+                Is.False);
+
+            Assert.That(
+                preferences.General.AlertPreferences,
+                Is.Empty);
+        });
+    }
+
+    [TestCase(true, new int[] { 1, 4, 7 })]
+    [TestCase(true, new int[] { })]
+    [TestCase(false, new int[] { 1, 4, 7 })]
+    [TestCase(false, new int[] { })]
+    public void AlertPreferences_XmlRoundTrip(
+    bool preferencesConfigured,
+    int[] enabledAlertIds)
+    {
+        string file = Path.Combine(
+            Path.GetTempPath(),
+            $"Twain-AlertPreferences-{Guid.NewGuid():N}.xml");
+
+        try
+        {
+            UserPrefs original = new();
+
+            original.General.AlertPreferencesConfigured =
+                preferencesConfigured;
+
+            original.General.AlertPreferences =
+                enabledAlertIds.ToList();
+
+            UserPrefs.SavePrefs(original, file);
+
+            UserPrefs restored = UserPrefs.LoadPrefs(file);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    restored.General.AlertPreferencesConfigured,
+                    Is.EqualTo(preferencesConfigured));
+
+                Assert.That(
+                    restored.General.AlertPreferences,
+                    Is.EqualTo(enabledAlertIds));
+            });
+        }
+        finally
+        {
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
+    [TestCase("")]
+    [TestCase("<int>1</int><int>4</int><int>7</int>")]
+    public void AlertPreferences_LegacyXmlWithoutConfigurationFlag(
+    string alertXml)
+    {
+        string file = Path.Combine(
+            Path.GetTempPath(),
+            $"Twain-LegacyAlerts-{Guid.NewGuid():N}.xml");
+
+        try
+        {
+            string xml = $"""
+            <AutoWikiBrowserPreferences>
+                <General>
+                    <AlertPreferences>
+                        {alertXml}
+                    </AlertPreferences>
+                </General>
+            </AutoWikiBrowserPreferences>
+            """;
+
+            File.WriteAllText(file, xml);
+
+            UserPrefs restored = UserPrefs.LoadPrefs(file);
+
+            int[] expectedAlertIds =
+                string.IsNullOrEmpty(alertXml)
+                    ? Array.Empty<int>()
+                    : new[] { 1, 4, 7 };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    restored.General.AlertPreferencesConfigured,
+                    Is.False);
+
+                Assert.That(
+                    restored.General.AlertPreferences,
+                    Is.EqualTo(expectedAlertIds));
+            });
+        }
+        finally
+        {
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+        }
+    }
 }

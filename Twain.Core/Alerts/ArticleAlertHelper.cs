@@ -137,6 +137,44 @@ public static class ArticleAlertHelper
     }
 
     /// <summary>
+    /// Resolves the enabled alert identifiers while distinguishing
+    /// an unconfigured selection from an explicitly empty selection.
+    /// </summary>
+    public static List<int> ResolveEnabledAlertIds(
+        IEnumerable<int> availableAlertIds,
+        IEnumerable<int> selectedAlertIds,
+        bool preferencesConfigured)
+    {
+        ArgumentNullException.ThrowIfNull(availableAlertIds);
+        ArgumentNullException.ThrowIfNull(selectedAlertIds);
+
+        List<int> selected =
+            selectedAlertIds.Distinct().ToList();
+
+        if (!preferencesConfigured && selected.Count == 0)
+        {
+            return availableAlertIds.Distinct().ToList();
+        }
+
+        return selected;
+    }
+
+    /// <summary>
+    /// Determines whether an alert is enabled while respecting
+    /// explicitly configured empty selections.
+    /// </summary>
+    public static bool IsAlertEnabled(
+        IReadOnlyCollection<int> enabledAlertIds,
+        int alertId,
+        bool preferencesConfigured)
+    {
+        ArgumentNullException.ThrowIfNull(enabledAlertIds);
+
+        return (!preferencesConfigured && enabledAlertIds.Count == 0) ||
+            enabledAlertIds.Contains(alertId);
+    }
+
+    /// <summary>
     /// Determines whether an alert should be selected from the stored alert
     /// preference identifiers.
     /// </summary>

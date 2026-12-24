@@ -21,6 +21,7 @@ public partial class PreferencesWindow : UserControl
 {
     private readonly Dictionary<int, CheckBox> _alertCheckBoxes = new();
 
+    private bool _alertPreferencesConfigured;
     private TwainTheme _originalTheme;
     private bool _initializingTheme = true;
     private bool _themeAccepted;
@@ -477,6 +478,9 @@ public partial class PreferencesWindow : UserControl
         PrefDBScannerUseCurrentArticleList =
             tools.DatabaseScannerUseCurrentArticleList;
 
+        _alertPreferencesConfigured =
+            general.AlertPreferencesConfigured;
+
         AlertPreferences =
             general.AlertPreferences;
 
@@ -665,6 +669,8 @@ public partial class PreferencesWindow : UserControl
 
         general.AlertPreferences =
             AlertPreferences;
+
+        general.AlertPreferencesConfigured = true;
 
         general.GeneralFixPreferences.SetEnabledFixes(
             GeneralFixesControl.GetEnabledFixes());
@@ -1273,7 +1279,8 @@ public partial class PreferencesWindow : UserControl
 
             return ArticleAlertHelper.ResolveEnabledAlertIds(
                 availableAlertIds,
-                selectedAlertIds);
+                selectedAlertIds,
+                preferencesConfigured: true);
         }
 
         set
@@ -1286,7 +1293,8 @@ public partial class PreferencesWindow : UserControl
                 alert.Value.IsChecked =
                     ArticleAlertHelper.IsAlertEnabled(
                         value,
-                        alert.Key);
+                        alert.Key,
+                        _alertPreferencesConfigured);
             }
         }
     }

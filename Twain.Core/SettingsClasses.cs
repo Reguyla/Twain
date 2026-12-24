@@ -447,6 +447,9 @@ public class GeneralPrefs
 
     public bool LoggingEnabled = true;
 
+    /// <summary>
+    /// Stores the identifiers of individually enabled article alerts.
+    /// </summary>
     public List<int> AlertPreferences = new();
 
     /// <summary>
@@ -454,6 +457,15 @@ public class GeneralPrefs
     /// </summary>
     public GeneralFixPreferences GeneralFixPreferences = new();
 
+    /// <summary>
+    /// Indicates whether the editor has explicitly configured
+    /// the enabled article alerts.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to false for compatibility with legacy settings
+    /// files that do not contain an explicit alert configuration.
+    /// </remarks>
+    public bool AlertPreferencesConfigured = false;
 }
 
 [Serializable]

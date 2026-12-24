@@ -3720,8 +3720,11 @@ public partial class WorkspaceViewModel : ObservableObject
         List<int> enabledAlertIds =
             Preferences.General.AlertPreferences;
 
-        // Legacy settings use an empty list to mean all alerts enabled.
-        bool allAlertsEnabled = enabledAlertIds.Count == 0;
+        // Preserve the legacy default only when alerts have not
+        // been explicitly configured.
+        bool allAlertsEnabled =
+            !Preferences.General.AlertPreferencesConfigured &&
+            enabledAlertIds.Count == 0;
 
         // The evaluator currently checks template patterns against article markup.
         // Keep the full text until a dedicated extraction method is verified.
