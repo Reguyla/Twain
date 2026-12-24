@@ -41,6 +41,23 @@ public class Profile
     internal Guid CredentialID { get; set; }
 
     /// <summary>
+    /// Gets or sets the revision identifier of the
+    /// persisted profile metadata.
+    /// </summary>
+    internal Guid RevisionID { get; set; }
+
+    /// <summary>
+    /// Gets or sets the saved password observed when
+    /// the profile was retrieved or successfully saved.
+    /// </summary>
+    /// <remarks>
+    /// Used internally to detect intervening credential
+    /// changes before saving an existing profile.
+    /// This value must never be persisted or logged.
+    /// </remarks>
+    internal string? OriginalSavedPassword { get; set; }
+
+    /// <summary>
     /// Gets or sets the username associated with the profile.
     /// </summary>
     public string Username { get; set; } = string.Empty;

@@ -144,13 +144,16 @@ public IReadOnlyList<Profile> GetProfiles()
 
             ProfileMetadata metadata;
 
+            string? previousPassword = null;
+
             if (isNewProfile)
             {
-                if (profile.CredentialID != Guid.Empty)
+                if (profile.CredentialID != Guid.Empty ||
+                    profile.RevisionID != Guid.Empty)
                 {
                     throw new InvalidOperationException(
                         "An unsaved profile cannot already have " +
-                        "a permanent credential identifier.");
+                        "persistent identity or revision identifiers.");
                 }
 
                 int profileId =
@@ -172,19 +175,79 @@ public IReadOnlyList<Profile> GetProfiles()
 
                 ValidateProfileIdentity(profile, metadata);
 
+                ValidateProfileRevision(profile, metadata);
+
+                if (_credentialStore.IsAvailable)
+                {
+                    previousPassword =
+                        _credentialStore.GetPassword(
+                            metadata.CredentialID);
+
+                    ValidateCredentialRevision(
+                        profile,
+                        previousPassword);
+                }
+
                 metadata.Username = profile.Username;
                 metadata.DefaultSettings = profile.DefaultSettings;
                 metadata.Notes = profile.Notes;
             }
+
+            metadata.RevisionID = Guid.NewGuid();
 
             SaveProfileDocument(
                 document,
                 metadata,
                 profile.Password);
 
-            // Assign identifiers only after successful persistence.
+            // Update the application-facing profile only
+            // after successful persistence.
             profile.ID = metadata.ID;
             profile.CredentialID = metadata.CredentialID;
+            profile.RevisionID = metadata.RevisionID;
+
+            profile.OriginalSavedPassword =
+                string.IsNullOrEmpty(profile.Password)
+                    ? previousPassword
+                    : profile.Password;
+        }
+    }
+
+    /// <summary>
+    /// Verifies that the profile metadata has not changed
+    /// since the application-facing profile was retrieved.
+    /// </summary>
+    private static void ValidateProfileRevision(
+        Profile profile,
+        ProfileMetadata metadata)
+    {
+        if (profile.RevisionID == Guid.Empty ||
+            profile.RevisionID != metadata.RevisionID)
+        {
+            throw new InvalidOperationException(
+                "The stored profile has been modified since " +
+                "it was loaded. Reload the profile before " +
+                "attempting to save it.");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that the saved credential has not changed
+    /// since the application-facing profile was retrieved.
+    /// </summary>
+    private static void ValidateCredentialRevision(
+        Profile profile,
+        string? currentPassword)
+    {
+        if (!string.Equals(
+                profile.OriginalSavedPassword,
+                currentPassword,
+                StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "The saved profile credential has changed " +
+                "since the profile was loaded. Reload the " +
+                "profile before attempting to save it.");
         }
     }
 
@@ -559,21 +622,31 @@ public IReadOnlyList<Profile> GetProfiles()
     /// metadata and its associated secure credential.
     /// </summary>
     private Profile CreateProfile(
-        ProfileMetadata metadata) =>
-        new()
+        ProfileMetadata metadata)
+    {
+        string? savedPassword = _credentialStore.IsAvailable
+            ? _credentialStore.GetPassword(metadata.CredentialID)
+            : null;
+
+        return new Profile
         {
             ID = metadata.ID,
 
             CredentialID = metadata.CredentialID,
 
+            RevisionID = metadata.RevisionID,
+
             Username = metadata.Username,
 
-            Password = ReadPassword(metadata),
+            Password = savedPassword ?? string.Empty,
+
+            OriginalSavedPassword = savedPassword,
 
             DefaultSettings = metadata.DefaultSettings,
 
             Notes = metadata.Notes
         };
+    }
 
     /// <summary>
     /// Retrieves the password associated with profile metadata.

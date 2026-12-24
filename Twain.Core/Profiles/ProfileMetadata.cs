@@ -26,6 +26,16 @@ public sealed class ProfileMetadata
     public Guid CredentialID { get; set; }
 
     /// <summary>
+    /// Gets or sets the revision identifier associated
+    /// with the current persisted profile metadata.
+    /// </summary>
+    /// <remarks>
+    /// A new revision identifier is assigned whenever
+    /// the profile metadata is saved through the profile store.
+    /// </remarks>
+    public Guid RevisionID { get; set; } = Guid.NewGuid();
+
+    /// <summary>
     /// Gets or sets the username associated with the profile.
     /// </summary>
     public string Username { get; set; } = string.Empty;
