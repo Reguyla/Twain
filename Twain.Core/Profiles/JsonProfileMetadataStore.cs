@@ -116,6 +116,8 @@ public sealed class JsonProfileMetadataStore
             foreach (ProfileMetadata profile in document.Profiles)
             {
                 profile.RevisionID = Guid.NewGuid();
+
+                profile.RequiresCredentialVerification = true;
             }
 
             ValidateDocument(document);

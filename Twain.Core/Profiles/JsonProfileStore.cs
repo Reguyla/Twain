@@ -196,7 +196,17 @@ public sealed class JsonProfileStore : IProfileStore
 
                 ValidateProfileRevision(profile, metadata);
 
-                if (_credentialStore.IsAvailable)
+                if (metadata.RequiresCredentialVerification &&
+                    !string.IsNullOrEmpty(profile.Password))
+                {
+                    throw new InvalidOperationException(
+                        "The recovered profile requires explicit " +
+                        "credential replacement before a password " +
+                        "can be saved.");
+                }
+
+                if (!metadata.RequiresCredentialVerification &&
+                    _credentialStore.IsAvailable)
                 {
                     previousPassword =
                         _credentialStore.GetPassword(
@@ -494,6 +504,13 @@ public sealed class JsonProfileStore : IProfileStore
                 ?? throw new InvalidOperationException(
                     $"Profile {id} does not exist.");
 
+            if (metadata.RequiresCredentialVerification)
+            {
+                throw new InvalidOperationException(
+                    "The recovered profile requires explicit " +
+                    "credential replacement.");
+            }
+
             if (!_credentialStore.IsAvailable)
             {
                 throw new PlatformNotSupportedException(
@@ -660,9 +677,12 @@ public sealed class JsonProfileStore : IProfileStore
     private Profile CreateProfile(
         ProfileMetadata metadata)
     {
-        string? savedPassword = _credentialStore.IsAvailable
-            ? _credentialStore.GetPassword(metadata.CredentialID)
-            : null;
+        string? savedPassword =
+            !metadata.RequiresCredentialVerification &&
+            _credentialStore.IsAvailable
+                ? _credentialStore.GetPassword(
+                    metadata.CredentialID)
+                : null;
 
         return new Profile
         {
@@ -690,8 +710,11 @@ public sealed class JsonProfileStore : IProfileStore
     private string ReadPassword(
         ProfileMetadata metadata)
     {
-        if (!_credentialStore.IsAvailable)
+        if (metadata.RequiresCredentialVerification ||
+            !_credentialStore.IsAvailable)
+        {
             return string.Empty;
+        }
 
         return _credentialStore.GetPassword(
             metadata.CredentialID)

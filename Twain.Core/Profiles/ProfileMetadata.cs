@@ -36,6 +36,17 @@ public sealed class ProfileMetadata
     public Guid RevisionID { get; set; }
 
     /// <summary>
+    /// Indicates whether the saved credential must be
+    /// replaced before it can be used for authentication.
+    /// </summary>
+    /// <remarks>
+    /// This flag is set during backup recovery because
+    /// restored metadata may not describe the account
+    /// associated with the currently stored credential.
+    /// </remarks>
+    public bool RequiresCredentialVerification { get; set; }
+
+    /// <summary>
     /// Gets or sets the username associated with the profile.
     /// </summary>
     public string Username { get; set; } = string.Empty;
