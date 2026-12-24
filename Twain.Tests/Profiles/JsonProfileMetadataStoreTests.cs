@@ -799,4 +799,151 @@ public sealed class JsonProfileMetadataStoreTests
             File.ReadAllText(_filePath),
             Is.EqualTo(originalJson));
     }
+
+    [Test]
+    public void InspectStorage_NoFiles_ReturnsUninitialized()
+    {
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(health.IsUninitialized, Is.True);
+            Assert.That(File.Exists(_filePath), Is.False);
+            Assert.That(File.Exists(_filePath + ".bak"), Is.False);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_ValidPrimary_ReturnsValid()
+    {
+        _store.Save(CreateDocument());
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.PrimaryStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Valid));
+
+            Assert.That(
+                health.BackupStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Missing));
+        });
+    }
+
+    [Test]
+    public void InspectStorage_ValidPrimaryAndBackup_ReturnsValid()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(health.IsPrimaryValid, Is.True);
+            Assert.That(health.IsBackupValid, Is.True);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_CorruptPrimary_ValidBackup_CanRecover()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        File.WriteAllText(_filePath, "{invalid json");
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.PrimaryStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Invalid));
+
+            Assert.That(health.IsBackupValid, Is.True);
+            Assert.That(health.CanRecoverFromBackup, Is.True);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_MissingPrimary_ValidBackup_CanRecover()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        File.Delete(_filePath);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.PrimaryStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Missing));
+
+            Assert.That(health.IsBackupValid, Is.True);
+            Assert.That(health.CanRecoverFromBackup, Is.True);
+            Assert.That(File.Exists(_filePath), Is.False);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_BothFilesCorrupt_CannotRecover()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        File.WriteAllText(_filePath, "{invalid primary");
+        File.WriteAllText(_filePath + ".bak", "{invalid backup");
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.PrimaryStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Invalid));
+
+            Assert.That(
+                health.BackupStatus,
+                Is.EqualTo(ProfileStorageFileStatus.Invalid));
+
+            Assert.That(health.CanRecoverFromBackup, Is.False);
+        });
+    }
+
+    [Test]
+    public void InspectStorage_DoesNotModifyEitherFile()
+    {
+        _store.Save(CreateDocument());
+        _store.Save(CreateDocument());
+
+        string primaryBefore =
+            File.ReadAllText(_filePath);
+
+        string backupBefore =
+            File.ReadAllText(_filePath + ".bak");
+
+        _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(primaryBefore));
+
+            Assert.That(
+                File.ReadAllText(_filePath + ".bak"),
+                Is.EqualTo(backupBefore));
+        });
+    }
 }

@@ -67,6 +67,62 @@ public sealed class JsonProfileMetadataStore
     }
 
     /// <summary>
+    /// Inspects the primary and backup profile metadata files
+    /// without modifying either file.
+    /// </summary>
+    public ProfileStorageHealth InspectStorage()
+    {
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            return new ProfileStorageHealth(
+                InspectFile(_filePath),
+                InspectFile(_backupFilePath));
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a profile metadata file exists,
+    /// is accessible, and contains valid metadata.
+    /// </summary>
+    private static ProfileStorageFileStatus InspectFile(
+        string filePath)
+    {
+        try
+        {
+            ReadDocument(filePath);
+
+            return ProfileStorageFileStatus.Valid;
+        }
+        catch (FileNotFoundException)
+        {
+            return ProfileStorageFileStatus.Missing;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return ProfileStorageFileStatus.Missing;
+        }
+        catch (JsonException)
+        {
+            return ProfileStorageFileStatus.Invalid;
+        }
+        catch (InvalidDataException)
+        {
+            return ProfileStorageFileStatus.Invalid;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return ProfileStorageFileStatus.Inaccessible;
+        }
+        catch (IOException)
+        {
+            return ProfileStorageFileStatus.Inaccessible;
+        }
+    }
+
+    /// <summary>
     /// Loads the persistent profile metadata document.
     /// </summary>
     /// <remarks>
