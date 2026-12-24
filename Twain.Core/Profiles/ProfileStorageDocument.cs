@@ -19,8 +19,12 @@ public sealed class ProfileStorageDocument
     /// Gets or sets the highest profile identifier ever allocated.
     /// </summary>
     /// <remarks>
-    /// Profile identifiers must not be reused after deletion because
-    /// secure credentials are associated with these identifiers.
+    /// Profile identifiers must not be reused after deletion to
+    /// preserve stable profile identity and prevent stale profile
+    /// references from identifying newly created profiles.
+    ///
+    /// Secure credentials are associated with separate permanent
+    /// credential identifiers.
     /// </remarks>
     public int HighestAllocatedProfileID { get; set; }
 
