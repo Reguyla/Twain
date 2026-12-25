@@ -747,6 +747,17 @@ public sealed class JsonProfileStore : IProfileStore
 
             ValidateProfileRevision(profile, metadata);
 
+            if (!string.Equals(
+                profile.Username,
+                metadata.Username,
+                StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "The profile username has changed. " +
+                    "Reload the profile before replacing " +
+                    "its saved credential.");
+            }
+
             if (!metadata.RequiresCredentialVerification)
             {
                 throw new InvalidOperationException(

@@ -528,4 +528,44 @@ public sealed class JsonProfileCredentialReplacementTests
 
         return _store.GetProfile(profile.ID)!;
     }
+
+    [Test]
+    public void ReplaceRecoveredCredential_UnsavedUsernameChange_Throws()
+    {
+        Profile profile = CreateRecoveredProfile();
+
+        profile.Username = "DifferentUser";
+
+        int readsBefore =
+            _credentials.GetPasswordAttempts;
+
+        int writesBefore =
+            _credentials.SetPasswordAttempts;
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.ReplaceRecoveredCredential(
+                profile,
+                "ReplacementPassword"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _credentials.GetPasswordAttempts,
+                Is.EqualTo(readsBefore));
+
+            Assert.That(
+                _credentials.SetPasswordAttempts,
+                Is.EqualTo(writesBefore));
+
+            Assert.That(
+                _metadataStore.Load()
+                    .Profiles.Single()
+                    .RequiresCredentialVerification,
+                Is.True);
+
+            Assert.That(
+                profile.Password,
+                Is.Empty);
+        });
+    }
 }
