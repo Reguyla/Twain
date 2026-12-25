@@ -2,9 +2,10 @@
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="using:Twain.UI.ViewModels.Workspaces"
+    xmlns:vm="using:Twain.UI.Alerts"
+    xmlns:coreAlerts="using:Twain.Core.Alerts"
     x:Class="Twain.UI.Alerts.ArticleAlertsView"
-    x:DataType="vm:WorkspaceViewModel"
+    x:DataType="vm:ArticleAlertsViewModel"
     Foreground="{DynamicResource TwainTextPrimaryBrush}">
 
     <UserControl.Styles>
@@ -84,7 +85,7 @@
                         VerticalAlignment="Center">
 
                         <TextBlock
-                            Text="{Binding Options.Alerts.Count}"
+                            Text="{Binding AlertCount}"
                             FontSize="{DynamicResource TwainFontSizeSmall}"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TwainTextSecondaryBrush}"
@@ -106,10 +107,10 @@
 
                 <ItemsControl
                     Margin="6"
-                    ItemsSource="{Binding Options.Alerts}">
+                    ItemsSource="{Binding Alerts}">
 
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:CompileBindings="False">
+                        <DataTemplate x:DataType="coreAlerts:DetectedArticleAlert">
 
                             <Border
                                 Classes="twain-alert-item"
@@ -122,7 +123,7 @@
                                 PointerPressed="AlertItem_PointerPressed">
 
                                 <TextBlock
-                                    Text="{Binding}"
+                                    Text="{Binding Message}"
                                     TextWrapping="Wrap" />
 
                             </Border>

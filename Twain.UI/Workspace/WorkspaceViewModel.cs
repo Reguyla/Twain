@@ -23,6 +23,7 @@ using Twain.Core.TwainSettings;
 using Twain.Core.Workspaces;
 using Twain.Core.Workspaces.Layouts;
 using Twain.Core.Workspaces.Panes;
+using Twain.UI.Alerts;
 using Twain.UI.BotSettings;
 using Twain.UI.Controls;
 using Twain.UI.Diff;
@@ -171,6 +172,12 @@ public partial class WorkspaceViewModel : ObservableObject
     /// including detected issue locations.
     /// </summary>
     public ArticleAlertResult? CurrentAlertResult { get; private set; }
+
+    /// <summary>
+    /// Gets the view model responsible for presenting
+    /// alerts detected in the current article.
+    /// </summary>
+    public ArticleAlertsViewModel ArticleAlerts { get; } = new();
 
     /// <summary>
     /// Gets the number of successfully saved edits in this session.
@@ -2897,7 +2904,7 @@ public partial class WorkspaceViewModel : ObservableObject
         Options.ResetArticleStatistics();
 
         CurrentAlertResult = null;
-        Options.ResetAlerts();
+        ArticleAlerts.ClearAlerts();
 
         BotSettings.CurrentArticleNudgeCount = 0;
 
@@ -2970,7 +2977,7 @@ public partial class WorkspaceViewModel : ObservableObject
         Options.ResetArticleStatistics();
 
         CurrentAlertResult = null;
-        Options.ResetAlerts();
+        ArticleAlerts.ClearAlerts();
 
         // Select the next snapshot entry, even when previously
         // processed articles were retained in Make List.
@@ -3005,7 +3012,7 @@ public partial class WorkspaceViewModel : ObservableObject
                 // With Skip if No Alerts enabled, retain changed
                 // articles only when at least one alert was found.
                 if (Options.SkipIfNoAlerts &&
-                    Options.Alerts.Count == 0)
+                    CurrentAlertResult?.DetectedAlerts.Count is not > 0)
                 {
                     CurrentArticle!.TwainSkip("Page has no alerts");
 
@@ -3372,7 +3379,7 @@ public partial class WorkspaceViewModel : ObservableObject
         // Preserve legacy Twain behavior: skip articles with no
         // enabled alerts when the option is selected.
         if (Options.SkipIfNoAlerts &&
-            Options.Alerts.Count == 0)
+            CurrentAlertResult?.DetectedAlerts.Count is not > 0)
         {
             CurrentArticle!.TwainSkip("Page has no alerts");
 
@@ -3690,7 +3697,7 @@ public partial class WorkspaceViewModel : ObservableObject
         {
             CurrentAlertResult = null;
             _alertEvaluatedText = null;
-            Options.ResetAlerts();
+            ArticleAlerts.ClearAlerts();
             return;
         }
 
@@ -3723,8 +3730,8 @@ public partial class WorkspaceViewModel : ObservableObject
         CurrentAlertResult = result;
         _alertEvaluatedText = articleText;
 
-        // Continue updating the existing Alerts panel.
-        Options.UpdateAlerts(result.Alerts);
+        // Update the dedicated article alerts view model.
+        ArticleAlerts.UpdateAlerts(result);
     }
 
     /// <summary>

@@ -480,11 +480,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     private int _americanDateCount;
 
     /// <summary>
-    /// Gets the alerts reported for the current article.
-    /// </summary>
-    public ObservableCollection<string> Alerts { get; } = [];
-
-    /// <summary>
     /// Gets the duplicate wikilinks detected in the current article.
     /// </summary>
     public ObservableCollection<string> DuplicateWikilinks { get; } = [];
@@ -858,32 +853,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         DuplicateWikilinks.Clear();
 
         OnPropertyChanged(nameof(HasDuplicateWikilinks));
-    }
-
-    /// <summary>
-    /// Updates the alerts displayed for the current article.
-    /// </summary>
-    /// <param name="alerts">
-    /// The alert descriptions to display.
-    /// </param>
-    public void UpdateAlerts(IEnumerable<string> alerts)
-    {
-        ArgumentNullException.ThrowIfNull(alerts);
-
-        Alerts.Clear();
-
-        foreach (string alert in alerts)
-        {
-            Alerts.Add(alert);
-        }
-    }
-
-    /// <summary>
-    /// Clears the alerts displayed for the current article.
-    /// </summary>
-    public void ResetAlerts()
-    {
-        Alerts.Clear();
     }
 
     /// <summary>

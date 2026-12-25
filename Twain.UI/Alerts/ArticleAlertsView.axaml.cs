@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Twain.Core.Alerts;
 
 namespace Twain.UI.Alerts;
 
@@ -37,12 +38,12 @@ public partial class ArticleAlertsView : UserControl
         }
 
         if (sender is not Border border ||
-            border.DataContext is not string alertText)
+            border.DataContext is not DetectedArticleAlert alert)
         {
             return;
         }
 
-        AlertActivated?.Invoke(this, alertText);
+        AlertActivated?.Invoke(this, alert.Message);
 
         e.Handled = true;
     }

@@ -35,657 +35,658 @@
 
     </UserControl.Resources>
 
-<Grid
-    x:Name="WorkspaceLayoutGrid"
-    Background="{DynamicResource TwainWorkspaceBackgroundBrush}"
-    RowDefinitions="*,Auto">
+    <Grid
+        x:Name="WorkspaceLayoutGrid"
+        Background="{DynamicResource TwainWorkspaceBackgroundBrush}"
+        RowDefinitions="*,Auto">
 
-    <!-- Navigation width is controlled by WorkspaceView.axaml.cs. -->
-    <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="220" />
-        <ColumnDefinition Width="1" />
-        <ColumnDefinition Width="*" />
-    </Grid.ColumnDefinitions>
-
-
-<!-- Left navigation -->
-
-<Border
-    x:Name="NavigationBorder"
-    Grid.Row="0"
-    Grid.RowSpan="2"
-    Grid.Column="0"
-    Padding="12"
-    Background="{DynamicResource TwainSurfaceBrush}"
-    BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-    BorderThickness="0,0,1,0">
+        <!-- Navigation width is controlled by WorkspaceView.axaml.cs. -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="1" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
 
-    <Border.Styles>
-        <!-- Navigation-only styles. All colors come from the active Twain theme. -->
-        <Style Selector="Button.twain-nav-action">
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{DynamicResource TwainControlCornerRadius}" />
-        </Style>
-        <Style Selector="Button.twain-nav-action:pointerover">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainBorderSubtleBrush}" />
-        </Style>
-        <Style Selector="Button.twain-nav-action:pressed">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentPressedBrush}" />
-        </Style>
-        <Style Selector="Button.twain-nav-action:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TwainTextDisabledBrush}" />
-        </Style>
+        <!-- Left navigation -->
 
-        <Style Selector="ToggleButton.twain-nav-toggle">
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{DynamicResource TwainControlCornerRadius}" />
-        </Style>
-        <Style Selector="ToggleButton.twain-nav-toggle:pointerover">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainBorderSubtleBrush}" />
-        </Style>
-        <Style Selector="ToggleButton.twain-nav-toggle:pressed">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentPressedBrush}" />
-        </Style>
-        <Style Selector="ToggleButton.twain-nav-toggle:checked">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style Selector="ToggleButton.twain-nav-toggle:checked:pointerover">
-            <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentHoverBrush}" />
-        </Style>
-        <Style Selector="ToggleButton.twain-nav-toggle:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TwainTextDisabledBrush}" />
-        </Style>
-        <Style Selector="PathIcon">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-    </Border.Styles>
+        <Border
+            x:Name="NavigationBorder"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Grid.Column="0"
+            Padding="12"
+            Background="{DynamicResource TwainSurfaceBrush}"
+            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+            BorderThickness="0,0,1,0">
 
 
-    <ScrollViewer
-        HorizontalScrollBarVisibility="Disabled"
-        VerticalScrollBarVisibility="Auto">
+            <Border.Styles>
+                <!-- Navigation-only styles. All colors come from the active Twain theme. -->
+                <Style Selector="Button.twain-nav-action">
+                    <Setter Property="MinHeight" Value="36" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                    <Setter Property="Padding" Value="10,7" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource TwainControlCornerRadius}" />
+                </Style>
+                <Style Selector="Button.twain-nav-action:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainBorderSubtleBrush}" />
+                </Style>
+                <Style Selector="Button.twain-nav-action:pressed">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentPressedBrush}" />
+                </Style>
+                <Style Selector="Button.twain-nav-action:disabled">
+                    <Setter Property="Foreground" Value="{DynamicResource TwainTextDisabledBrush}" />
+                </Style>
 
-        <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
+                <Style Selector="ToggleButton.twain-nav-toggle">
+                    <Setter Property="MinHeight" Value="36" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                    <Setter Property="Padding" Value="10,7" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource TwainControlCornerRadius}" />
+                </Style>
+                <Style Selector="ToggleButton.twain-nav-toggle:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainBorderSubtleBrush}" />
+                </Style>
+                <Style Selector="ToggleButton.twain-nav-toggle:pressed">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentPressedBrush}" />
+                </Style>
+                <Style Selector="ToggleButton.twain-nav-toggle:checked">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TwainTextPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+                <Style Selector="ToggleButton.twain-nav-toggle:checked:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource TwainSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource TwainAccentHoverBrush}" />
+                </Style>
+                <Style Selector="ToggleButton.twain-nav-toggle:disabled">
+                    <Setter Property="Foreground" Value="{DynamicResource TwainTextDisabledBrush}" />
+                </Style>
+                <Style Selector="PathIcon">
+                    <Setter Property="Width" Value="18" />
+                    <Setter Property="Height" Value="18" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+            </Border.Styles>
 
-            <!-- Keep the toggle accessible in both navigation states. -->
-            <Button Classes="twain-nav-action"
-                Command="{Binding ToggleNavigationCommand}"
-                ToolTip.Tip="Collapse or expand navigation"
-                HorizontalContentAlignment="Center"
-                HorizontalAlignment="Stretch">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon
-                        IsVisible="{Binding IsNavigationExpanded}"
-                        Data="M 3,4 L 21,4 L 21,20 L 3,20 Z M 9,4 L 9,20 M 7,10 L 4,12 L 7,14" />
-                    <PathIcon
-                        IsVisible="{Binding IsNavigationCollapsed}"
-                        Data="M 3,4 L 21,4 L 21,20 L 3,20 Z M 9,4 L 9,20 M 5,10 L 8,12 L 5,14" />
-                    <TextBlock
-                        IsVisible="{Binding IsNavigationExpanded}"
-                        VerticalAlignment="Center"
-                        Text="Collapse navigation" />
-                </StackPanel>
-            </Button>
+
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+
+                <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
+
+                    <!-- Keep the toggle accessible in both navigation states. -->
+                    <Button Classes="twain-nav-action"
+                            Command="{Binding ToggleNavigationCommand}"
+                            ToolTip.Tip="Collapse or expand navigation"
+                            HorizontalContentAlignment="Center"
+                            HorizontalAlignment="Stretch">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon
+                                IsVisible="{Binding IsNavigationExpanded}"
+                                Data="M 3,4 L 21,4 L 21,20 L 3,20 Z M 9,4 L 9,20 M 7,10 L 4,12 L 7,14" />
+                            <PathIcon
+                                IsVisible="{Binding IsNavigationCollapsed}"
+                                Data="M 3,4 L 21,4 L 21,20 L 3,20 Z M 9,4 L 9,20 M 5,10 L 8,12 L 5,14" />
+                            <TextBlock
+                                IsVisible="{Binding IsNavigationExpanded}"
+                                VerticalAlignment="Center"
+                                Text="Collapse navigation" />
+                        </StackPanel>
+                    </Button>
 
 
-            <TextBlock IsVisible="{Binding IsNavigationExpanded}"
-                Margin="4,4,4,12"
-                FontSize="{DynamicResource TwainFontSizeLarge}"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TwainTextPrimaryBrush}"
-                Text="Twain" />
+                    <TextBlock IsVisible="{Binding IsNavigationExpanded}"
+                               Margin="4,4,4,12"
+                               FontSize="{DynamicResource TwainFontSizeLarge}"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TwainTextPrimaryBrush}"
+                               Text="Twain" />
 
-            <!-- Editing Options -->
+                    <!-- Editing Options -->
 
-            <TextBlock IsVisible="{Binding IsNavigationExpanded}"
-                Margin="4,4,4,6"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TwainTextSecondaryBrush}"
-                Text="Editing Options" />
+                    <TextBlock IsVisible="{Binding IsNavigationExpanded}"
+                               Margin="4,4,4,6"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                               Text="Editing Options" />
 
-            <ToggleButton Classes="twain-nav-toggle" Command="{Binding ShowEditingCommand}"
-                ToolTip.Tip="Editing View" IsChecked="{Binding IsEditingSelected, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                <!-- Editing View: document with text -->
-                <PathIcon
-                    IsVisible="{Binding ShowNavigationIcons}"
-                    Data="M4,2 H14 L20,8 V22 H4 Z M14,2 V8 H20 M7,12 H17 M7,16 H17 M7,20 H13" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Editing View" />
-                </StackPanel>
-            </ToggleButton>
+                    <ToggleButton Classes="twain-nav-toggle" Command="{Binding ShowEditingCommand}"
+                                  ToolTip.Tip="Editing View" IsChecked="{Binding IsEditingSelected, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <!-- Editing View: document with text -->
+                            <PathIcon
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Data="M4,2 H14 L20,8 V22 H4 Z M14,2 V8 H20 M7,12 H17 M7,16 H17 M7,20 H13" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Editing View" />
+                        </StackPanel>
+                    </ToggleButton>
 
-            <ToggleButton Classes="twain-nav-toggle" Command="{Binding ShowOptionsCommand}"
-                ToolTip.Tip="Options" IsChecked="{Binding IsOptionsVisible, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                <!-- Options: adjustment sliders -->
-                <Path
-                    Width="18"
-                    Height="18"
-                    Stretch="Uniform"
-                    VerticalAlignment="Center"
-                    IsVisible="{Binding ShowNavigationIcons}"
-                    Stroke="{DynamicResource TwainTextPrimaryBrush}"
-                    StrokeThickness="2"
-                    StrokeLineCap="Round"
-                    Data="M3,6 H21
-                          M3,12 H21
-                          M3,18 H21
-                          M8,3 V9
-                          M16,9 V15
-                          M10,15 V21" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Options" />
-                </StackPanel>
-            </ToggleButton>
+                    <ToggleButton Classes="twain-nav-toggle" Command="{Binding ShowOptionsCommand}"
+                                  ToolTip.Tip="Options" IsChecked="{Binding IsOptionsVisible, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <!-- Options: adjustment sliders -->
+                            <Path
+                                Width="18"
+                                Height="18"
+                                Stretch="Uniform"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Stroke="{DynamicResource TwainTextPrimaryBrush}"
+                                StrokeThickness="2"
+                                StrokeLineCap="Round"
+                                Data="M3,6 H21
+                                M3,12 H21
+                                M3,18 H21
+                                M8,3 V9
+                                M16,9 V15
+                                M10,15 V21" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Options" />
+                        </StackPanel>
+                    </ToggleButton>
 
-            <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
+                    <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
 
-            <!-- User Settings -->
+                    <!-- User Settings -->
 
-            <TextBlock IsVisible="{Binding IsNavigationExpanded}"
-                Margin="4,0,4,6"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TwainTextSecondaryBrush}"
-                Text="User Settings" />
+                    <TextBlock IsVisible="{Binding IsNavigationExpanded}"
+                               Margin="4,0,4,6"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                               Text="User Settings" />
 
-            <ToggleButton Classes="twain-nav-toggle" Click="ProfilesButton_Click"
-                ToolTip.Tip="Profiles" IsChecked="{Binding IsProfilesVisible, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,3 A 4,4 0 1 1 12,11 A 4,4 0 1 1 12,3 M 4,21 L 4,18 C 4,13 20,13 20,18 L 20,21 Z" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Profiles" />
-                </StackPanel>
-            </ToggleButton>
+                    <ToggleButton Classes="twain-nav-toggle" Click="ProfilesButton_Click"
+                                  ToolTip.Tip="Profiles" IsChecked="{Binding IsProfilesVisible, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,3 A 4,4 0 1 1 12,11 A 4,4 0 1 1 12,3 M 4,21 L 4,18 C 4,13 20,13 20,18 L 20,21 Z" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Profiles" />
+                        </StackPanel>
+                    </ToggleButton>
 
-            <ToggleButton Classes="twain-nav-toggle" Click="PreferencesButton_Click"
-                ToolTip.Tip="Preferences" IsChecked="{Binding IsPreferencesVisible, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,3 L 14,6 L 18,5 L 19,9 L 22,12 L 19,15 L 18,19 L 14,18 L 12,21 L 10,18 L 6,19 L 5,15 L 2,12 L 5,9 L 6,5 L 10,6 Z M 12,9 A 3,3 0 1 1 12,15 A 3,3 0 1 1 12,9" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Preferences" />
-                </StackPanel>
-            </ToggleButton>
+                    <ToggleButton Classes="twain-nav-toggle" Click="PreferencesButton_Click"
+                                  ToolTip.Tip="Preferences" IsChecked="{Binding IsPreferencesVisible, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,3 L 14,6 L 18,5 L 19,9 L 22,12 L 19,15 L 18,19 L 14,18 L 12,21 L 10,18 L 6,19 L 5,15 L 2,12 L 5,9 L 6,5 L 10,6 Z M 12,9 A 3,3 0 1 1 12,15 A 3,3 0 1 1 12,9" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Preferences" />
+                        </StackPanel>
+                    </ToggleButton>
 
-            <ToggleButton Classes="twain-nav-toggle" Click="BotSettingsButton_Click"
-                ToolTip.Tip="Bot settings" IsChecked="{Binding IsBotSettingsVisible, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 5,7 L 19,7 L 19,19 L 5,19 Z M 12,3 L 12,7 M 8,11 L 10,11 L 10,13 L 8,13 Z M 14,11 L 16,11 L 16,13 L 14,13 Z M 9,16 L 15,16" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Bot settings" />
-                </StackPanel>
-            </ToggleButton>
+                    <ToggleButton Classes="twain-nav-toggle" Click="BotSettingsButton_Click"
+                                  ToolTip.Tip="Bot settings" IsChecked="{Binding IsBotSettingsVisible, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 5,7 L 19,7 L 19,19 L 5,19 Z M 12,3 L 12,7 M 8,11 L 10,11 L 10,13 L 8,13 Z M 14,11 L 16,11 L 16,13 L 14,13 Z M 9,16 L 15,16" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Bot settings" />
+                        </StackPanel>
+                    </ToggleButton>
 
-            <Button Classes="twain-nav-action" Click="OpenSettingsButton_Click" ToolTip.Tip="Open settings">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,3 L 15,3 L 20,8 L 20,21 L 4,21 Z M 14,3 L 14,9 L 20,9 M 8,14 L 16,14 M 8,18 L 16,18" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Open settings" />
-                </StackPanel>
-            </Button>
+                    <Button Classes="twain-nav-action" Click="OpenSettingsButton_Click" ToolTip.Tip="Open settings">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,3 L 15,3 L 20,8 L 20,21 L 4,21 Z M 14,3 L 14,9 L 20,9 M 8,14 L 16,14 M 8,18 L 16,18" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Open settings" />
+                        </StackPanel>
+                    </Button>
 
-            <Button Classes="twain-nav-action" Click="SaveSettingsButton_Click" ToolTip.Tip="Save settings">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,3 L 18,3 L 21,6 L 21,21 L 3,21 L 3,3 Z M 7,3 L 7,10 L 17,10 L 17,3 M 7,21 L 7,13 L 17,13 L 17,21" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Save settings" />
-                </StackPanel>
-            </Button>
-
-            <!-- Save As: two overlapping floppy disks -->
-            <Button Classes="twain-nav-action"
-                Click="SaveSettingsAsButton_Click"
-                ToolTip.Tip="Save settings as...">
-
-                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Classes="twain-nav-action" Click="SaveSettingsButton_Click" ToolTip.Tip="Save settings">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,3 L 18,3 L 21,6 L 21,21 L 3,21 L 3,3 Z M 7,3 L 7,10 L 17,10 L 17,3 M 7,21 L 7,13 L 17,13 L 17,21" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Save settings" />
+                        </StackPanel>
+                    </Button>
 
                     <!-- Save As: two overlapping floppy disks -->
-                    <Viewbox
-                        Width="18"
-                        Height="18"
-                        IsVisible="{Binding ShowNavigationIcons}">
+                    <Button Classes="twain-nav-action"
+                            Click="SaveSettingsAsButton_Click"
+                            ToolTip.Tip="Save settings as...">
 
-                        <Canvas Width="24" Height="24">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
 
-                            <!-- Rear disk -->
+                            <!-- Save As: two overlapping floppy disks -->
+                            <Viewbox
+                                Width="18"
+                                Height="18"
+                                IsVisible="{Binding ShowNavigationIcons}">
+
+                                <Canvas Width="24" Height="24">
+
+                                    <!-- Rear disk -->
+                                    <Path
+                                        Data="M3,2 H15 L18,5 V17 H3 Z"
+                                        Stroke="{DynamicResource TwainTextPrimaryBrush}"
+                                        StrokeThickness="1.5"
+                                        Fill="Transparent" />
+
+                                    <!-- Front disk -->
+                                    <Path
+                                        Data="M7,7 H19 L22,10 V22 H7 Z
+                                        M10,7 V12 H18 V7
+                                        M10,22 V15 H19 V22"
+                                        Stroke="{DynamicResource TwainTextPrimaryBrush}"
+                                        StrokeThickness="1.5"
+                                        Fill="Transparent" />
+
+                                </Canvas>
+
+                            </Viewbox>
+
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="Save settings as..." />
+
+                        </StackPanel>
+
+                    </Button>
+
+                    <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
+
+                    <!-- Tools -->
+
+                    <TextBlock IsVisible="{Binding IsNavigationExpanded}"
+                               Margin="4,0,4,6"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                               Text="Tools" />
+
+                    <ToggleButton Classes="twain-nav-toggle" Click="CustomModulesButton_Click"
+                                  ToolTip.Tip="Custom Modules" IsChecked="{Binding IsCustomModulesVisible, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 8,5 L 3,12 L 8,19 M 16,5 L 21,12 L 16,19 M 14,3 L 10,21" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Custom Modules" />
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Button Classes="twain-nav-action" Click="ListComparerButton_Click" ToolTip.Tip="List Comparer">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 3,4 L 10,4 L 10,20 L 3,20 Z M 14,4 L 21,4 L 21,20 L 14,20 Z M 5,9 L 8,9 M 16,9 L 19,9 M 5,14 L 8,14 M 16,14 L 19,14" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="List Comparer" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="twain-nav-action" Click="ListSplitterButton_Click" ToolTip.Tip="List Splitter">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+
+                            <!-- List Splitter: one input branching into two outputs -->
                             <Path
-                                Data="M3,2 H15 L18,5 V17 H3 Z"
+                                Width="18"
+                                Height="18"
+                                Stretch="Uniform"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding ShowNavigationIcons}"
                                 Stroke="{DynamicResource TwainTextPrimaryBrush}"
-                                StrokeThickness="1.5"
-                                Fill="Transparent" />
+                                StrokeThickness="2"
+                                Fill="Transparent"
+                                Data="M12,3 V10
+                                M12,10 L5,17
+                                M12,10 L19,17
+                                M5,17 V21
+                                M19,17 V21" />
 
-                            <!-- Front disk -->
-                            <Path
-                                Data="M7,7 H19 L22,10 V22 H7 Z
-                                      M10,7 V12 H18 V7
-                                      M10,22 V15 H19 V22"
-                                Stroke="{DynamicResource TwainTextPrimaryBrush}"
-                                StrokeThickness="1.5"
-                                Fill="Transparent" />
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="List Splitter" />
 
-                        </Canvas>
+                        </StackPanel>
+                    </Button>
 
-                    </Viewbox>
+                    <Button Classes="twain-nav-action" Click="DatabaseScannerButton_Click" ToolTip.Tip="Database Scanner">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,5 C 4,2 20,2 20,5 L 20,19 C 20,22 4,22 4,19 Z M 4,5 C 4,9 20,9 20,5 M 4,12 C 4,16 20,16 20,12" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Database Scanner" />
+                        </StackPanel>
+                    </Button>
 
-                    <TextBlock
-                        IsVisible="{Binding ShowNavigationText}"
-                        VerticalAlignment="Center"
-                        Text="Save settings as..." />
+                    <Button Classes="twain-nav-action" Click="ExternalProcessingButton_Click" ToolTip.Tip="External Processing">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,5 L 14,5 L 14,9 M 4,19 L 14,19 L 14,15 M 11,12 L 21,12 M 17,8 L 21,12 L 17,16" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="External Processing" />
+                        </StackPanel>
+                    </Button>
 
-                </StackPanel>
+                    <Button Classes="twain-nav-action" Click="RegexTesterButton_Click" ToolTip.Tip="Regex Tester">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 5,5 L 19,5 L 19,19 L 5,19 Z M 8,10 L 11,13 L 8,16 M 13,16 L 17,16" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Regex Tester" />
+                        </StackPanel>
+                    </Button>
 
-            </Button>
+                    <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
 
-            <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
+                    <!-- Application -->
 
-            <!-- Tools -->
+                    <Button Classes="twain-nav-action" Click="AboutButton_Click" ToolTip.Tip="About">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,2 A 10,10 0 1 1 12,22 A 10,10 0 1 1 12,2 M 12,10 L 12,17 M 12,6 L 12,8" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="About" />
+                        </StackPanel>
+                    </Button>
 
-            <TextBlock IsVisible="{Binding IsNavigationExpanded}"
-                Margin="4,0,4,6"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TwainTextSecondaryBrush}"
-                Text="Tools" />
-
-            <ToggleButton Classes="twain-nav-toggle" Click="CustomModulesButton_Click"
-                ToolTip.Tip="Custom Modules" IsChecked="{Binding IsCustomModulesVisible, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 8,5 L 3,12 L 8,19 M 16,5 L 21,12 L 16,19 M 14,3 L 10,21" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Custom Modules" />
-                </StackPanel>
-            </ToggleButton>
-
-            <Button Classes="twain-nav-action" Click="ListComparerButton_Click" ToolTip.Tip="List Comparer">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 3,4 L 10,4 L 10,20 L 3,20 Z M 14,4 L 21,4 L 21,20 L 14,20 Z M 5,9 L 8,9 M 16,9 L 19,9 M 5,14 L 8,14 M 16,14 L 19,14" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="List Comparer" />
-                </StackPanel>
-            </Button>
-
-            <Button Classes="twain-nav-action" Click="ListSplitterButton_Click" ToolTip.Tip="List Splitter">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-
-                    <!-- List Splitter: one input branching into two outputs -->
-                    <Path
-                        Width="18"
-                        Height="18"
-                        Stretch="Uniform"
-                        VerticalAlignment="Center"
-                        IsVisible="{Binding ShowNavigationIcons}"
-                        Stroke="{DynamicResource TwainTextPrimaryBrush}"
-                        StrokeThickness="2"
-                        Fill="Transparent"
-                        Data="M12,3 V10
-                              M12,10 L5,17
-                              M12,10 L19,17
-                              M5,17 V21
-                              M19,17 V21" />
-
-                    <TextBlock
-                        IsVisible="{Binding ShowNavigationText}"
-                        VerticalAlignment="Center"
-                        Text="List Splitter" />
+                    <Button Classes="twain-nav-action" Click="ExitButton_Click" ToolTip.Tip="Exit">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 10,4 L 4,4 L 4,20 L 10,20 M 13,7 L 19,12 L 13,17 M 8,12 L 19,12" />
+                            <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Exit" />
+                        </StackPanel>
+                    </Button>
 
                 </StackPanel>
-            </Button>
-
-            <Button Classes="twain-nav-action" Click="DatabaseScannerButton_Click" ToolTip.Tip="Database Scanner">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,5 C 4,2 20,2 20,5 L 20,19 C 20,22 4,22 4,19 Z M 4,5 C 4,9 20,9 20,5 M 4,12 C 4,16 20,16 20,12" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Database Scanner" />
-                </StackPanel>
-            </Button>
-
-            <Button Classes="twain-nav-action" Click="ExternalProcessingButton_Click" ToolTip.Tip="External Processing">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 4,5 L 14,5 L 14,9 M 4,19 L 14,19 L 14,15 M 11,12 L 21,12 M 17,8 L 21,12 L 17,16" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="External Processing" />
-                </StackPanel>
-            </Button>
-
-            <Button Classes="twain-nav-action" Click="RegexTesterButton_Click" ToolTip.Tip="Regex Tester">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 5,5 L 19,5 L 19,19 L 5,19 Z M 8,10 L 11,13 L 8,16 M 13,16 L 17,16" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Regex Tester" />
-                </StackPanel>
-            </Button>
-
-            <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
-
-            <!-- Application -->
-
-            <Button Classes="twain-nav-action" Click="AboutButton_Click" ToolTip.Tip="About">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 12,2 A 10,10 0 1 1 12,22 A 10,10 0 1 1 12,2 M 12,10 L 12,17 M 12,6 L 12,8" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="About" />
-                </StackPanel>
-            </Button>
-
-            <Button Classes="twain-nav-action" Click="ExitButton_Click" ToolTip.Tip="Exit">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 10,4 L 4,4 L 4,20 L 10,20 M 13,7 L 19,12 L 13,17 M 8,12 L 19,12" />
-                    <TextBlock IsVisible="{Binding ShowNavigationText}" VerticalAlignment="Center" Text="Exit" />
-                </StackPanel>
-            </Button>
-
-        </StackPanel>
-    </ScrollViewer>
-</Border>
+            </ScrollViewer>
+        </Border>
 
 
-    <!-- Fixed separator between navigation and workspace. -->
+        <!-- Fixed separator between navigation and workspace. -->
 
-    <Border
-        Grid.Row="0"
-        Grid.RowSpan="2"
-        Grid.Column="1"
-        Background="{DynamicResource TwainBorderSubtleBrush}" />
+        <Border
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Grid.Column="1"
+            Background="{DynamicResource TwainBorderSubtleBrush}" />
 
-    <!-- Options and editing share the workspace without changing its internal panes. -->
-    <Grid x:Name="OptionsSidebarGrid"
-          Grid.Row="0"
-          Grid.Column="2"
-          ColumnDefinitions="0,0,*">
+        <!-- Options and editing share the workspace without changing its internal panes. -->
+        <Grid x:Name="OptionsSidebarGrid"
+              Grid.Row="0"
+              Grid.Column="2"
+              ColumnDefinitions="0,0,*">
 
-    <Border Grid.Column="0"
-            Margin="12,0,0,8"
-            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-            BorderThickness="1"
-            CornerRadius="4"
-            IsVisible="{Binding IsOptionsVisible}">
-
-        <Grid RowDefinitions="Auto,*">
-
-            <!-- Options sidebar header -->
-            <Border Grid.Row="0"
-                    Padding="10,4"
-                    Background="{DynamicResource TwainSurfaceBrush}"
+            <Border Grid.Column="0"
+                    Margin="12,0,0,8"
                     BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-                    BorderThickness="0,0,0,1">
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    IsVisible="{Binding IsOptionsVisible}">
 
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid RowDefinitions="Auto,*">
 
-                    <TextBlock
-                        Grid.Column="0"
-                        Text="Options"
-                        FontWeight="SemiBold"
-                        VerticalAlignment="Center"
-                        Foreground="{DynamicResource TwainTextPrimaryBrush}" />
+                    <!-- Options sidebar header -->
+                    <Border Grid.Row="0"
+                            Padding="10,4"
+                            Background="{DynamicResource TwainSurfaceBrush}"
+                            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+                            BorderThickness="0,0,0,1">
 
-                    <!-- Pin or unpin the Options sidebar. -->
-                    <ToggleButton
-                        Grid.Column="1"
-                        Width="28"
-                        Height="28"
-                        Padding="5"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsOptionsPinned, Mode=OneWay}"
-                        Command="{Binding ToggleOptionsPinCommand}"
-                        ToolTip.Tip="Pin or unpin Options panel"
-                        AutomationProperties.Name="Pin Options panel">
+                        <Grid ColumnDefinitions="*,Auto">
 
-                        <ToggleButton.Styles>
-                            <Style Selector="ToggleButton:checked">
-                                <Setter Property="Background"
-                                        Value="{DynamicResource TwainSelectionBrush}" />
-                                <Setter Property="BorderBrush"
-                                        Value="{DynamicResource TwainAccentBrush}" />
-                            </Style>
-                        </ToggleButton.Styles>
+                            <TextBlock
+                                Grid.Column="0"
+                                Text="Options"
+                                FontWeight="SemiBold"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource TwainTextPrimaryBrush}" />
 
-                        <Grid>
+                            <!-- Pin or unpin the Options sidebar. -->
+                            <ToggleButton
+                                Grid.Column="1"
+                                Width="28"
+                                Height="28"
+                                Padding="5"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding IsOptionsPinned, Mode=OneWay}"
+                                Command="{Binding ToggleOptionsPinCommand}"
+                                ToolTip.Tip="Pin or unpin Options panel"
+                                AutomationProperties.Name="Pin Options panel">
 
-                            <!-- Unpinned -->
-                            <PathIcon
-                                Width="16"
-                                Height="16"
-                                IsVisible="{Binding !IsOptionsPinned}"
-                                Data="M16,3 L21,8 L18,9 L14,13 L14,17 L11,14 L4,21 L3,20 L10,13 L7,10 L11,10 L15,6 Z" />
+                                <ToggleButton.Styles>
+                                    <Style Selector="ToggleButton:checked">
+                                        <Setter Property="Background"
+                                                Value="{DynamicResource TwainSelectionBrush}" />
+                                        <Setter Property="BorderBrush"
+                                                Value="{DynamicResource TwainAccentBrush}" />
+                                    </Style>
+                                </ToggleButton.Styles>
 
-                            <!-- Pinned -->
-                            <PathIcon
-                                Width="16"
-                                Height="16"
-                                IsVisible="{Binding IsOptionsPinned}"
-                                Data="M8,3 H16 V5 L14,8 V12 L18,16 V17 H13 V22 H11 V17 H6 V16 L10,12 V8 L8,5 Z" />
+                                <Grid>
+
+                                    <!-- Unpinned -->
+                                    <PathIcon
+                                        Width="16"
+                                        Height="16"
+                                        IsVisible="{Binding !IsOptionsPinned}"
+                                        Data="M16,3 L21,8 L18,9 L14,13 L14,17 L11,14 L4,21 L3,20 L10,13 L7,10 L11,10 L15,6 Z" />
+
+                                    <!-- Pinned -->
+                                    <PathIcon
+                                        Width="16"
+                                        Height="16"
+                                        IsVisible="{Binding IsOptionsPinned}"
+                                        Data="M8,3 H16 V5 L14,8 V12 L18,16 V17 H13 V22 H11 V17 H6 V16 L10,12 V8 L8,5 Z" />
+
+                                </Grid>
+
+                            </ToggleButton>
 
                         </Grid>
 
-                    </ToggleButton>
+                    </Border>
+
+                    <!-- Existing Options controls -->
+                    <optionsViews:OptionsView
+                        Grid.Row="1"
+                        x:Name="OptionsView"
+                        DataContext="{Binding Options}" />
 
                 </Grid>
 
             </Border>
 
-            <!-- Existing Options controls -->
-            <optionsViews:OptionsView
-                Grid.Row="1"
-                x:Name="OptionsView"
-                DataContext="{Binding Options}" />
+            <GridSplitter Grid.Column="1"
+                          Width="8"
+                          HorizontalAlignment="Stretch"
+                          Background="{DynamicResource TwainBorderSubtleBrush}"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          IsVisible="{Binding IsOptionsVisible}" />
+
+            <!--
+            Editing workspace.
+
+            Diff occupies the entire upper region.
+            Article List, Monaco, and Article Alerts occupy the lower region.
+            -->
+
+            <Grid
+                Grid.Row="0"
+                Grid.Column="2"
+                Margin="0,0,12,8"
+                RowDefinitions="*,8,*"
+                IsVisible="{Binding IsEditingVisible}">
+
+                <!-- Shared Diff / Preview output region -->
+
+                <Grid Grid.Row="0">
+
+                    <!-- Existing Diff viewer -->
+
+                    <ItemsControl
+                        Grid.Row="1"
+                        IsVisible="{Binding IsDiffVisible}"
+                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                        ItemsSource="{Binding DocumentPanes}">
+
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+
+                    </ItemsControl>
+
+                    <!-- Rendered MediaWiki preview -->
+
+                    <preview:PreviewView
+                        Grid.Row="1"
+                        IsVisible="{Binding IsPreviewVisible}" />
+
+                </Grid>
+
+
+                <GridSplitter
+                    Grid.Row="1"
+                    Height="8"
+                    VerticalAlignment="Stretch"
+                    Background="{DynamicResource TwainBorderSubtleBrush}"
+                    ResizeDirection="Rows"
+                    ResizeBehavior="PreviousAndNext" />
+
+                <!-- Article list / editor / alerts -->
+
+                <Grid
+                    Grid.Row="2"
+                    ColumnDefinitions="260,8,*,8,240">
+
+                    <ItemsControl
+                        Grid.Column="0"
+                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                        ItemsSource="{Binding LeftPanes}">
+
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+
+                    </ItemsControl>
+
+                    <GridSplitter
+                        Grid.Column="1"
+                        Width="8"
+                        HorizontalAlignment="Stretch"
+                        Background="{DynamicResource TwainBorderSubtleBrush}"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext" />
+
+                    <ItemsControl
+                        Grid.Column="2"
+                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                        ItemsSource="{Binding BottomPanes}">
+
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+
+                    </ItemsControl>
+
+
+                    <!-- Vertical splitter between Page Editor and Article Alerts -->
+                    <GridSplitter
+                        Grid.Column="3"
+                        Width="8"
+                        HorizontalAlignment="Stretch"
+                        Background="{DynamicResource TwainBorderSubtleBrush}"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext" />
+
+
+                    <!-- Article alerts for the currently processed article. -->
+                    <alerts:ArticleAlertsView
+                        x:Name="ArticleAlertsPanel"
+                        Grid.Column="4"
+                        DataContext="{Binding ArticleAlerts}" />
+
+                </Grid>
+
+            </Grid>
 
         </Grid>
 
-    </Border>
-
-        <GridSplitter Grid.Column="1"
-                      Width="8"
-                      HorizontalAlignment="Stretch"
-                      Background="{DynamicResource TwainBorderSubtleBrush}"
-                      ResizeDirection="Columns"
-                      ResizeBehavior="PreviousAndNext"
-                      IsVisible="{Binding IsOptionsVisible}" />
-
-    <!--
-    Editing workspace.
-
-    Diff occupies the entire upper region.
-    Article List, Monaco, and Article Alerts occupy the lower region.
-    -->
-
-        <Grid
+        <!-- Processing Profiles workspace. -->
+        <profiles:ProfilesWindow
+            x:Name="ProfilesView"
             Grid.Row="0"
             Grid.Column="2"
-            Margin="0,0,12,8"
-            RowDefinitions="*,8,*"
-            IsVisible="{Binding IsEditingVisible}">
+            Margin="12,0,12,8"
+            IsVisible="{Binding IsProfilesVisible}" />
 
-        <!-- Shared Diff / Preview output region -->
+        <!-- Processing Preferences workspace. -->
+        <preferences:PreferencesWindow
+            x:Name="PreferencesView"
+            Grid.Row="0"
+            Grid.Column="2"
+            Margin="12,0,12,8"
+            IsVisible="{Binding IsPreferencesVisible}" />
 
-        <Grid Grid.Row="0">
+        <!-- Processing Bot Settings workspace. -->
+        <botSettings:BotSettingsWindow
+            x:Name="BotSettingsView"
+            Grid.Row="0"
+            Grid.Column="2"
+            Margin="12,0,12,8"
+            IsVisible="{Binding #WorkspaceRoot.DataContext.IsBotSettingsVisible}" />
 
-            <!-- Existing Diff viewer -->
+        <ContentControl
+            x:Name="CustomModulesHost"
+            Grid.Row="0"
+            Grid.Column="2"
+            Margin="12,0,12,8"
+            IsVisible="{Binding #WorkspaceRoot.DataContext.IsCustomModulesVisible}" />
 
-            <ItemsControl
-                Grid.Row="1"
-                IsVisible="{Binding IsDiffVisible}"
-                ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                ItemsSource="{Binding DocumentPanes}">
+        <!--
+        Workspace status bar.
+        -->
 
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Grid />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-
-            </ItemsControl>
-
-            <!-- Rendered MediaWiki preview -->
-
-            <preview:PreviewView
-                Grid.Row="1"
-                IsVisible="{Binding IsPreviewVisible}" />
-
-        </Grid>
-
-
-        <GridSplitter
+        <Border
             Grid.Row="1"
-            Height="8"
-            VerticalAlignment="Stretch"
-            Background="{DynamicResource TwainBorderSubtleBrush}"
-            ResizeDirection="Rows"
-            ResizeBehavior="PreviousAndNext" />
+            Grid.Column="2"
+            Padding="12,6"
+            Background="{DynamicResource TwainSurfaceBrush}"
+            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+            BorderThickness="0,1,0,0">
 
-        <!-- Article list / editor / alerts -->
+            <Grid ColumnDefinitions="Auto,*,Auto">
 
-        <Grid
-            Grid.Row="2"
-            ColumnDefinitions="260,8,*,8,240">
+                <TextBlock
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Text="Ready" />
 
-            <ItemsControl
-                Grid.Column="0"
-                ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                ItemsSource="{Binding LeftPanes}">
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="20">
 
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Grid />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Pages/min:" />
+                        <TextBlock Text="{Binding PagesPerMinute}" />
+                    </StackPanel>
 
-            </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Edits/min:" />
+                        <TextBlock Text="{Binding EditsPerMinute}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Total edits:" />
+                        <TextBlock Text="{Binding TotalEdits}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Skipped:" />
+                        <TextBlock Text="{Binding SkippedArticles}" />
+                    </StackPanel>
 
-            <GridSplitter
-                Grid.Column="1"
-                Width="8"
-                HorizontalAlignment="Stretch"
-                Background="{DynamicResource TwainBorderSubtleBrush}"
-                ResizeDirection="Columns"
-                ResizeBehavior="PreviousAndNext" />
+                </StackPanel>
 
-            <ItemsControl
-                Grid.Column="2"
-                ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                ItemsSource="{Binding BottomPanes}">
+            </Grid>
 
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Grid />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-
-            </ItemsControl>
-
-
-            <!-- Vertical splitter between Page Editor and Article Alerts -->
-            <GridSplitter
-                Grid.Column="3"
-                Width="8"
-                HorizontalAlignment="Stretch"
-                Background="{DynamicResource TwainBorderSubtleBrush}"
-                ResizeDirection="Columns"
-                ResizeBehavior="PreviousAndNext" />
-
-
-    <!-- Article alerts for the currently processed article. -->
-    <alerts:ArticleAlertsView
-        x:Name="ArticleAlertsPanel"
-        Grid.Column="4" />
-
-        </Grid>
+        </Border>
 
     </Grid>
-
-    </Grid>
-
-    <!-- Processing Profiles workspace. -->
-    <profiles:ProfilesWindow
-        x:Name="ProfilesView"
-        Grid.Row="0"
-        Grid.Column="2"
-        Margin="12,0,12,8"
-        IsVisible="{Binding IsProfilesVisible}" />
-
-    <!-- Processing Preferences workspace. -->
-    <preferences:PreferencesWindow
-        x:Name="PreferencesView"
-        Grid.Row="0"
-        Grid.Column="2"
-        Margin="12,0,12,8"
-        IsVisible="{Binding IsPreferencesVisible}" />
-
-    <!-- Processing Bot Settings workspace. -->
-    <botSettings:BotSettingsWindow
-        x:Name="BotSettingsView"
-        Grid.Row="0"
-        Grid.Column="2"
-        Margin="12,0,12,8"
-        IsVisible="{Binding #WorkspaceRoot.DataContext.IsBotSettingsVisible}" />
-
-    <ContentControl
-        x:Name="CustomModulesHost"
-        Grid.Row="0"
-        Grid.Column="2"
-        Margin="12,0,12,8"
-        IsVisible="{Binding #WorkspaceRoot.DataContext.IsCustomModulesVisible}" />
-
-    <!--
-    Workspace status bar.
-    -->
-
-    <Border
-        Grid.Row="1"
-        Grid.Column="2"
-        Padding="12,6"
-        Background="{DynamicResource TwainSurfaceBrush}"
-        BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-        BorderThickness="0,1,0,0">
-
-        <Grid ColumnDefinitions="Auto,*,Auto">
-
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                Text="Ready" />
-
-            <StackPanel
-                Grid.Column="2"
-                Orientation="Horizontal"
-                Spacing="20">
-
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="Pages/min:" />
-                    <TextBlock Text="{Binding PagesPerMinute}" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="Edits/min:" />
-                    <TextBlock Text="{Binding EditsPerMinute}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="Total edits:" />
-                    <TextBlock Text="{Binding TotalEdits}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="Skipped:" />
-                    <TextBlock Text="{Binding SkippedArticles}" />
-                </StackPanel>
-
-            </StackPanel>
-
-        </Grid>
-
-    </Border>
-
-</Grid>
 
 </UserControl>
