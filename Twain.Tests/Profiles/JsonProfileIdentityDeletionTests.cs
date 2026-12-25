@@ -435,4 +435,81 @@ public sealed class JsonProfileIdentityDeletionTests
 
         return profile;
     }
+
+    [Test]
+    public void DeleteProfile_ExplicitIdentity_RemovesProfile()
+    {
+        Profile profile = CreateProfile();
+
+        _store.DeleteProfile(
+            profile.ID,
+            profile.CredentialID,
+            profile.RevisionID);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Null);
+
+            Assert.That(
+                _credentials.HasPassword(
+                    profile.CredentialID),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_ExplicitEmptyIdentity_Throws()
+    {
+        Profile profile = CreateProfile();
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.DeleteProfile(
+                profile.ID,
+                Guid.Empty,
+                Guid.Empty));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(profile.ID),
+                Is.Not.Null);
+
+            Assert.That(
+                _credentials.HasPassword(
+                    profile.CredentialID),
+                Is.True);
+        });
+    }
+
+    [Test]
+    public void DeleteProfile_ExplicitStaleRevision_Throws()
+    {
+        Profile profile = CreateProfile();
+
+        Guid previousRevision = profile.RevisionID;
+
+        profile.Notes = "Updated notes";
+
+        _store.SaveProfile(profile);
+
+        Assert.Throws<InvalidOperationException>(
+            () => _store.DeleteProfile(
+                profile.ID,
+                profile.CredentialID,
+                previousRevision));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _store.GetProfile(profile.ID)?.Notes,
+                Is.EqualTo("Updated notes"));
+
+            Assert.That(
+                _credentials.HasPassword(
+                    profile.CredentialID),
+                Is.True);
+        });
+    }
 }

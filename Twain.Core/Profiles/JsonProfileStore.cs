@@ -445,17 +445,26 @@ public sealed class JsonProfileStore : IProfileStore
     /// Deletes a previously loaded profile after verifying
     /// its permanent identity and revision.
     /// </summary>
-    /// <remarks>
-    /// Prevents deletion of a different or modified profile
-    /// when a numeric identifier has been reused or the
-    /// supplied profile is no longer current.
-    /// </remarks>
     public void DeleteProfile(Profile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            profile.ID);
+        DeleteProfile(
+            profile.ID,
+            profile.CredentialID,
+            profile.RevisionID);
+    }
+
+    /// <summary>
+    /// Deletes a profile after verifying its permanent
+    /// identity and revision identifiers.
+    /// </summary>
+    public void DeleteProfile(
+        int id,
+        Guid credentialId,
+        Guid revisionId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
 
         lock (_syncRoot)
         {
@@ -466,16 +475,23 @@ public sealed class JsonProfileStore : IProfileStore
                 _metadataStore.Load();
 
             ProfileMetadata metadata =
-                FindMetadata(document, profile.ID)
+                FindMetadata(document, id)
                 ?? throw new InvalidOperationException(
-                    $"Profile {profile.ID} no longer exists.");
+                    $"Profile {id} no longer exists.");
+
+            Profile identity = new()
+            {
+                ID = id,
+                CredentialID = credentialId,
+                RevisionID = revisionId
+            };
 
             ValidateProfileIdentity(
-                profile,
+                identity,
                 metadata);
 
             ValidateProfileRevision(
-                profile,
+                identity,
                 metadata);
 
             DeleteProfileDocument(

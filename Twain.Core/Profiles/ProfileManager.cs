@@ -45,11 +45,43 @@ public static class ProfileManager
         _profileStore.SaveProfile(profile);
 
     /// <summary>
-    /// Deletes the specified profile.
+    /// Deletes the selected profile using its stored identity
+    /// and revision information.
     /// </summary>
-    /// <param name="id">The profile identifier.</param>
-    public static void DeleteProfile(int id) =>
-        _profileStore.DeleteProfile(id);
+    /// <remarks>
+    /// Legacy Registry profiles do not contain permanent
+    /// identity or revision identifiers.
+    /// </remarks>
+    public static void DeleteProfile(
+        int id,
+        Guid credentialId,
+        Guid revisionId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+
+        if (_profileStore is JsonProfileStore jsonStore)
+        {
+            jsonStore.DeleteProfile(
+                id,
+                credentialId,
+                revisionId);
+
+            return;
+        }
+
+        if (_profileStore is RegistryProfileStore &&
+            credentialId == Guid.Empty &&
+            revisionId == Guid.Empty)
+        {
+            _profileStore.DeleteProfile(id);
+
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "The selected profile is incompatible with " +
+            "the current profile storage provider.");
+    }
 
     /// <summary>
     /// Applies the wiki connection settings associated with the specified profile.

@@ -134,8 +134,8 @@ public partial class ProfilesWindow : UserControl
     }
 
     private async void DeleteButton_Click(
-    object? sender,
-    RoutedEventArgs e)
+        object? sender,
+        RoutedEventArgs e)
     {
         ProfileListItem? selectedProfile = SelectedProfile;
 
@@ -143,14 +143,39 @@ public partial class ProfilesWindow : UserControl
             return;
 
         bool confirmed =
-            await ConfirmDeleteAsync(selectedProfile.Username);
+            await ConfirmDeleteAsync(
+                selectedProfile.Username);
 
         if (!confirmed)
             return;
 
-        ProfileManager.DeleteProfile(selectedProfile.ID);
+        try
+        {
+            ProfileManager.DeleteProfile(
+                selectedProfile.ID,
+                selectedProfile.CredentialID,
+                selectedProfile.RevisionID);
+        }
+        catch (Exception)
+        {
+            await ShowMessageAsync(
+                "Profile deletion failed",
+                "The selected profile could not be deleted. " +
+                "It may have been changed or removed since " +
+                "the profile list was loaded. " +
+                "Refresh the list and try again.");
+        }
 
-        LoadProfiles();
+        try
+        {
+            LoadProfiles();
+        }
+        catch (Exception)
+        {
+            await ShowMessageAsync(
+                "Profile refresh failed",
+                "The saved profile list could not be refreshed.");
+        }
     }
 
     private async Task<bool> ConfirmDeleteAsync(
