@@ -489,6 +489,9 @@ public partial class PreferencesWindow : UserControl
 
         AutoFocusEditorCheckBox.IsChecked =
             general.FocusAtEndOfEditBox;
+
+        UnicodifyWholePageCheckBox.IsChecked =
+            preferences.Editprefs.Unicodify;
     }
 
     /// <summary>
@@ -689,6 +692,9 @@ public partial class PreferencesWindow : UserControl
 
         tools.DatabaseScannerUseCurrentArticleList =
             PrefDBScannerUseCurrentArticleList;
+
+        preferences.Editprefs.Unicodify =
+            UnicodifyWholePageCheckBox.IsChecked == true;
     }
 
     /// <summary>

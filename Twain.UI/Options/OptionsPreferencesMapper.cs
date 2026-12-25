@@ -17,7 +17,6 @@ public static class OptionsPreferencesMapper
         // Automatic changes
         options.AutoTag = preferences.Editprefs.Tagger;
         options.ApplyGeneralFixes = preferences.Editprefs.GeneralFixes;
-        options.UnicodifyWholePage = preferences.Editprefs.Unicodify;
         options.EnableTypoCorrection = preferences.Editprefs.RegexTypoFix;
 
         // Find and replace
@@ -185,7 +184,6 @@ public static class OptionsPreferencesMapper
         // Automatic changes
         preferences.Editprefs.Tagger = options.AutoTag;
         preferences.Editprefs.GeneralFixes = options.ApplyGeneralFixes;
-        preferences.Editprefs.Unicodify = options.UnicodifyWholePage;
         preferences.Editprefs.RegexTypoFix = options.EnableTypoCorrection;
 
         // Disambiguation

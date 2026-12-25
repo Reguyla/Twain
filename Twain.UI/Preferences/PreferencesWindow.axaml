@@ -483,6 +483,21 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Text processing -->
+                        <Border Classes="twain-section">
+                            <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
+
+                                <TextBlock
+                                    Classes="twain-section-heading"
+                                    Text="Text processing" />
+
+                                <CheckBox
+                                    x:Name="UnicodifyWholePageCheckBox"
+                                    Content="Unicodify whole page" />
+
+                            </StackPanel>
+                        </Border>
+
                         <!-- Article handling -->
                         <Border Classes="twain-section">
                             <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">

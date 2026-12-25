@@ -38,12 +38,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     private bool _applyGeneralFixes = true;
 
     /// <summary>
-    /// Gets or sets whether the entire page is normalized to Unicode.
-    /// </summary>
-    [ObservableProperty]
-    private bool _unicodifyWholePage = true;
-
-    /// <summary>
     /// Determines how action buttons are displayed in the processing toolbar.
     /// </summary>
     [NotifyPropertyChangedFor(nameof(ShowToolbarIcons))]
@@ -1241,9 +1235,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
 
             SkipCosmeticChanges =
                 SkipCosmeticChanges,
-
-            UnicodifyWholeArticle =
-                UnicodifyWholePage,
 
             AutoTaggerEnabled =
                 AutoTag,
