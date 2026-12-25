@@ -360,4 +360,159 @@ public class ArticleAlertEvaluatorTests : RequiresInitialization
                 Is.Empty);
         });
     }
+
+    [Test]
+    public void GetAlertMarkers_PreservesAlertMetadata()
+    {
+        const string text = "{{dead link}}";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.DeadLinks);
+
+        ArticleAlertMarker marker =
+            result.GetAlertMarkers(text.Length).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                marker.AlertId,
+                Is.EqualTo(ArticleAlertId.DeadLinks));
+
+            Assert.That(
+                marker.Severity,
+                Is.EqualTo(ArticleAlertSeverity.Warning));
+
+            Assert.That(
+                marker.Message,
+                Is.EqualTo("Dead links (1)"));
+
+            Assert.That(
+                marker.Offset,
+                Is.EqualTo(0));
+
+            Assert.That(
+                marker.Length,
+                Is.GreaterThan(0));
+        });
+    }
+
+    [Test]
+    public void GetAlertMarkers_ReturnsMarkerForEachOccurrence()
+    {
+        const string text =
+            "{{dead link}}\n{{dead link}}";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.DeadLinks);
+
+        var markers = result.GetAlertMarkers(text.Length);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(markers.Count, Is.EqualTo(2));
+
+            Assert.That(
+                markers.All(marker =>
+                    marker.AlertId == ArticleAlertId.DeadLinks),
+                Is.True);
+
+            Assert.That(
+                markers[1].Offset,
+                Is.GreaterThan(markers[0].Offset));
+        });
+    }
+
+    [Test]
+    public void GetAlertMarkers_PreservesDifferentSeverities()
+    {
+        const string text =
+            "{{dead link}}\n<small>";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.DeadLinks,
+            ArticleAlertId.UnclosedTags);
+
+        var markers = result.GetAlertMarkers(text.Length);
+
+        Assert.That(
+            markers.Select(marker => marker.Severity),
+            Is.EquivalentTo(new[]
+            {
+            ArticleAlertSeverity.Warning,
+            ArticleAlertSeverity.Error
+            }));
+    }
+
+    [Test]
+    public void GetAlertMarkers_ExcludesAlertsWithoutLocations()
+    {
+        const string text = "Ordinary article text.";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.NoCategory);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.DetectedAlerts.Count,
+                Is.EqualTo(1));
+
+            Assert.That(
+                result.GetAlertMarkers(text.Length),
+                Is.Empty);
+        });
+    }
+
+    [Test]
+    public void GetAlertMarkers_ExcludesInvalidLocations()
+    {
+        const string text = "{{dead link}}";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.DeadLinks);
+
+        result.DeadLinks.Clear();
+
+        result.DeadLinks.Add(-1, 5);
+        result.DeadLinks.Add(0, 0);
+        result.DeadLinks.Add(1, -1);
+        result.DeadLinks.Add(2, int.MaxValue);
+        result.DeadLinks.Add(text.Length, 1);
+
+        Assert.That(
+            result.GetAlertMarkers(text.Length),
+            Is.Empty);
+    }
+
+    [Test]
+    public void GetAlertMarkers_ReturnsMarkersInDocumentOrder()
+    {
+        const string text =
+            "<small>\n{{dead link}}";
+
+        ArticleAlertResult result = Evaluate(
+            text,
+            ArticleAlertId.DeadLinks,
+            ArticleAlertId.UnclosedTags);
+
+        var markers = result.GetAlertMarkers(text.Length);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(markers.Count, Is.EqualTo(2));
+
+            Assert.That(
+                markers.Select(marker => marker.Offset),
+                Is.Ordered.Ascending);
+
+            Assert.That(
+                markers[0].AlertId,
+                Is.EqualTo(ArticleAlertId.UnclosedTags));
+        });
+    }
 }

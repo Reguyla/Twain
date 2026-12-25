@@ -265,4 +265,56 @@ public sealed class ArticleAlertResult
             _ => EmptyLocations
         };
     }
+
+    /// <summary>
+    /// Creates diagnostic markers for detected article alerts
+    /// that have valid source locations.
+    /// </summary>
+    /// <param name="articleTextLength">
+    /// The length of the evaluated article text.
+    /// </param>
+    /// <returns>
+    /// Diagnostic markers ordered by source location
+    /// and severity.
+    /// </returns>
+    public IReadOnlyList<ArticleAlertMarker> GetAlertMarkers(
+        int articleTextLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(
+            articleTextLength);
+
+        List<ArticleAlertMarker> markers = new();
+
+        foreach (DetectedArticleAlert alert in DetectedAlerts)
+        {
+            foreach (var location in GetAlertLocations(alert.Id))
+            {
+                int offset = location.Key;
+                int length = location.Value;
+
+                // Ignore invalid or unsupported source locations.
+                if (offset < 0 ||
+                    length <= 0 ||
+                    offset >= articleTextLength ||
+                    length > articleTextLength - offset)
+                {
+                    continue;
+                }
+
+                markers.Add(
+                    new ArticleAlertMarker(
+                        alert.Id,
+                        alert.Severity,
+                        alert.Message,
+                        offset,
+                        length));
+            }
+        }
+
+        return markers
+            .OrderBy(marker => marker.Offset)
+            .ThenBy(marker => marker.Severity)
+            .ThenBy(marker => marker.AlertId)
+            .ToArray();
+    }
 }

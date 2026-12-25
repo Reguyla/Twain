@@ -171,4 +171,15 @@ public class ArticleAlertResultTests
                 Is.EqualTo(new[] { 50 }));
         });
     }
+
+    [Test]
+    public void GetAlertMarkers_RejectsNegativeTextLength()
+    {
+        ArticleAlertResult result = new();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            result.GetAlertMarkers(-1);
+        });
+    }
 }
