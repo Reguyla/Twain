@@ -3790,7 +3790,7 @@ public partial class WorkspaceViewModel : ObservableObject
     public (int Offset, int Length)? GetAlertLocation(
         ArticleAlertId alertId)
     {
-        Dictionary<int, int>? locations =
+        IReadOnlyDictionary<int, int>? locations =
             ResolveAlertLocations(alertId);
 
         if (locations is null || locations.Count == 0)
@@ -3811,7 +3811,7 @@ public partial class WorkspaceViewModel : ObservableObject
     public (int Offset, int Length)? GetNextAlertLocation(
         ArticleAlertId alertId)
     {
-        Dictionary<int, int>? locations =
+        IReadOnlyDictionary<int, int>? locations =
             ResolveAlertLocations(alertId);
 
         if (locations is null || locations.Count == 0)
@@ -3839,17 +3839,10 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Gets the detected locations associated with
-    /// an article alert identifier.
+    /// Gets the detected locations associated with an article
+    /// alert, provided the evaluation results are still current.
     /// </summary>
-    /// <param name="alertId">
-    /// The identifier of the detected article alert.
-    /// </param>
-    /// <returns>
-    /// The matching location dictionary, or null if the alert
-    /// has no supported navigation locations.
-    /// </returns>
-    private Dictionary<int, int>? ResolveAlertLocations(
+    private IReadOnlyDictionary<int, int>? ResolveAlertLocations(
         ArticleAlertId alertId)
     {
         if (CurrentArticle is null ||
@@ -3867,65 +3860,6 @@ public partial class WorkspaceViewModel : ObservableObject
             return null;
         }
 
-        ArticleAlertResult result = CurrentAlertResult;
-
-        return alertId switch
-        {
-            ArticleAlertId.UnbalancedBrackets =>
-                result.UnbalancedBrackets,
-
-            ArticleAlertId.TargetlessLinks =>
-                result.TargetlessLinks,
-
-            ArticleAlertId.DoublePipeLinks =>
-                result.DoublePipeLinks,
-
-            ArticleAlertId.DeadLinks =>
-                result.DeadLinks,
-
-            ArticleAlertId.AmbiguousCitationDates =>
-                result.AmbiguousCiteDates,
-
-            ArticleAlertId.InvalidCitationParameters =>
-                result.BadCiteParameters,
-
-            ArticleAlertId.UnclosedTags =>
-                result.UnclosedTags,
-
-            ArticleAlertId.WikilinkedHeaders =>
-                result.WikilinkedHeaders,
-
-            ArticleAlertId.DuplicateBannerShellParameters =>
-                result.DuplicateBannerShellParameters,
-
-            ArticleAlertId.UnknownMultipleIssuesParameters =>
-                result.UnknownMultipleIssuesParameterLocations,
-
-            ArticleAlertId.UnknownWikiProjectBannerShellParameters =>
-                result.UnknownWikiProjectBannerShellParameterLocations,
-
-            ArticleAlertId.SeeAlsoOutOfPlace =>
-                result.OtherErrors,
-
-            ArticleAlertId.UserSignatureOrUserSpaceLink =>
-                result.UserSignatures,
-
-            ArticleAlertId.SicTag =>
-                result.SicTagLocations,
-
-            ArticleAlertId.DisambiguationPageWithReferences =>
-                result.DisambiguationReferenceLocations,
-
-            ArticleAlertId.UnformattedReferences =>
-                result.BareReferenceLocations,
-
-            ArticleAlertId.ReferenceAfterReferences =>
-                result.ReferencesAfterReflistLocations,
-
-            ArticleAlertId.FootnotesTemplateWithManyReferences =>
-                result.MoreFootnotesTemplateLocations,
-
-            _ => null
-        };
+        return CurrentAlertResult.GetAlertLocations(alertId);
     }
 }

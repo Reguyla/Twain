@@ -21,6 +21,14 @@ public sealed class ArticleAlertResult
         _detectedAlerts = new();
 
     /// <summary>
+    /// Shared empty collection for alerts without source locations.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<int, int>
+        EmptyLocations =
+            new System.Collections.ObjectModel.ReadOnlyDictionary<int, int>(
+                new Dictionary<int, int>());
+
+    /// <summary>
     /// Gets the structured alerts detected in the article.
     /// </summary>
     public IReadOnlyList<DetectedArticleAlert> DetectedAlerts =>
@@ -183,4 +191,78 @@ public sealed class ArticleAlertResult
     /// </summary>
     public List<string> UnknownWikiProjectBannerShellParameters { get; internal set; } =
         new();
+
+    /// <summary>
+    /// Gets the detected source locations associated
+    /// with the specified article alert.
+    /// </summary>
+    /// <param name="alertId">
+    /// The identifier of the article alert.
+    /// </param>
+    /// <returns>
+    /// A read-only view of the detected source locations,
+    /// or an empty dictionary if no locations are available.
+    /// </returns>
+    public IReadOnlyDictionary<int, int> GetAlertLocations(
+        ArticleAlertId alertId)
+    {
+        return alertId switch
+        {
+            ArticleAlertId.UnbalancedBrackets =>
+                UnbalancedBrackets,
+
+            ArticleAlertId.TargetlessLinks =>
+                TargetlessLinks,
+
+            ArticleAlertId.DoublePipeLinks =>
+                DoublePipeLinks,
+
+            ArticleAlertId.DeadLinks =>
+                DeadLinks,
+
+            ArticleAlertId.AmbiguousCitationDates =>
+                AmbiguousCiteDates,
+
+            ArticleAlertId.InvalidCitationParameters =>
+                BadCiteParameters,
+
+            ArticleAlertId.UnclosedTags =>
+                UnclosedTags,
+
+            ArticleAlertId.WikilinkedHeaders =>
+                WikilinkedHeaders,
+
+            ArticleAlertId.DuplicateBannerShellParameters =>
+                DuplicateBannerShellParameters,
+
+            ArticleAlertId.UnknownMultipleIssuesParameters =>
+                UnknownMultipleIssuesParameterLocations,
+
+            ArticleAlertId.UnknownWikiProjectBannerShellParameters =>
+                UnknownWikiProjectBannerShellParameterLocations,
+
+            ArticleAlertId.SeeAlsoOutOfPlace =>
+                OtherErrors,
+
+            ArticleAlertId.UserSignatureOrUserSpaceLink =>
+                UserSignatures,
+
+            ArticleAlertId.SicTag =>
+                SicTagLocations,
+
+            ArticleAlertId.DisambiguationPageWithReferences =>
+                DisambiguationReferenceLocations,
+
+            ArticleAlertId.UnformattedReferences =>
+                BareReferenceLocations,
+
+            ArticleAlertId.ReferenceAfterReferences =>
+                ReferencesAfterReflistLocations,
+
+            ArticleAlertId.FootnotesTemplateWithManyReferences =>
+                MoreFootnotesTemplateLocations,
+
+            _ => EmptyLocations
+        };
+    }
 }
