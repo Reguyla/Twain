@@ -51,26 +51,26 @@
                         FontWeight="SemiBold"
                         VerticalAlignment="Center" />
 
-                        <!-- Alert configuration shortcut -->
-                        <Button
-                            Grid.Column="2"
-                            Width="28"
-                            Height="28"
-                            Padding="5"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Center"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            ToolTip.Tip="Configure alerts"
-                            AutomationProperties.Name="Configure alerts"
-                            Click="AlertsSettingsButton_Click">
+                    <!-- Alert configuration shortcut -->
+                    <Button
+                        Grid.Column="2"
+                        Width="28"
+                        Height="28"
+                        Padding="5"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ToolTip.Tip="Configure alerts"
+                        AutomationProperties.Name="Configure alerts"
+                        Click="AlertsSettingsButton_Click">
 
-                            <PathIcon
-                                Width="16"
-                                Height="16"
-                                Data="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88L17.88 18.79L17.82 18.73A1.65 1.65 0 0 0 16 18.4A1.65 1.65 0 0 0 15 19.9V20H12.3V19.9A1.65 1.65 0 0 0 11.3 18.4A1.65 1.65 0 0 0 9.48 18.73L9.42 18.79L7.51 16.88L7.57 16.82A1.65 1.65 0 0 0 7.9 15A1.65 1.65 0 0 0 6.4 14H6.3V11.3H6.4A1.65 1.65 0 0 0 7.9 10.3A1.65 1.65 0 0 0 7.57 8.48L7.51 8.42L9.42 6.51L9.48 6.57A1.65 1.65 0 0 0 11.3 6.9A1.65 1.65 0 0 0 12.3 5.4V5.3H15V5.4A1.65 1.65 0 0 0 16 6.9A1.65 1.65 0 0 0 17.82 6.57L17.88 6.51L19.79 8.42L19.73 8.48A1.65 1.65 0 0 0 19.4 10.3A1.65 1.65 0 0 0 20.9 11.3H21V14H20.9A1.65 1.65 0 0 0 19.4 15ZM13.65 10.3A2.35 2.35 0 1 0 13.65 15A2.35 2.35 0 0 0 13.65 10.3Z"/>
+                        <PathIcon
+                            Width="16"
+                            Height="16"
+                            Data="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88L17.88 18.79L17.82 18.73A1.65 1.65 0 0 0 16 18.4A1.65 1.65 0 0 0 15 19.9V20H12.3V19.9A1.65 1.65 0 0 0 11.3 18.4A1.65 1.65 0 0 0 9.48 18.73L9.42 18.79L7.51 16.88L7.57 16.82A1.65 1.65 0 0 0 7.9 15A1.65 1.65 0 0 0 6.4 14H6.3V11.3H6.4A1.65 1.65 0 0 0 7.9 10.3A1.65 1.65 0 0 0 7.57 8.48L7.51 8.42L9.42 6.51L9.48 6.57A1.65 1.65 0 0 0 11.3 6.9A1.65 1.65 0 0 0 12.3 5.4V5.3H15V5.4A1.65 1.65 0 0 0 16 6.9A1.65 1.65 0 0 0 17.82 6.57L17.88 6.51L19.79 8.42L19.73 8.48A1.65 1.65 0 0 0 19.4 10.3A1.65 1.65 0 0 0 20.9 11.3H21V14H20.9A1.65 1.65 0 0 0 19.4 15ZM13.65 10.3A2.35 2.35 0 1 0 13.65 15A2.35 2.35 0 0 0 13.65 10.3Z"/>
 
-                        </Button>
+                    </Button>
 
                     <!-- Alert count -->
                     <Border
@@ -107,28 +107,81 @@
 
                 <ItemsControl
                     Margin="6"
-                    ItemsSource="{Binding Alerts}">
+                    ItemsSource="{Binding Groups}">
 
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="coreAlerts:DetectedArticleAlert">
 
-                            <Border
-                                Classes="twain-alert-item"
+                        <DataTemplate
+                            x:DataType="vm:ArticleAlertGroupViewModel">
+
+                            <Expander
                                 Margin="0,0,0,4"
-                                Padding="8,6"
-                                BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource TwainControlCornerRadius}"
-                                Cursor="Hand"
-                                PointerPressed="AlertItem_PointerPressed">
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
 
-                                <TextBlock
-                                    Text="{Binding Message}"
-                                    TextWrapping="Wrap" />
+                                <Expander.Header>
 
-                            </Border>
+                                    <Grid
+                                        ColumnDefinitions="Auto,*,Auto"
+                                        ColumnSpacing="6">
+
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            Text="{Binding SeveritySymbol}"
+                                            FontSize="16"
+                                            VerticalAlignment="Center"
+                                            FontWeight="SemiBold" />
+
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{Binding DisplayName}"
+                                            VerticalAlignment="Center"
+                                            FontWeight="SemiBold" />
+
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Text="{Binding Count}"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                                    </Grid>
+
+                                </Expander.Header>
+
+                                <ItemsControl ItemsSource="{Binding Alerts}">
+
+                                    <ItemsControl.ItemTemplate>
+
+                                        <DataTemplate
+                                            x:DataType="coreAlerts:DetectedArticleAlert">
+
+                                            <Border
+                                                Classes="twain-alert-item"
+                                                Margin="0,0,0,4"
+                                                Padding="8,6"
+                                                BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="{DynamicResource TwainControlCornerRadius}"
+                                                Cursor="Hand"
+                                                PointerPressed="AlertItem_PointerPressed">
+
+                                                <TextBlock
+                                                    Text="{Binding Message}"
+                                                    TextWrapping="Wrap" />
+
+                                            </Border>
+
+                                        </DataTemplate>
+
+                                    </ItemsControl.ItemTemplate>
+
+                                </ItemsControl>
+
+                            </Expander>
 
                         </DataTemplate>
+
                     </ItemsControl.ItemTemplate>
 
                 </ItemsControl>
