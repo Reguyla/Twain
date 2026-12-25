@@ -1396,6 +1396,74 @@ The next"), "doesn't eat newlines after ref punctuation");
         Assert.That(result, Is.EqualTo("ReferenceC"));
     }
 
+    [TestCase("<ref name=\"Smith\" details=\"p. 25\"></ref>")]
+    [TestCase("<ref details=\"p. 25\" name=\"Smith\"></ref>")]
+    [TestCase("<ref name=\"Smith\" group=\"note\"></ref>")]
+    [TestCase("<ref group=\"note\" name=\"Smith\"></ref>")]
+    [TestCase("<ref name=\"Smith\" dir=\"ltr\"></ref>")]
+    [TestCase("<ref name=\"Smith\" follow=\"Jones\"></ref>")]
+    [TestCase("<ref follow=\"Smith\"></ref>")]
+    [TestCase("<ref name=\"Smith\" custom=\"value\"></ref>")]
+    [TestCase("<ref name=\"Smith\" name=\"Jones\"></ref>")]
+    [TestCase("<ref name=\"Smith\" details=\"\"></ref>")]
+    [TestCase("<ref name=\"\"></ref>")]
+    [TestCase("<ref name=\"   \"></ref>")]
+    [TestCase("<ref name=\"Smith></ref>")]
+    [TestCase("<ref name=Smith Jones></ref>")]
+    [TestCase("<ref name=\"Smith\" unknown></ref>")]
+    [TestCase("<ref name=\"Smith\" details></ref>")]
+    public void SimplifyReferenceTags_PreservesComplexOrAmbiguousReferences(
+    string input)
+    {
+        Assert.That(
+            Parsers.SimplifyReferenceTags(input),
+            Is.EqualTo(input));
+    }
+
+    [Test]
+    public void SimplifyReferenceTags_SimplifiesTraditionalReferencesAlongsideComplexReferences()
+    {
+        const string input =
+            "<ref name=\"Smith\"></ref>" +
+            "<ref name=\"Jones\" details=\"p. 25\"></ref>" +
+            "<ref name=\"Brown\"> </ref>";
+
+        const string expected =
+            "<ref name=\"Smith\" />" +
+            "<ref name=\"Jones\" details=\"p. 25\"></ref>" +
+            "<ref name=\"Brown\" />";
+
+        Assert.That(
+            Parsers.SimplifyReferenceTags(input),
+            Is.EqualTo(expected));
+    }
+
+    [TestCase("<ref name=Smith></ref>", "<ref name=Smith />")]
+    [TestCase("<REF NAME=\"Smith\"></REF>", "<REF NAME=\"Smith\" />")]
+    [TestCase("<ref name='Smith'></ref>", "<ref name='Smith' />")]
+    [TestCase("<ref name=\"Smith Jones\"></ref>", "<ref name=\"Smith Jones\" />")]
+    public void SimplifyReferenceTags_PreservesTraditionalBehavior(
+        string input,
+        string expected)
+    {
+        Assert.That(
+            Parsers.SimplifyReferenceTags(input),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void SimplifyReferenceTags_PreservesNonemptyReferences()
+    {
+        const string input =
+            "<ref name=\"Smith\">Source content</ref>" +
+            "<ref name=\"Jones\" details=\"p. 25\">" +
+            "Additional content</ref>";
+
+        Assert.That(
+            Parsers.SimplifyReferenceTags(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {

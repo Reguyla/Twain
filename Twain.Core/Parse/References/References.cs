@@ -959,14 +959,50 @@ public partial class Parsers
 
     // Covered by: FootnotesTests.TestSimplifyReferenceTags()
     /// <summary>
-    /// Replaces reference tags in the form &lt;ref name="blah">&lt;/ref> with &lt;ref name="blah" />
-    /// Removes some of the MW errors that occur from the prior
+    /// Simplifies empty traditional named references into
+    /// self-closing reference tags while preserving complex
+    /// or ambiguous reference attributes.
     /// </summary>
-    /// <param name="articleText">The wiki text of the article</param>
-    /// <returns>The updated article text</returns>
+    /// <param name="articleText">The wiki text of the article.</param>
+    /// <returns>The updated article text.</returns>
     public static string SimplifyReferenceTags(string articleText)
     {
-        return EmptyReferences.Replace(articleText, @"$1 />");
+        return EmptyReferences.Replace(articleText, match =>
+        {
+            var openingTag =
+                ReferenceOpeningTagParser.Parse(
+                    articleText,
+                    match.Index);
+
+            // Preserve references whose opening tags
+            // cannot be interpreted reliably.
+            if (openingTag is null)
+                return match.Value;
+
+            // Only simplify traditional named references.
+            // Additional attributes may affect reference semantics.
+            if (openingTag.Attributes.Count != 1)
+                return match.Value;
+
+            var attribute = openingTag.Attributes[0];
+
+            if (!attribute.Name.Equals(
+                    "name",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return match.Value;
+            }
+
+            if (string.IsNullOrWhiteSpace(attribute.Value))
+                return match.Value;
+
+            // Ensure the parsed opening tag agrees with
+            // the boundaries identified by the legacy regex.
+            if (openingTag.End > match.Index + match.Length)
+                return match.Value;
+
+            return match.Groups[1].Value + " />";
+        });
     }
 
     private static readonly Regex LinksHeading = new Regex(@"(?sim)(==+\s*)Links(\s*==+\s*(?:^(?:\*|\d\.?)?\s*\[?\s*http://))", RegexOptions.Compiled);
