@@ -292,7 +292,8 @@ public partial class ArticleEditorView : UserControl
     /// </summary>
     private async Task ApplyEditorAppearanceAsync()
     {
-        if (DataContext is not ArticleEditorViewModel viewModel ||
+        if (!_monacoReady ||
+            DataContext is not ArticleEditorViewModel viewModel ||
             viewModel.Preferences is null)
         {
             return;

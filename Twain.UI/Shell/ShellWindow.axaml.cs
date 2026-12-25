@@ -145,9 +145,10 @@ public partial class ShellWindow : Window
 
     /// <summary>
     /// Synchronizes the embedded Preferences controls
-    /// with the newly loaded settings file.
+    /// and article editor appearance with the newly
+    /// loaded settings file.
     /// </summary>
-    private void ShellViewModel_SettingsLoaded(
+    private async void ShellViewModel_SettingsLoaded(
         object? sender,
         EventArgs e)
     {
@@ -157,8 +158,23 @@ public partial class ShellWindow : Window
             return;
         }
 
-        MainWorkspaceView.RefreshLoadedPreferences(
-            viewModel.Preferences);
+        try
+        {
+            MainWorkspaceView.RefreshLoadedPreferences(
+                viewModel.Preferences);
+
+            // Apply the loaded appearance preferences
+            // to the active article editor.
+            if (viewModel.Workspace.Editor.ApplyAppearanceRequested
+                is { } applyAppearance)
+            {
+                await applyAppearance();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorHandler.HandleException(ex);
+        }
     }
 
     /// <summary>
