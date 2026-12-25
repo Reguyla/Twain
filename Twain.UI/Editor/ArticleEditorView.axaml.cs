@@ -305,10 +305,13 @@ public partial class ArticleEditorView : UserControl
             fontFamily = general.TextBoxFont,
             fontSize = general.TextBoxSize,
             wordWrap = general.WordWrap,
-            lineNumbers = general.EditorLineNumbers
+            lineNumbers = general.EditorLineNumbers,
+            syntaxHighlighting = general.syntaxHighlightEditBox
         };
 
         string json = JsonSerializer.Serialize(appearance);
+
+        System.Diagnostics.Debug.WriteLine($"Monaco appearance: {json}");
 
         await EditorWebView.InvokeScript(
             $"window.twainEditor.setAppearance({json});");
