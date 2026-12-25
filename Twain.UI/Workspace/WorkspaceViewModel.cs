@@ -727,8 +727,23 @@ public partial class WorkspaceViewModel : ObservableObject
 
             UpdateArticleAlerts();
 
+            await AnalyzeCurrentWikilinksAsync(
+                cancellation.Token);
+
+            if (cancellation.IsCancellationRequested ||
+                !Options.IsProcessing ||
+                !ReferenceEquals(CurrentArticle, article))
+            {
+                return;
+            }
+
             // Refresh the calculated edit summary after reprocessing.
             UpdateCalculatedEditSummary();
+        }
+        catch (OperationCanceledException)
+        when (cancellation.IsCancellationRequested)
+        {
+            // Processing was intentionally cancelled.
         }
         finally
         {
@@ -3253,7 +3268,7 @@ public partial class WorkspaceViewModel : ObservableObject
             return;
         }
 
-        CompleteNormalArticleProcessing();
+        await CompleteNormalArticleProcessingAsync();
     }
 
     /// <summary>
@@ -3401,7 +3416,7 @@ public partial class WorkspaceViewModel : ObservableObject
     /// Updates the editor after normal article processing
     /// and schedules automatic saving when enabled.
     /// </summary>
-    private void CompleteNormalArticleProcessing()
+    private async Task CompleteNormalArticleProcessingAsync()
     {
         Editor.Document.CurrentText =
             CurrentArticle!.ArticleText;
@@ -3423,11 +3438,44 @@ public partial class WorkspaceViewModel : ObservableObject
         // Display the calculated edit summary.
         UpdateCalculatedEditSummary();
 
-        // Keep the article available for manual review.
+        // Analyze wikilinks before making the article
+        // available for manual review.
         if (!BotSettings.AutoSaveEnabled &&
             !Options.PreParseMode)
         {
+            Article article = CurrentArticle!;
+
+            using CancellationTokenSource cancellation = new();
+
+            _coreProcessingCancellation = cancellation;
+            _isCoreProcessing = true;
+
+            try
+            {
+                await AnalyzeCurrentWikilinksAsync(
+                    cancellation.Token);
+            }
+            catch (OperationCanceledException)
+                when (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            finally
+            {
+                _coreProcessingCancellation = null;
+                _isCoreProcessing = false;
+            }
+
+            // Processing may have stopped during analysis.
+            if (cancellation.IsCancellationRequested ||
+                !Options.IsProcessing ||
+                !ReferenceEquals(CurrentArticle, article))
+            {
+                return;
+            }
+
             Options.IsProcessingActive = false;
+            return;
         }
 
         // Do not schedule another automatic save after reaching
