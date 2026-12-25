@@ -173,6 +173,8 @@ public partial class ShellWindow : Window
 
             // Apply the loaded article alert highlighting preference.
             await viewModel.Workspace.RefreshArticleAlertMarkersAsync();
+
+            await viewModel.Workspace.RefreshRedlinkDecorationsAsync();
         }
         catch (Exception ex)
         {
