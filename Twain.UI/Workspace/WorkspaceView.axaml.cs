@@ -8,6 +8,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
+using Twain.Core.Alerts;
 using Twain.Core.API;
 using Twain.Core.Controls;
 using Twain.Core.Parse;
@@ -729,11 +730,12 @@ public partial class WorkspaceView : UserControl
     }
 
     /// <summary>
-    /// Navigates to the first detected location of an article alert.
+    /// Navigates to successive detected locations
+    /// of an article alert.
     /// </summary>
     private async void ArticleAlertsPanel_AlertActivated(
         object? sender,
-        string alertText)
+        ArticleAlertId alertId)
     {
         if (DataContext is not WorkspaceViewModel viewModel)
         {
@@ -741,12 +743,12 @@ public partial class WorkspaceView : UserControl
         }
 
         (int Offset, int Length)? location =
-            viewModel.GetNextAlertLocation(alertText);
+            viewModel.GetNextAlertLocation(alertId);
 
         if (location is null)
         {
             System.Diagnostics.Debug.WriteLine(
-                $"[ArticleAlerts] No navigation location: {alertText}");
+                $"[ArticleAlerts] No navigation location: {alertId}");
 
             return;
         }
@@ -769,7 +771,7 @@ public partial class WorkspaceView : UserControl
             location.Value.Length);
 
         System.Diagnostics.Debug.WriteLine(
-            $"[ArticleAlerts] Navigated: {alertText}, " +
+            $"[ArticleAlerts] Navigated: {alertId}, " +
             $"offset {location.Value.Offset}, " +
             $"length {location.Value.Length}");
     }

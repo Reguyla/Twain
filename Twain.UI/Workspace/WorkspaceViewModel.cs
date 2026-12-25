@@ -80,7 +80,10 @@ public partial class WorkspaceViewModel : ObservableObject
         (!Options.EnableTypoCorrection ||
          _regexTypos?.TyposLoaded == true);
 
-    private string? _lastNavigatedAlert;
+    /// <summary>
+    /// Identifies the most recently navigated alert type.
+    /// </summary>
+    private ArticleAlertId? _lastNavigatedAlert;
 
     private int _lastAlertLocationIndex = -1;
 
@@ -3781,13 +3784,14 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Gets the first detected location associated with an article alert.
+    /// Gets the first detected location associated
+    /// with an article alert.
     /// </summary>
     public (int Offset, int Length)? GetAlertLocation(
-        string alertText)
+        ArticleAlertId alertId)
     {
         Dictionary<int, int>? locations =
-            ResolveAlertLocations(alertText);
+            ResolveAlertLocations(alertId);
 
         if (locations is null || locations.Count == 0)
         {
@@ -3805,10 +3809,10 @@ public partial class WorkspaceViewModel : ObservableObject
     /// detected occurrences in document order.
     /// </summary>
     public (int Offset, int Length)? GetNextAlertLocation(
-        string alertText)
+        ArticleAlertId alertId)
     {
         Dictionary<int, int>? locations =
-            ResolveAlertLocations(alertText);
+            ResolveAlertLocations(alertId);
 
         if (locations is null || locations.Count == 0)
         {
@@ -3818,17 +3822,15 @@ public partial class WorkspaceViewModel : ObservableObject
         KeyValuePair<int, int>[] orderedLocations =
             locations.OrderBy(entry => entry.Key).ToArray();
 
-        if (!string.Equals(
-            _lastNavigatedAlert,
-            alertText,
-            StringComparison.Ordinal))
+        if (_lastNavigatedAlert != alertId)
         {
-            _lastNavigatedAlert = alertText;
+            _lastNavigatedAlert = alertId;
             _lastAlertLocationIndex = -1;
         }
 
         _lastAlertLocationIndex =
-            (_lastAlertLocationIndex + 1) % orderedLocations.Length;
+            (_lastAlertLocationIndex + 1) %
+            orderedLocations.Length;
 
         KeyValuePair<int, int> location =
             orderedLocations[_lastAlertLocationIndex];
@@ -3837,21 +3839,21 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Gets the detected locations associated with an article alert.
+    /// Gets the detected locations associated with
+    /// an article alert identifier.
     /// </summary>
-    /// <param name="alertText">
-    /// The alert description displayed in the Alerts panel.
+    /// <param name="alertId">
+    /// The identifier of the detected article alert.
     /// </param>
     /// <returns>
     /// The matching location dictionary, or null if the alert
     /// has no supported navigation locations.
     /// </returns>
     private Dictionary<int, int>? ResolveAlertLocations(
-        string alertText)
+        ArticleAlertId alertId)
     {
         if (CurrentArticle is null ||
-            CurrentAlertResult is null ||
-            string.IsNullOrWhiteSpace(alertText))
+            CurrentAlertResult is null)
         {
             return null;
         }
@@ -3867,133 +3869,63 @@ public partial class WorkspaceViewModel : ObservableObject
 
         ArticleAlertResult result = CurrentAlertResult;
 
-        if (alertText.StartsWith(
-            "Unbalanced brackets",
-            StringComparison.OrdinalIgnoreCase))
+        return alertId switch
         {
-            return result.UnbalancedBrackets;
-        }
+            ArticleAlertId.UnbalancedBrackets =>
+                result.UnbalancedBrackets,
 
-        if (alertText.StartsWith(
-            "Links with no target",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.TargetlessLinks;
-        }
+            ArticleAlertId.TargetlessLinks =>
+                result.TargetlessLinks,
 
-        if (alertText.StartsWith(
-            "Links with double pipes",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.DoublePipeLinks;
-        }
+            ArticleAlertId.DoublePipeLinks =>
+                result.DoublePipeLinks,
 
-        if (alertText.StartsWith(
-            "Dead links",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.DeadLinks;
-        }
+            ArticleAlertId.DeadLinks =>
+                result.DeadLinks,
 
-        if (alertText.StartsWith(
-            "Ambiguous citation dates",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.AmbiguousCiteDates;
-        }
+            ArticleAlertId.AmbiguousCitationDates =>
+                result.AmbiguousCiteDates,
 
-        if (alertText.StartsWith(
-            "Invalid citation parameter(s)",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.BadCiteParameters;
-        }
-        if (alertText.StartsWith(
-            "Unclosed tag(s)",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.UnclosedTags;
-        }
+            ArticleAlertId.InvalidCitationParameters =>
+                result.BadCiteParameters,
 
-        if (alertText.StartsWith(
-            "Header(s) with wikilinks",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.WikilinkedHeaders;
-        }
+            ArticleAlertId.UnclosedTags =>
+                result.UnclosedTags,
 
-        if (alertText.StartsWith(
-            "Duplicate parameter(s) in WPBannerShell",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.DuplicateBannerShellParameters;
-        }
+            ArticleAlertId.WikilinkedHeaders =>
+                result.WikilinkedHeaders,
 
-        if (alertText.StartsWith(
-            "Unknown parameters in Multiple issues",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.UnknownMultipleIssuesParameterLocations;
-        }
+            ArticleAlertId.DuplicateBannerShellParameters =>
+                result.DuplicateBannerShellParameters,
 
-        if (alertText.StartsWith(
-            "Unknown parameters in WikiProject banner shell",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.UnknownWikiProjectBannerShellParameterLocations;
-        }
+            ArticleAlertId.UnknownMultipleIssuesParameters =>
+                result.UnknownMultipleIssuesParameterLocations,
 
-        if (alertText.StartsWith(
-            "See also section out of place",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.OtherErrors;
-        }
+            ArticleAlertId.UnknownWikiProjectBannerShellParameters =>
+                result.UnknownWikiProjectBannerShellParameterLocations,
 
-        if (alertText.StartsWith(
-            "Editor's signature or link to user space",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return result.UserSignatures;
-        }
+            ArticleAlertId.SeeAlsoOutOfPlace =>
+                result.OtherErrors,
 
-        if (alertText.StartsWith(
-            "Contains 'sic' tag",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return CurrentAlertResult.SicTagLocations;
-        }
+            ArticleAlertId.UserSignatureOrUserSpaceLink =>
+                result.UserSignatures,
 
-        if (alertText.StartsWith(
-            "DAB page with <ref>s",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return CurrentAlertResult.DisambiguationReferenceLocations;
-        }
+            ArticleAlertId.SicTag =>
+                result.SicTagLocations,
 
-        if (alertText.StartsWith(
-            "Unformatted references",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return CurrentAlertResult.BareReferenceLocations;
-        }
+            ArticleAlertId.DisambiguationPageWithReferences =>
+                result.DisambiguationReferenceLocations,
 
-        if (alertText.StartsWith(
-            "Has a <ref> after <references/>",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return CurrentAlertResult.ReferencesAfterReflistLocations;
-        }
+            ArticleAlertId.UnformattedReferences =>
+                result.BareReferenceLocations,
 
-        if (alertText.StartsWith(
-            "Has 'No/More footnotes' template yet many references",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return CurrentAlertResult.MoreFootnotesTemplateLocations;
-        }
+            ArticleAlertId.ReferenceAfterReferences =>
+                result.ReferencesAfterReflistLocations,
 
-        return null;
+            ArticleAlertId.FootnotesTemplateWithManyReferences =>
+                result.MoreFootnotesTemplateLocations,
+
+            _ => null
+        };
     }
-
-
 }

@@ -13,7 +13,7 @@ public partial class ArticleAlertsView : UserControl
     /// <summary>
     /// Raised when the user double-clicks an alert.
     /// </summary>
-    public event EventHandler<string>? AlertActivated;
+    public event EventHandler<ArticleAlertId>? AlertActivated;
 
     /// <summary>
     /// Raised when the user requests alert configuration.
@@ -43,7 +43,7 @@ public partial class ArticleAlertsView : UserControl
             return;
         }
 
-        AlertActivated?.Invoke(this, alert.Message);
+        AlertActivated?.Invoke(this, alert.Id);
 
         e.Handled = true;
     }
