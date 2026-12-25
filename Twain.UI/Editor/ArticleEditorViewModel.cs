@@ -1,5 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Twain.Core.Alerts;
 using Twain.Core.TwainSettings;
 
 namespace Twain.UI.Editor;
@@ -60,6 +62,20 @@ public sealed partial class ArticleEditorViewModel : ViewModelBase
     /// Requests that the active Monaco editor refresh its appearance.
     /// </summary>
     public Func<Task>? ApplyAppearanceRequested { get; set; }
+
+    /// <summary>
+    /// Requests diagnostic highlighting for evaluated article alerts.
+    /// </summary>
+    public Func<string, IReadOnlyList<ArticleAlertMarker>, Task>?
+        SetArticleAlertMarkersRequested
+    { get; set; }
+
+    /// <summary>
+    /// Requests removal of article alert diagnostic highlighting.
+    /// </summary>
+    public Func<Task>?
+        ClearArticleAlertMarkersRequested
+    { get; set; }
 
     /// <summary>
     /// Gets the application preferences used by the editor.

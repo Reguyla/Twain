@@ -2907,7 +2907,11 @@ public partial class WorkspaceViewModel : ObservableObject
         Options.ResetArticleStatistics();
 
         CurrentAlertResult = null;
+        _alertEvaluatedText = null;
+
         ArticleAlerts.ClearAlerts();
+
+        _ = RefreshArticleAlertMarkersAsync();
 
         BotSettings.CurrentArticleNudgeCount = 0;
 
@@ -2980,7 +2984,11 @@ public partial class WorkspaceViewModel : ObservableObject
         Options.ResetArticleStatistics();
 
         CurrentAlertResult = null;
+        _alertEvaluatedText = null;
+
         ArticleAlerts.ClearAlerts();
+
+        _ = RefreshArticleAlertMarkersAsync();
 
         // Select the next snapshot entry, even when previously
         // processed articles were retained in Make List.
@@ -3700,7 +3708,11 @@ public partial class WorkspaceViewModel : ObservableObject
         {
             CurrentAlertResult = null;
             _alertEvaluatedText = null;
+
             ArticleAlerts.ClearAlerts();
+
+            _ = RefreshArticleAlertMarkersAsync();
+
             return;
         }
 
@@ -3735,6 +3747,54 @@ public partial class WorkspaceViewModel : ObservableObject
 
         // Update the dedicated article alerts view model.
         ArticleAlerts.UpdateAlerts(result);
+
+        // Refresh diagnostic highlighting in the editor.
+        _ = RefreshArticleAlertMarkersAsync();
+    }
+
+    /// <summary>
+    /// Refreshes editor diagnostic highlighting using the
+    /// current article alert evaluation.
+    /// </summary>
+    public async Task RefreshArticleAlertMarkersAsync()
+    {
+        try
+        {
+            ArticleAlertResult? result = CurrentAlertResult;
+            string? evaluatedText = _alertEvaluatedText;
+
+            if (CurrentArticle is null ||
+                result is null ||
+                evaluatedText is null ||
+                !string.Equals(
+                    evaluatedText,
+                    Editor.Document.CurrentText,
+                    StringComparison.Ordinal))
+            {
+                if (Editor.ClearArticleAlertMarkersRequested
+                    is not null)
+                {
+                    await Editor.ClearArticleAlertMarkersRequested();
+                }
+
+                return;
+            }
+
+            if (Editor.SetArticleAlertMarkersRequested is not null)
+            {
+                IReadOnlyList<ArticleAlertMarker> markers =
+                    result.GetAlertMarkers(evaluatedText.Length);
+
+                await Editor.SetArticleAlertMarkersRequested(
+                    evaluatedText,
+                    markers);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Unable to refresh article alert markers: {ex}");
+        }
     }
 
     /// <summary>

@@ -31,6 +31,13 @@ public partial class ArticleEditorView : UserControl
     private bool _monacoReady;
 
     /// <summary>
+    /// Tracks the pending synchronization of document text
+    /// to the Monaco editor.
+    /// </summary>
+    private Task _documentSynchronizationTask =
+        Task.CompletedTask;
+
+    /// <summary>
     /// Initializes the article editor view.
     /// </summary>
     public ArticleEditorView()
@@ -198,7 +205,10 @@ public partial class ArticleEditorView : UserControl
         {
             _monacoReady = true;
 
-            await LoadDocumentTextAsync();
+            _documentSynchronizationTask =
+                LoadDocumentTextAsync();
+
+            await _documentSynchronizationTask;
             await ApplyEditorAppearanceAsync();
             await ApplyMonacoThemeAsync();
 
@@ -449,6 +459,18 @@ public partial class ArticleEditorView : UserControl
             return;
         }
 
+        // Wait until the current document has been loaded.
+        await _documentSynchronizationTask;
+
+        if (DataContext is not ArticleEditorViewModel viewModel ||
+            !string.Equals(
+                evaluatedText,
+                viewModel.Document.CurrentText,
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
         string textJson =
             JsonSerializer.Serialize(evaluatedText);
 
@@ -559,6 +581,12 @@ public partial class ArticleEditorView : UserControl
 
             viewModel.ApplyAppearanceRequested =
                 ApplyEditorAppearanceAsync;
+
+            viewModel.SetArticleAlertMarkersRequested =
+                SetArticleAlertMarkersAsync;
+
+            viewModel.ClearArticleAlertMarkersRequested =
+                ClearArticleAlertMarkersAsync;
         }
 
         base.OnDataContextChanged(e);
@@ -582,7 +610,10 @@ public partial class ArticleEditorView : UserControl
             return;
         }
 
-        await LoadDocumentTextAsync();
+        _documentSynchronizationTask =
+            LoadDocumentTextAsync();
+
+        await _documentSynchronizationTask;
     }
 
     /// <summary>
