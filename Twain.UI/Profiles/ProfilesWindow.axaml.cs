@@ -68,12 +68,20 @@ public partial class ProfilesWindow : UserControl
                 .Select(profile => new ProfileListItem
                 {
                     ID = profile.ID,
+
+                    CredentialID = profile.CredentialID,
+
+                    RevisionID = profile.RevisionID,
+
                     Username = profile.Username,
+
                     PasswordSaved =
                         profile.HasSavedPassword
                             ? "Yes"
                             : "No",
+
                     DefaultSettings = profile.DefaultSettings,
+
                     Notes = profile.Notes
                 })
                 .ToList();

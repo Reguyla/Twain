@@ -30,21 +30,16 @@ public class Profile
     public int ID { get; set; } = -1;
 
     /// <summary>
-    /// Gets or sets the permanent credential identifier associated
-    /// with this profile.
+    /// Gets the permanent identity associated with this profile
+    /// and its secure credential.
     /// </summary>
-    /// <remarks>
-    /// Used internally to verify profile identity during persistence.
-    /// Legacy profiles and unsaved profiles do not have an assigned
-    /// credential identifier.
-    /// </remarks>
-    internal Guid CredentialID { get; set; }
+    public Guid CredentialID { get; internal set; }
 
     /// <summary>
-    /// Gets or sets the revision identifier of the
-    /// persisted profile metadata.
+    /// Gets the revision identifier associated with the
+    /// currently loaded profile metadata.
     /// </summary>
-    internal Guid RevisionID { get; set; }
+    public Guid RevisionID { get; internal set; }
 
     /// <summary>
     /// Gets or sets the saved password observed when
