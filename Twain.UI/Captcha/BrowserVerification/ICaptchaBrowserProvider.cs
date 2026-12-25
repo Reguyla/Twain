@@ -23,8 +23,9 @@ public interface ICaptchaBrowserProvider
     /// <param name="webView">
     /// The browser control used to display the challenge.
     /// </param>
-    /// <param name="challenge">
-    /// The challenge returned by MediaWiki.
+    /// <param name="pendingEdit">
+    /// The pending edit and associated CAPTCHA challenge
+    /// returned by MediaWiki.
     /// </param>
     /// <param name="cancellationToken">
     /// Token used to cancel verification.
