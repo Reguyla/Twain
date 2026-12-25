@@ -8,7 +8,48 @@ public sealed class ArticleAlertResult
     /// <summary>
     /// Gets the alert messages generated for the article.
     /// </summary>
+    /// <remarks>
+    /// Retained for compatibility with existing consumers.
+    /// New consumers should use <see cref="DetectedAlerts"/>.
+    /// </remarks>
     public List<string> Alerts { get; } = new();
+
+    /// <summary>
+    /// Stores the structured alerts detected during article evaluation.
+    /// </summary>
+    private readonly List<DetectedArticleAlert>
+        _detectedAlerts = new();
+
+    /// <summary>
+    /// Gets the structured alerts detected in the article.
+    /// </summary>
+    public IReadOnlyList<DetectedArticleAlert> DetectedAlerts =>
+        _detectedAlerts;
+
+    /// <summary>
+    /// Records a detected article alert while maintaining
+    /// compatibility with existing alert message consumers.
+    /// </summary>
+    /// <param name="alertId">
+    /// The identifier of the detected alert.
+    /// </param>
+    /// <param name="message">
+    /// The user-facing alert message.
+    /// </param>
+    internal void AddAlert(
+        ArticleAlertId alertId,
+        string message)
+    {
+        ArticleAlertDefinition definition =
+            ArticleAlertHelper.AlertDefinitions[alertId];
+
+        _detectedAlerts.Add(
+            new DetectedArticleAlert(
+                definition,
+                message));
+
+        Alerts.Add(message);
+    }
 
     /// <summary>
     /// Gets unbalanced-bracket positions keyed by character offset, with the

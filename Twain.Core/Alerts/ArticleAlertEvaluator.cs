@@ -108,7 +108,8 @@ public static class ArticleAlertEvaluator
             wordCount > Parsers.StubMaxWordCount &&
             WikiRegexes.Stub.IsMatch(templates))
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.LongArticleWithStubTag,
                 "Long article with a stub tag.");
         }
 
@@ -119,7 +120,8 @@ public static class ArticleAlertEvaluator
             categoryCount == 0 &&
             !Namespace.IsTalk(article.Name))
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.NoCategory,
                 "No category (may be one in a template)");
         }
 
@@ -133,7 +135,8 @@ public static class ArticleAlertEvaluator
             result.MoreFootnotesTemplateLocations =
                 Parsers.GetMoreFootnotesTemplateLocations(article.ArticleText);
 
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.FootnotesTemplateWithManyReferences,
                 "Has 'No/More footnotes' template yet many references");
         }
     }
@@ -156,7 +159,8 @@ public static class ArticleAlertEvaluator
             article.NameSpaceKey == Namespace.Article &&
             articleText.StartsWith("=="))
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.StartsWithHeading,
                 "Starts with heading");
         }
 
@@ -170,7 +174,8 @@ public static class ArticleAlertEvaluator
 
             if (result.UnbalancedBrackets.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.UnbalancedBrackets,
                     $"Unbalanced brackets ({result.UnbalancedBrackets.Count})");
             }
         }
@@ -185,7 +190,8 @@ public static class ArticleAlertEvaluator
 
             if (result.TargetlessLinks.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.TargetlessLinks,
                     $"Links with no target ({result.TargetlessLinks.Count})");
             }
         }
@@ -203,7 +209,8 @@ public static class ArticleAlertEvaluator
 
         if (result.DoublePipeLinks.Count > 0)
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.DoublePipeLinks,
                 $"Links with double pipes ({result.DoublePipeLinks.Count})");
         }
 
@@ -215,7 +222,8 @@ public static class ArticleAlertEvaluator
                 ArticleAlertId.MultipleDefaultSort) &&
             WikiRegexes.Defaultsort.Matches(templates).Count > 1)
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.MultipleDefaultSort,
                 "Multiple DEFAULTSORTs");
         }
 
@@ -225,7 +233,8 @@ public static class ArticleAlertEvaluator
                 ArticleAlertId.SeeAlsoOutOfPlace) &&
             article.HasSeeAlsoAfterNotesReferencesOrExternalLinks)
         {
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.SeeAlsoOutOfPlace,
                 "See also section out of place");
 
             AddSeeAlsoHeadingError(
@@ -253,7 +262,8 @@ public static class ArticleAlertEvaluator
 
             if (result.DeadLinks.Any())
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.DeadLinks,
                     $"Dead links ({result.DeadLinks.Count})");
             }
         }
@@ -267,7 +277,8 @@ public static class ArticleAlertEvaluator
             result.ReferencesAfterReflistLocations =
                 Parsers.GetReferencesAfterReflistLocations(article.ArticleText);
 
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.ReferenceAfterReferences,
                 @"Has a <ref> after <references/>");
         }
 
@@ -280,7 +291,8 @@ public static class ArticleAlertEvaluator
             result.DisambiguationReferenceLocations =
                 article.DisambiguationReferenceLocations();
 
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.DisambiguationPageWithReferences,
                 @"DAB page with <ref>s");
         }
 
@@ -293,7 +305,9 @@ public static class ArticleAlertEvaluator
             result.BareReferenceLocations =
                 Parsers.GetBareReferenceLocations(article.ArticleText);
 
-            result.Alerts.Add("Unformatted references");
+            result.AddAlert(
+                ArticleAlertId.UnformattedReferences,
+                "Unformatted references");
         }
 
         if (ArticleAlertHelper.IsAlertEnabled(
@@ -306,7 +320,8 @@ public static class ArticleAlertEvaluator
 
             if (result.AmbiguousCiteDates.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.AmbiguousCitationDates,
                     $"Ambiguous citation dates ({result.AmbiguousCiteDates.Count})");
             }
         }
@@ -324,7 +339,8 @@ public static class ArticleAlertEvaluator
 
             if (result.UnknownMultipleIssuesParameters.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.UnknownMultipleIssuesParameters,
                     $"Unknown parameters in Multiple issues ({result.UnknownMultipleIssuesParameters.Count}): " +
                     string.Join(
                         ", ",
@@ -342,7 +358,8 @@ public static class ArticleAlertEvaluator
 
             if (result.WikilinkedHeaders.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.WikilinkedHeaders,
                     $"Header(s) with wikilinks ({result.WikilinkedHeaders.Count})");
             }
         }
@@ -357,7 +374,8 @@ public static class ArticleAlertEvaluator
 
             if (result.UnclosedTags.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.UnclosedTags,
                     $"Unclosed tag(s) ({result.UnclosedTags.Count})");
             }
         }
@@ -372,7 +390,8 @@ public static class ArticleAlertEvaluator
 
             if (result.BadCiteParameters.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.InvalidCitationParameters,
                     $"Invalid citation parameter(s) ({result.BadCiteParameters.Count})");
             }
         }
@@ -397,7 +416,8 @@ public static class ArticleAlertEvaluator
 
             if (result.DuplicateBannerShellParameters.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.DuplicateBannerShellParameters,
                     $"Duplicate parameter(s) in WPBannerShell ({result.DuplicateBannerShellParameters.Count})");
             }
         }
@@ -415,7 +435,8 @@ public static class ArticleAlertEvaluator
 
             if (result.UnknownWikiProjectBannerShellParameters.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.UnknownWikiProjectBannerShellParameters,
                     $"Unknown parameters in WikiProject banner shell ({result.UnknownWikiProjectBannerShellParameters.Count}): " +
                     string.Join(
                         ", ",
@@ -434,7 +455,8 @@ public static class ArticleAlertEvaluator
 
             if (result.UserSignatures.Count > 0)
             {
-                result.Alerts.Add(
+                result.AddAlert(
+                    ArticleAlertId.UserSignatureOrUserSpaceLink,
                     $"Editor's signature or link to user space ({result.UserSignatures.Count})");
             }
         }
@@ -452,7 +474,7 @@ public static class ArticleAlertEvaluator
     {
         bool shouldEvaluate =
             allAlertsEnabled ||
-            enabledAlertIds.Contains(2) ||
+            enabledAlertIds.Contains((int)ArticleAlertId.SicTag) ||
             regexTypoFixEnabled;
 
         if (shouldEvaluate &&
@@ -461,7 +483,8 @@ public static class ArticleAlertEvaluator
             result.SicTagLocations =
                 Parsers.GetSicTagLocations(article.ArticleText);
 
-            result.Alerts.Add(
+            result.AddAlert(
+                ArticleAlertId.SicTag,
                 "Contains 'sic' tag");
         }
     }
