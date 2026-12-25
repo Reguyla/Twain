@@ -18,6 +18,19 @@
             padding: 0;
             overflow: hidden;
         }
+
+        /* Confirmed missing wikilink destinations. */
+        .monaco-editor.vs .twain-redlink {
+            color: #ba0000 !important;
+        }
+
+        .monaco-editor.vs-dark .twain-redlink {
+            color: #ff8080 !important;
+        }
+
+        .monaco-editor.hc-black .twain-redlink {
+            color: #ff9999 !important;
+        }
     </style>
 </head>
 
@@ -29,973 +42,1053 @@
     <script src="WikitextLanguage.js"></script>
 
     <script>
-                                        let editor;
-                                        let suppressTextChanged = false;
-                                        let pasteMoreItems = [];
-                                        let pasteMoreContextKeys = [];
+                let editor;
+                let suppressTextChanged = false;
+                let pasteMoreItems = [];
+                let pasteMoreContextKeys = [];
+                let redlinkDecorations;
 
-                                        function wrapSelectedText(activeEditor, prefix, suffix, source) {
-                                            const selection = activeEditor.getSelection();
-                                            const model = activeEditor.getModel();
+                function wrapSelectedText(activeEditor, prefix, suffix, source) {
+                    const selection = activeEditor.getSelection();
+                    const model = activeEditor.getModel();
 
-                                            if (!selection || !model) {
+                    if (!selection || !model) {
+                        return;
+                    }
+
+                    const selectedText = model.getValueInRange(selection);
+                    const replacement = prefix + selectedText + suffix;
+
+                    activeEditor.pushUndoStop();
+
+                    activeEditor.executeEdits(
+                        source,
+                        [{
+                            range: selection,
+                            text: replacement,
+                            forceMoveMarkers: true
+                        }]
+                    );
+
+                    activeEditor.pushUndoStop();
+
+                    if (selection.isEmpty()) {
+                        const startOffset = model.getOffsetAt(
+                            selection.getStartPosition()
+                        );
+
+                        const cursorPosition = model.getPositionAt(
+                            startOffset + prefix.length
+                        );
+
+                        activeEditor.setPosition(cursorPosition);
+                    }
+
+                    activeEditor.focus();
+                }
+
+                require.config({
+                    paths: {
+                        vs: "Assets/vs"
+                    }
+                });
+
+                require(
+                    ["vs/editor/editor.main"],
+                    function () {
+                        registerWikitextLanguage(monaco);
+
+                        editor =
+                            monaco.editor.create(
+                                document.getElementById("editor"),
+                                {
+                                    value: "",
+                                    language: "plaintext",
+                                    automaticLayout: true,
+                                    contextmenu: true,
+                                    fixedOverflowWidgets: true,
+                                    wordWrap: "on",
+                                    minimap: {
+                                        enabled: false
+                                    }
+                                });
+
+                        redlinkDecorations =
+                            editor.createDecorationsCollection();
+
+                        editor.addAction({
+                            id: "twain.undo",
+                            label: "Undo",
+                            contextMenuGroupId: "0_undo_redo",
+                            contextMenuOrder: 1,
+
+                            run: function (activeEditor) {
+                                activeEditor.trigger(
+                                    "twain.contextMenu",
+                                    "undo",
+                                    null
+                                );
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.redo",
+                            label: "Redo",
+                            keybindings: [
+                                monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyY
+                            ],
+                            contextMenuGroupId: "0_undo_redo",
+                            contextMenuOrder: 2,
+
+                            run: function (activeEditor) {
+                                activeEditor.trigger(
+                                    "twain.contextMenu",
+                                    "redo",
+                                    null
+                                );
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.selectAll",
+                            label: "Select All",
+                            contextMenuGroupId: "2_editing",
+                            contextMenuOrder: 5,
+
+                            run: function (activeEditor) {
+                                activeEditor.trigger(
+                                    "twain.contextMenu",
+                                    "editor.action.selectAll",
+                                    null);
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.configurePasteMore",
+                            label: "Configure Paste More...",
+                            contextMenuGroupId: "3_pasteMore",
+                            contextMenuOrder: 20,
+
+                            run: function () {
+                                invokeCSharpAction(
+                                    JSON.stringify({
+                                        type: "configurePasteMore"
+                                    }));
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.saveTextToFile",
+                            label: "Save Text to File...",
+                            contextMenuGroupId: "4_file",
+                            contextMenuOrder: 1,
+
+                            run: function () {
+                                invokeCSharpAction(
+                                    JSON.stringify({
+                                        type: "saveTextToFile"
+                                    })
+                                );
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.goToLine",
+                            label: "Go to Line...",
+                            contextMenuGroupId: "4_file",
+                            contextMenuOrder: 2,
+
+                            run: function (activeEditor) {
+                                activeEditor.trigger(
+                                    "twain.contextMenu",
+                                    "editor.action.gotoLine",
+                                    null
+                                );
+                            }
+                        });
+
+                        // Apply MediaWiki bold formatting to the selected text.
+                        editor.addAction({
+                            id: "twain.format.bold",
+                            label: "Bold",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 1,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "'''",
+                                    "'''",
+                                    "twain.format.bold"
+                                );
+                            }
+                        });
+
+                        // Wrap the selected article text in a wiki comment.
+                        editor.addAction({
+                            id: "twain.commentSelected",
+                            label: "Comment Selected",
+                            contextMenuGroupId: "5_processing",
+                            contextMenuOrder: 4,
+
+                            run: function (activeEditor) {
+                                const selection = activeEditor.getSelection();
+                                const model = activeEditor.getModel();
+
+                                if (!selection || !model || selection.isEmpty()) {
+                                    return;
+                                }
+
+                                const selectedText =
+                                    model.getValueInRange(selection);
+
+                                const commentedText =
+                                    "<!-- " + selectedText + " -->";
+
+                                activeEditor.pushUndoStop();
+
+                                activeEditor.executeEdits(
+                                    "twain.commentSelected",
+                                    [{
+                                        range: selection,
+                                        text: commentedText,
+                                        forceMoveMarkers: true
+                                    }]
+                                );
+
+                                activeEditor.pushUndoStop();
+                                activeEditor.focus();
+                            }
+                        });
+
+                        // Apply MediaWiki italic formatting to the selected text.
+                        editor.addAction({
+                            id: "twain.format.italic",
+                            label: "Italic",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 2,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "''",
+                                    "''",
+                                    "twain.format.italic"
+                                );
+                            }
+                        });
+
+                        // Wrap the selected text in an internal wiki link.
+                        editor.addAction({
+                            id: "twain.format.internalLink",
+                            label: "Internal Link",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 3,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "[[",
+                                    "]]",
+                                    "twain.format.internalLink"
+                                );
+                            }
+                        });
+
+                        // Wrap selected text in MediaWiki math tags.
+                        editor.addAction({
+                            id: "twain.format.math",
+                            label: "Math",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 4,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "<math>",
+                                    "</math>",
+                                    "twain.format.math"
+                                );
+                            }
+                        });
+
+                        // Prevent MediaWiki from interpreting selected wikitext.
+                        editor.addAction({
+                            id: "twain.format.nowiki",
+                            label: "Nowiki",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 5,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "<nowiki>",
+                                    "</nowiki>",
+                                    "twain.format.nowiki"
+                                );
+                            }
+                        });
+
+                        // Apply strikethrough formatting.
+                        editor.addAction({
+                            id: "twain.format.strikethrough",
+                            label: "Strikethrough",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 6,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "<s>",
+                                    "</s>",
+                                    "twain.format.strikethrough"
+                                );
+                            }
+                        });
+
+                        // Wrap selected text in superscript tags.
+                        editor.addAction({
+                            id: "twain.format.superscript",
+                            label: "Superscript",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 7,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "<sup>",
+                                    "</sup>",
+                                    "twain.format.superscript"
+                                );
+                            }
+                        });
+
+                        // Wrap selected text in subscript tags.
+                        editor.addAction({
+                            id: "twain.format.subscript",
+                            label: "Subscript",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 8,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "<sub>",
+                                    "</sub>",
+                                    "twain.format.subscript"
+                                );
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.format.externalLink",
+                            label: "External Link",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 9,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "[http://www.example.com ",
+                                    "]",
+                                    "twain.format.externalLink"
+                                );
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.format.horizontalRule",
+                            label: "Horizontal Rule",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 10,
+
+                            run: function (activeEditor) {
+                                const selection = activeEditor.getSelection();
+
+                                if (!selection) {
+                                    return;
+                                }
+
+                                activeEditor.pushUndoStop();
+
+                                activeEditor.executeEdits(
+                                    "twain.format.horizontalRule",
+                                    [{
+                                        range: selection,
+                                        text: "----",
+                                        forceMoveMarkers: true
+                                    }]
+                                );
+
+                                activeEditor.pushUndoStop();
+                                activeEditor.focus();
+                            }
+                        });
+
+                        editor.addAction({
+                            id: "twain.format.redirect",
+                            label: "Redirect",
+                            contextMenuGroupId: "5_formatting",
+                            contextMenuOrder: 11,
+
+                            run: function (activeEditor) {
+                                wrapSelectedText(
+                                    activeEditor,
+                                    "#REDIRECT [[",
+                                    "]]",
+                                    "twain.format.redirect"
+                                );
+                            }
+                        });
+
+                        // Remove excess whitespace using Twain.Core.
+                        editor.addAction({
+                            id: "twain.removeExcessWhitespace",
+                            label: "Fix All Excess Whitespace",
+                            contextMenuGroupId: "5_processing",
+                            contextMenuOrder: 2,
+
+                            run: function (activeEditor) {
+                                invokeCSharpAction(
+                                    JSON.stringify({
+                                        type: "removeExcessWhitespace",
+                                        text: activeEditor.getValue()
+                                    })
+                                );
+                            }
+                        });
+
+                        // Convert HTML entities in the selected text to Unicode.
+                        editor.addAction({
+                            id: "twain.unicodify",
+                            label: "Unicodify",
+                            contextMenuGroupId: "5_processing",
+                            contextMenuOrder: 3,
+
+                            run: function (activeEditor) {
+                                const selection = activeEditor.getSelection();
+                                const model = activeEditor.getModel();
+
+                                if (!selection || !model || selection.isEmpty()) {
+                                    return;
+                                }
+
+                                invokeCSharpAction(
+                                    JSON.stringify({
+                                        type: "unicodify",
+                                        text: model.getValueInRange(selection),
+                                        startLine: selection.startLineNumber,
+                                        startColumn: selection.startColumn,
+                                        endLine: selection.endLineNumber,
+                                        endColumn: selection.endColumn
+                                    })
+                                );
+                            }
+                        });
+
+                        // Register one action for each configurable Paste More slot.
+                        for (let index = 0; index < 10; index++) {
+                            const slot = index + 1;
+                            const contextKey = editor.createContextKey(
+                                "twainPasteMoreSlot" + slot,
+                                false
+                            );
+
+                            pasteMoreContextKeys.push(contextKey);
+
+                            editor.addAction({
+                                id: "twain.pasteMore.item" + slot,
+                                label: "Paste More " + slot,
+                                contextMenuGroupId: "3_pasteMore",
+                                contextMenuOrder: slot,
+                                precondition: "twainPasteMoreSlot" + slot,
+
+                                run: function (activeEditor) {
+                                    const text = pasteMoreItems[index];
+
+                                    if (typeof text !== "string" ||
+                                        text.trim().length === 0) {
+                                        return;
+                                    }
+
+                                    const selection = activeEditor.getSelection();
+
+                                    if (!selection) {
+                                        return;
+                                    }
+
+                                    activeEditor.pushUndoStop();
+                                    activeEditor.executeEdits(
+                                        "twain.pasteMore",
+                                        [{
+                                            range: selection,
+                                            text: text,
+                                            forceMoveMarkers: true
+                                        }]
+                                    );
+                                    activeEditor.pushUndoStop();
+                                    activeEditor.focus();
+                                }
+                            });
+                        }
+
+                        editor.onDidChangeModelContent(
+                            function () {
+
+                                const model = editor.getModel();
+
+                                if (model) {
+                                    monaco.editor.setModelMarkers(
+                                        model,
+                                        "twain-article-alerts",
+                                        []);
+                                }
+
+                                if (redlinkDecorations) {
+                                    redlinkDecorations.clear();
+                                }
+
+                                if (suppressTextChanged) {
+                                    return;
+                                }
+
+                                invokeCSharpAction(
+                                    JSON.stringify({
+                                        type: "textChanged",
+                                        text: editor.getValue()
+                                    }));
+                            });
+
+                        invokeCSharpAction(
+                            JSON.stringify({
+                                type: "ready"
+                            }));
+                    });
+
+                    window.twainEditor = {
+                        applyProcessedText: function (originalText, newText) {
+                            if (!editor) {
+                                return false;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model || model.getValue() !== originalText) {
+                                return false;
+                            }
+
+                            if (originalText === newText) {
+                                return true;
+                            }
+
+                            editor.pushUndoStop();
+
+                            editor.executeEdits(
+                                "twain.processArticle",
+                                [{
+                                    range: model.getFullModelRange(),
+                                    text: newText,
+                                    forceMoveMarkers: true
+                                }]
+                            );
+
+                            editor.pushUndoStop();
+                            editor.focus();
+
+                            return true;
+                        },
+
+                        applyProcessedSelection: function (
+                            originalText,
+                            newText,
+                            startLine,
+                            startColumn,
+                            endLine,
+                            endColumn
+                            ) {
+                            if (!editor) {
+                                return false;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model) {
+                                return false;
+                            }
+
+                            const range = new monaco.Range(
+                                startLine,
+                                startColumn,
+                                endLine,
+                                endColumn
+                            );
+
+                            if (model.getValueInRange(range) !== originalText) {
+                                return false;
+                            }
+
+                            if (originalText === newText) {
+                                return true;
+                            }
+
+                            editor.pushUndoStop();
+
+                            editor.executeEdits(
+                                "twain.unicodify",
+                                [{
+                                    range: range,
+                                    text: newText,
+                                    forceMoveMarkers: true
+                                }]
+                            );
+
+                            editor.pushUndoStop();
+                            editor.focus();
+
+                            return true;
+                        },
+
+                        setPasteMoreItems:
+                            function (items) {
+                                pasteMoreItems =
+                                    Array.isArray(items)
+                                        ? items.slice(0, 10)
+                                        : [];
+
+                                for (let index = 0; index < 10; index++) {
+                                    const text = pasteMoreItems[index];
+                                    const hasValue =
+                                        typeof text === "string" &&
+                                        text.trim().length > 0;
+
+                                    if (pasteMoreContextKeys[index]) {
+                                        pasteMoreContextKeys[index].set(hasValue);
+                                    }
+                                }
+                        },
+
+                        undo: function () {
+                            if (!editor) {
+                                return;
+                            }
+
+                            editor.trigger("twain", "undo", null);
+                        },
+
+                        redo: function () {
+                            if (editor) {
+                                editor.trigger("twain", "redo", null);
+                            }
+                        },
+
+                        cut: function () {
+                            if (!editor) {
+                                return;
+                            }
+
+                            editor.focus();
+                            editor.trigger("twain", "editor.action.clipboardCutAction", null);
+                        },
+
+                        copy: function () {
+                            if (!editor) {
+                                return;
+                            }
+
+                            editor.focus();
+                            editor.trigger("twain", "editor.action.clipboardCopyAction", null);
+                        },
+
+                        paste: function () {
+                            if (!editor) {
+                                return;
+                            }
+
+                            editor.focus();
+                            editor.trigger("twain", "editor.action.clipboardPasteAction", null);
+                        },
+
+                        setFixedWidthFont: function (enabled) {
+                            if (!editor) {
+                                return;
+                            }
+
+                            editor.updateOptions({
+                                fontFamily: enabled
+                                    ? "Cascadia Mono, Consolas, Courier New, monospace"
+                                    : "Arial, sans-serif"
+                            });
+                        },
+
+                        // Applies the editor appearance preferences supplied by Twain.
+                        setAppearance: function (appearance) {
+                            if (!editor || !appearance) {
+                                return;
+                            }
+
+                            editor.updateOptions({
+                                fontFamily: appearance.fontFamily,
+                                fontSize: appearance.fontSize,
+                                wordWrap: appearance.wordWrap ? "on" : "off",
+                                lineNumbers: appearance.lineNumbers ? "on" : "off"
+                            });
+
+                            const model = editor.getModel();
+
+                            if (model) {
+                                monaco.editor.setModelLanguage(
+                                    model,
+                                    appearance.syntaxHighlighting
+                                        ? "wikitext"
+                                        : "plaintext"
+                                );
+                            }
+                        },
+
+                        // Called by the Avalonia host when Twain's theme changes.
+                        // The C# side still needs to invoke this method.
+                        setTheme: function (theme) {
+                            if (!editor || typeof theme !== "string") {
+                                return;
+                            }
+
+                            const themes = {
+                                "ModernLight": "vs",
+                                "ModernDark": "vs-dark"
+                            };
+
+                            const monacoTheme = themes[theme] ||
+                                (theme === "vs" || theme === "vs-dark" || theme === "hc-black"
+                                    ? theme
+                                    : null);
+
+                            if (monacoTheme) {
+                                monaco.editor.setTheme(monacoTheme);
+                            }
+                        },
+
+                        setArticleAlertMarkers: function (evaluatedText, markers) {
+                            if (!editor) {
+                                return false;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model) {
+                                return false;
+                            }
+
+                            const owner = "twain-article-alerts";
+
+                            // Remove any markers from a previous evaluation.
+                            monaco.editor.setModelMarkers(model, owner, []);
+
+                            // Never apply character offsets to a different text snapshot.
+                            if (model.getValue() !== evaluatedText) {
+                                return false;
+                            }
+
+                            if (!Array.isArray(markers)) {
+                                return false;
+                            }
+
+                            const textLength = model.getValueLength();
+                            const diagnosticMarkers = [];
+
+                            for (const marker of markers) {
+                                if (!Number.isInteger(marker.offset) ||
+                                    !Number.isInteger(marker.length) ||
+                                    marker.offset < 0 ||
+                                    marker.length <= 0 ||
+                                    marker.offset >= textLength ||
+                                    marker.length > textLength - marker.offset) {
+                                    continue;
+                                }
+
+                                let severity;
+
+                                switch (marker.severity) {
+                                    case 1:
+                                        severity = monaco.MarkerSeverity.Error;
+                                        break;
+
+                                    case 2:
+                                        severity = monaco.MarkerSeverity.Warning;
+                                        break;
+
+                                    case 3:
+                                        severity = monaco.MarkerSeverity.Info;
+                                        break;
+
+                                    case 4:
+                                        severity = monaco.MarkerSeverity.Hint;
+                                        break;
+
+                                    default:
+                                        continue;
+                                }
+
+                                const start = model.getPositionAt(marker.offset);
+
+                                const end = model.getPositionAt(
+                                    marker.offset + marker.length);
+
+                                diagnosticMarkers.push({
+                                    severity: severity,
+                                    message: marker.message,
+                                    source: "Twain Article Alerts",
+                                    code: String(marker.alertId),
+                                    startLineNumber: start.lineNumber,
+                                    startColumn: start.column,
+                                    endLineNumber: end.lineNumber,
+                                    endColumn: end.column
+                                });
+                            }
+
+                            monaco.editor.setModelMarkers(
+                                model,
+                                owner,
+                                diagnosticMarkers);
+
+                            return true;
+                        },
+
+                        clearArticleAlertMarkers: function () {
+                            if (!editor) {
+                                return;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model) {
+                                return;
+                            }
+
+                            monaco.editor.setModelMarkers(
+                                model,
+                                "twain-article-alerts",
+                                []);
+                        },
+
+                        setRedlinkDecorations: function (analyzedText, redlinks) {
+                            if (!editor || !redlinkDecorations) {
+                                return false;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model || model.getValue() !== analyzedText) {
+                                return false;
+                            }
+
+                            if (!Array.isArray(redlinks)) {
+                                return false;
+                            }
+
+                            const textLength = model.getValueLength();
+                            const decorations = [];
+
+                            for (const redlink of redlinks) {
+                                if (!Number.isInteger(redlink.offset) ||
+                                    !Number.isInteger(redlink.length) ||
+                                    redlink.offset < 0 ||
+                                    redlink.length <= 0 ||
+                                    redlink.offset >= textLength ||
+                                    redlink.length > textLength - redlink.offset) {
+                                    continue;
+                                }
+
+                                const start =
+                                    model.getPositionAt(redlink.offset);
+
+                                const end =
+                                    model.getPositionAt(
+                                        redlink.offset + redlink.length);
+
+                                decorations.push({
+                                    range: new monaco.Range(
+                                        start.lineNumber,
+                                        start.column,
+                                        end.lineNumber,
+                                        end.column),
+
+                                    options: {
+                                        description: "Twain redlink",
+                                        inlineClassName: "twain-redlink",
+
+                                        hoverMessage: {
+                                            value:
+                                                "Destination page does not exist: " +
+                                                redlink.targetTitle,
+                                            isTrusted: false,
+                                            supportHtml: false
+                                        },
+
+                                        stickiness:
+                                            monaco.editor.TrackedRangeStickiness
+                                                .NeverGrowsWhenTypingAtEdges
+                                    }
+                                });
+                            }
+
+                            redlinkDecorations.set(decorations);
+
+                            return true;
+                        },
+
+                        clearRedlinkDecorations: function () {
+                            if (redlinkDecorations) {
+                                redlinkDecorations.clear();
+                            }
+                        },
+
+                        runEditorAction: function (actionId) {
+                            if (!editor) {
+                                return;
+                            }
+
+                            const action = editor.getAction(actionId);
+
+                            if (!action) {
+                                console.warn("Unknown Monaco editor action:", actionId);
+                                return;
+                            }
+
+                            return action.run();
+                        },
+
+                        setText:
+                            function (text, focusAtEnd) {
+                                if (!editor) {
+                                    return;
+                                }
+
+                                suppressTextChanged = true;
+
+                                try {
+                                    editor.setValue(text ?? "");
+
+                                    if (focusAtEnd) {
+                                        requestAnimationFrame(() => {
+                                            const model = editor.getModel();
+
+                                            if (!model) {
                                                 return;
                                             }
 
-                                            const selectedText = model.getValueInRange(selection);
-                                            const replacement = prefix + selectedText + suffix;
+                                            const endPosition =
+                                                model.getPositionAt(model.getValueLength());
 
-                                            activeEditor.pushUndoStop();
-
-                                            activeEditor.executeEdits(
-                                                source,
-                                                [{
-                                                    range: selection,
-                                                    text: replacement,
-                                                    forceMoveMarkers: true
-                                                }]
-                                            );
-
-                                            activeEditor.pushUndoStop();
-
-                                            if (selection.isEmpty()) {
-                                                const startOffset = model.getOffsetAt(
-                                                    selection.getStartPosition()
-                                                );
-
-                                                const cursorPosition = model.getPositionAt(
-                                                    startOffset + prefix.length
-                                                );
-
-                                                activeEditor.setPosition(cursorPosition);
-                                            }
-
-                                            activeEditor.focus();
-                                        }
-
-                                        require.config({
-                                            paths: {
-                                                vs: "Assets/vs"
-                                            }
+                                            editor.setPosition(endPosition);
+                                            editor.revealPositionInCenter(endPosition);
+                                            editor.focus();
                                         });
-
-                                        require(
-                                            ["vs/editor/editor.main"],
-                                            function () {
-                                                registerWikitextLanguage(monaco);
-
-                                                editor =
-                                                    monaco.editor.create(
-                                                        document.getElementById("editor"),
-                                                        {
-                                                            value: "",
-                                                            language: "plaintext",
-                                                            automaticLayout: true,
-                                                            contextmenu: true,
-                                                            fixedOverflowWidgets: true,
-                                                            wordWrap: "on",
-                                                            minimap: {
-                                                                enabled: false
-                                                            }
-                                                        });
-
-                                                editor.addAction({
-                                                    id: "twain.undo",
-                                                    label: "Undo",
-                                                    contextMenuGroupId: "0_undo_redo",
-                                                    contextMenuOrder: 1,
-
-                                                    run: function (activeEditor) {
-                                                        activeEditor.trigger(
-                                                            "twain.contextMenu",
-                                                            "undo",
-                                                            null
-                                                        );
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.redo",
-                                                    label: "Redo",
-                                                    keybindings: [
-                                                        monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyY
-                                                    ],
-                                                    contextMenuGroupId: "0_undo_redo",
-                                                    contextMenuOrder: 2,
-
-                                                    run: function (activeEditor) {
-                                                        activeEditor.trigger(
-                                                            "twain.contextMenu",
-                                                            "redo",
-                                                            null
-                                                        );
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.selectAll",
-                                                    label: "Select All",
-                                                    contextMenuGroupId: "2_editing",
-                                                    contextMenuOrder: 5,
-
-                                                    run: function (activeEditor) {
-                                                        activeEditor.trigger(
-                                                            "twain.contextMenu",
-                                                            "editor.action.selectAll",
-                                                            null);
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.configurePasteMore",
-                                                    label: "Configure Paste More...",
-                                                    contextMenuGroupId: "3_pasteMore",
-                                                    contextMenuOrder: 20,
-
-                                                    run: function () {
-                                                        invokeCSharpAction(
-                                                            JSON.stringify({
-                                                                type: "configurePasteMore"
-                                                            }));
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.saveTextToFile",
-                                                    label: "Save Text to File...",
-                                                    contextMenuGroupId: "4_file",
-                                                    contextMenuOrder: 1,
-
-                                                    run: function () {
-                                                        invokeCSharpAction(
-                                                            JSON.stringify({
-                                                                type: "saveTextToFile"
-                                                            })
-                                                        );
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.goToLine",
-                                                    label: "Go to Line...",
-                                                    contextMenuGroupId: "4_file",
-                                                    contextMenuOrder: 2,
-
-                                                    run: function (activeEditor) {
-                                                        activeEditor.trigger(
-                                                            "twain.contextMenu",
-                                                            "editor.action.gotoLine",
-                                                            null
-                                                        );
-                                                    }
-                                                });
-
-                                                // Apply MediaWiki bold formatting to the selected text.
-                                                editor.addAction({
-                                                    id: "twain.format.bold",
-                                                    label: "Bold",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 1,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "'''",
-                                                            "'''",
-                                                            "twain.format.bold"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Wrap the selected article text in a wiki comment.
-                                                editor.addAction({
-                                                    id: "twain.commentSelected",
-                                                    label: "Comment Selected",
-                                                    contextMenuGroupId: "5_processing",
-                                                    contextMenuOrder: 4,
-
-                                                    run: function (activeEditor) {
-                                                        const selection = activeEditor.getSelection();
-                                                        const model = activeEditor.getModel();
-
-                                                        if (!selection || !model || selection.isEmpty()) {
-                                                            return;
-                                                        }
-
-                                                        const selectedText =
-                                                            model.getValueInRange(selection);
-
-                                                        const commentedText =
-                                                            "<!-- " + selectedText + " -->";
-
-                                                        activeEditor.pushUndoStop();
-
-                                                        activeEditor.executeEdits(
-                                                            "twain.commentSelected",
-                                                            [{
-                                                                range: selection,
-                                                                text: commentedText,
-                                                                forceMoveMarkers: true
-                                                            }]
-                                                        );
-
-                                                        activeEditor.pushUndoStop();
-                                                        activeEditor.focus();
-                                                    }
-                                                });
-
-                                                // Apply MediaWiki italic formatting to the selected text.
-                                                editor.addAction({
-                                                    id: "twain.format.italic",
-                                                    label: "Italic",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 2,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "''",
-                                                            "''",
-                                                            "twain.format.italic"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Wrap the selected text in an internal wiki link.
-                                                editor.addAction({
-                                                    id: "twain.format.internalLink",
-                                                    label: "Internal Link",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 3,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "[[",
-                                                            "]]",
-                                                            "twain.format.internalLink"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Wrap selected text in MediaWiki math tags.
-                                                editor.addAction({
-                                                    id: "twain.format.math",
-                                                    label: "Math",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 4,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "<math>",
-                                                            "</math>",
-                                                            "twain.format.math"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Prevent MediaWiki from interpreting selected wikitext.
-                                                editor.addAction({
-                                                    id: "twain.format.nowiki",
-                                                    label: "Nowiki",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 5,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "<nowiki>",
-                                                            "</nowiki>",
-                                                            "twain.format.nowiki"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Apply strikethrough formatting.
-                                                editor.addAction({
-                                                    id: "twain.format.strikethrough",
-                                                    label: "Strikethrough",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 6,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "<s>",
-                                                            "</s>",
-                                                            "twain.format.strikethrough"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Wrap selected text in superscript tags.
-                                                editor.addAction({
-                                                    id: "twain.format.superscript",
-                                                    label: "Superscript",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 7,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "<sup>",
-                                                            "</sup>",
-                                                            "twain.format.superscript"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Wrap selected text in subscript tags.
-                                                editor.addAction({
-                                                    id: "twain.format.subscript",
-                                                    label: "Subscript",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 8,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "<sub>",
-                                                            "</sub>",
-                                                            "twain.format.subscript"
-                                                        );
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.format.externalLink",
-                                                    label: "External Link",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 9,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "[http://www.example.com ",
-                                                            "]",
-                                                            "twain.format.externalLink"
-                                                        );
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.format.horizontalRule",
-                                                    label: "Horizontal Rule",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 10,
-
-                                                    run: function (activeEditor) {
-                                                        const selection = activeEditor.getSelection();
-
-                                                        if (!selection) {
-                                                            return;
-                                                        }
-
-                                                        activeEditor.pushUndoStop();
-
-                                                        activeEditor.executeEdits(
-                                                            "twain.format.horizontalRule",
-                                                            [{
-                                                                range: selection,
-                                                                text: "----",
-                                                                forceMoveMarkers: true
-                                                            }]
-                                                        );
-
-                                                        activeEditor.pushUndoStop();
-                                                        activeEditor.focus();
-                                                    }
-                                                });
-
-                                                editor.addAction({
-                                                    id: "twain.format.redirect",
-                                                    label: "Redirect",
-                                                    contextMenuGroupId: "5_formatting",
-                                                    contextMenuOrder: 11,
-
-                                                    run: function (activeEditor) {
-                                                        wrapSelectedText(
-                                                            activeEditor,
-                                                            "#REDIRECT [[",
-                                                            "]]",
-                                                            "twain.format.redirect"
-                                                        );
-                                                    }
-                                                });
-
-                                                // Remove excess whitespace using Twain.Core.
-                                                editor.addAction({
-                                                    id: "twain.removeExcessWhitespace",
-                                                    label: "Fix All Excess Whitespace",
-                                                    contextMenuGroupId: "5_processing",
-                                                    contextMenuOrder: 2,
-
-                                                    run: function (activeEditor) {
-                                                        invokeCSharpAction(
-                                                            JSON.stringify({
-                                                                type: "removeExcessWhitespace",
-                                                                text: activeEditor.getValue()
-                                                            })
-                                                        );
-                                                    }
-                                                });
-
-                                                // Convert HTML entities in the selected text to Unicode.
-                                                editor.addAction({
-                                                    id: "twain.unicodify",
-                                                    label: "Unicodify",
-                                                    contextMenuGroupId: "5_processing",
-                                                    contextMenuOrder: 3,
-
-                                                    run: function (activeEditor) {
-                                                        const selection = activeEditor.getSelection();
-                                                        const model = activeEditor.getModel();
-
-                                                        if (!selection || !model || selection.isEmpty()) {
-                                                            return;
-                                                        }
-
-                                                        invokeCSharpAction(
-                                                            JSON.stringify({
-                                                                type: "unicodify",
-                                                                text: model.getValueInRange(selection),
-                                                                startLine: selection.startLineNumber,
-                                                                startColumn: selection.startColumn,
-                                                                endLine: selection.endLineNumber,
-                                                                endColumn: selection.endColumn
-                                                            })
-                                                        );
-                                                    }
-                                                });
-
-                                                // Register one action for each configurable Paste More slot.
-                                                for (let index = 0; index < 10; index++) {
-                                                    const slot = index + 1;
-                                                    const contextKey = editor.createContextKey(
-                                                        "twainPasteMoreSlot" + slot,
-                                                        false
-                                                    );
-
-                                                    pasteMoreContextKeys.push(contextKey);
-
-                                                    editor.addAction({
-                                                        id: "twain.pasteMore.item" + slot,
-                                                        label: "Paste More " + slot,
-                                                        contextMenuGroupId: "3_pasteMore",
-                                                        contextMenuOrder: slot,
-                                                        precondition: "twainPasteMoreSlot" + slot,
-
-                                                        run: function (activeEditor) {
-                                                            const text = pasteMoreItems[index];
-
-                                                            if (typeof text !== "string" ||
-                                                                text.trim().length === 0) {
-                                                                return;
-                                                            }
-
-                                                            const selection = activeEditor.getSelection();
-
-                                                            if (!selection) {
-                                                                return;
-                                                            }
-
-                                                            activeEditor.pushUndoStop();
-                                                            activeEditor.executeEdits(
-                                                                "twain.pasteMore",
-                                                                [{
-                                                                    range: selection,
-                                                                    text: text,
-                                                                    forceMoveMarkers: true
-                                                                }]
-                                                            );
-                                                            activeEditor.pushUndoStop();
-                                                            activeEditor.focus();
-                                                        }
-                                                    });
-                                                }
-
-                                                editor.onDidChangeModelContent(
-                                                    function () {
-
-                                                        const model = editor.getModel();
-
-                                                        if (model) {
-                                                            monaco.editor.setModelMarkers(
-                                                                model,
-                                                                "twain-article-alerts",
-                                                                []);
-                                                        }
-
-                                                        if (suppressTextChanged) {
-                                                            return;
-                                                        }
-
-                                                        invokeCSharpAction(
-                                                            JSON.stringify({
-                                                                type: "textChanged",
-                                                                text: editor.getValue()
-                                                            }));
-                                                    });
-
-                                                invokeCSharpAction(
-                                                    JSON.stringify({
-                                                        type: "ready"
-                                                    }));
-                                            });
-
-                                            window.twainEditor = {
-                                                applyProcessedText: function (originalText, newText) {
-                                                    if (!editor) {
-                                                        return false;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model || model.getValue() !== originalText) {
-                                                        return false;
-                                                    }
-
-                                                    if (originalText === newText) {
-                                                        return true;
-                                                    }
-
-                                                    editor.pushUndoStop();
-
-                                                    editor.executeEdits(
-                                                        "twain.processArticle",
-                                                        [{
-                                                            range: model.getFullModelRange(),
-                                                            text: newText,
-                                                            forceMoveMarkers: true
-                                                        }]
-                                                    );
-
-                                                    editor.pushUndoStop();
-                                                    editor.focus();
-
-                                                    return true;
-                                                },
-
-                                                applyProcessedSelection: function (
-                                                    originalText,
-                                                    newText,
-                                                    startLine,
-                                                    startColumn,
-                                                    endLine,
-                                                    endColumn
-                                                    ) {
-                                                    if (!editor) {
-                                                        return false;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model) {
-                                                        return false;
-                                                    }
-
-                                                    const range = new monaco.Range(
-                                                        startLine,
-                                                        startColumn,
-                                                        endLine,
-                                                        endColumn
-                                                    );
-
-                                                    if (model.getValueInRange(range) !== originalText) {
-                                                        return false;
-                                                    }
-
-                                                    if (originalText === newText) {
-                                                        return true;
-                                                    }
-
-                                                    editor.pushUndoStop();
-
-                                                    editor.executeEdits(
-                                                        "twain.unicodify",
-                                                        [{
-                                                            range: range,
-                                                            text: newText,
-                                                            forceMoveMarkers: true
-                                                        }]
-                                                    );
-
-                                                    editor.pushUndoStop();
-                                                    editor.focus();
-
-                                                    return true;
-                                                },
-
-                                                setPasteMoreItems:
-                                                    function (items) {
-                                                        pasteMoreItems =
-                                                            Array.isArray(items)
-                                                                ? items.slice(0, 10)
-                                                                : [];
-
-                                                        for (let index = 0; index < 10; index++) {
-                                                            const text = pasteMoreItems[index];
-                                                            const hasValue =
-                                                                typeof text === "string" &&
-                                                                text.trim().length > 0;
-
-                                                            if (pasteMoreContextKeys[index]) {
-                                                                pasteMoreContextKeys[index].set(hasValue);
-                                                            }
-                                                        }
-                                                },
-
-                                                undo: function () {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    editor.trigger("twain", "undo", null);
-                                                },
-
-                                                redo: function () {
-                                                    if (editor) {
-                                                        editor.trigger("twain", "redo", null);
-                                                    }
-                                                },
-
-                                                cut: function () {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    editor.focus();
-                                                    editor.trigger("twain", "editor.action.clipboardCutAction", null);
-                                                },
-
-                                                copy: function () {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    editor.focus();
-                                                    editor.trigger("twain", "editor.action.clipboardCopyAction", null);
-                                                },
-
-                                                paste: function () {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    editor.focus();
-                                                    editor.trigger("twain", "editor.action.clipboardPasteAction", null);
-                                                },
-
-                                                setFixedWidthFont: function (enabled) {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    editor.updateOptions({
-                                                        fontFamily: enabled
-                                                            ? "Cascadia Mono, Consolas, Courier New, monospace"
-                                                            : "Arial, sans-serif"
-                                                    });
-                                                },
-
-                                                // Applies the editor appearance preferences supplied by Twain.
-                                                setAppearance: function (appearance) {
-                                                    if (!editor || !appearance) {
-                                                        return;
-                                                    }
-
-                                                    editor.updateOptions({
-                                                        fontFamily: appearance.fontFamily,
-                                                        fontSize: appearance.fontSize,
-                                                        wordWrap: appearance.wordWrap ? "on" : "off",
-                                                        lineNumbers: appearance.lineNumbers ? "on" : "off"
-                                                    });
-
-                                                    const model = editor.getModel();
-
-                                                    if (model) {
-                                                        monaco.editor.setModelLanguage(
-                                                            model,
-                                                            appearance.syntaxHighlighting
-                                                                ? "wikitext"
-                                                                : "plaintext"
-                                                        );
-                                                    }
-                                                },
-
-                                                // Called by the Avalonia host when Twain's theme changes.
-                                                // The C# side still needs to invoke this method.
-                                                setTheme: function (theme) {
-                                                    if (!editor || typeof theme !== "string") {
-                                                        return;
-                                                    }
-
-                                                    const themes = {
-                                                        "ModernLight": "vs",
-                                                        "ModernDark": "vs-dark"
-                                                    };
-
-                                                    const monacoTheme = themes[theme] ||
-                                                        (theme === "vs" || theme === "vs-dark" || theme === "hc-black"
-                                                            ? theme
-                                                            : null);
-
-                                                    if (monacoTheme) {
-                                                        monaco.editor.setTheme(monacoTheme);
-                                                    }
-                                                },
-
-                                                setArticleAlertMarkers: function (evaluatedText, markers) {
-                                                    if (!editor) {
-                                                        return false;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model) {
-                                                        return false;
-                                                    }
-
-                                                    const owner = "twain-article-alerts";
-
-                                                    // Remove any markers from a previous evaluation.
-                                                    monaco.editor.setModelMarkers(model, owner, []);
-
-                                                    // Never apply character offsets to a different text snapshot.
-                                                    if (model.getValue() !== evaluatedText) {
-                                                        return false;
-                                                    }
-
-                                                    if (!Array.isArray(markers)) {
-                                                        return false;
-                                                    }
-
-                                                    const textLength = model.getValueLength();
-                                                    const diagnosticMarkers = [];
-
-                                                    for (const marker of markers) {
-                                                        if (!Number.isInteger(marker.offset) ||
-                                                            !Number.isInteger(marker.length) ||
-                                                            marker.offset < 0 ||
-                                                            marker.length <= 0 ||
-                                                            marker.offset >= textLength ||
-                                                            marker.length > textLength - marker.offset) {
-                                                            continue;
-                                                        }
-
-                                                        let severity;
-
-                                                        switch (marker.severity) {
-                                                            case 1:
-                                                                severity = monaco.MarkerSeverity.Error;
-                                                                break;
-
-                                                            case 2:
-                                                                severity = monaco.MarkerSeverity.Warning;
-                                                                break;
-
-                                                            case 3:
-                                                                severity = monaco.MarkerSeverity.Info;
-                                                                break;
-
-                                                            case 4:
-                                                                severity = monaco.MarkerSeverity.Hint;
-                                                                break;
-
-                                                            default:
-                                                                continue;
-                                                        }
-
-                                                        const start = model.getPositionAt(marker.offset);
-
-                                                        const end = model.getPositionAt(
-                                                            marker.offset + marker.length);
-
-                                                        diagnosticMarkers.push({
-                                                            severity: severity,
-                                                            message: marker.message,
-                                                            source: "Twain Article Alerts",
-                                                            code: String(marker.alertId),
-                                                            startLineNumber: start.lineNumber,
-                                                            startColumn: start.column,
-                                                            endLineNumber: end.lineNumber,
-                                                            endColumn: end.column
-                                                        });
-                                                    }
-
-                                                    monaco.editor.setModelMarkers(
-                                                        model,
-                                                        owner,
-                                                        diagnosticMarkers);
-
-                                                    return true;
-                                                },
-
-                                                clearArticleAlertMarkers: function () {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model) {
-                                                        return;
-                                                    }
-
-                                                    monaco.editor.setModelMarkers(
-                                                        model,
-                                                        "twain-article-alerts",
-                                                        []);
-                                                },
-
-                                                runEditorAction: function (actionId) {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    const action = editor.getAction(actionId);
-
-                                                    if (!action) {
-                                                        console.warn("Unknown Monaco editor action:", actionId);
-                                                        return;
-                                                    }
-
-                                                    return action.run();
-                                                },
-
-                                                setText:
-                                                    function (text, focusAtEnd) {
-                                                        if (!editor) {
-                                                            return;
-                                                        }
-
-                                                        suppressTextChanged = true;
-
-                                                        try {
-                                                            editor.setValue(text ?? "");
-
-                                                            if (focusAtEnd) {
-                                                                requestAnimationFrame(() => {
-                                                                    const model = editor.getModel();
-
-                                                                    if (!model) {
-                                                                        return;
-                                                                    }
-
-                                                                    const endPosition =
-                                                                        model.getPositionAt(model.getValueLength());
-
-                                                                    editor.setPosition(endPosition);
-                                                                    editor.revealPositionInCenter(endPosition);
-                                                                    editor.focus();
-                                                                });
-                                                            }
-                                                        }
-                                                        finally {
-                                                            suppressTextChanged = false;
-                                                        }
-                                                    },
-
-                                            getText:
-                                                function () {
-                                                    if (!editor) {
-                                                        return "";
-                                                    }
-
-                                                    return editor.getValue();
-                                                },
-
-                                            selectText:
-                                                function (start, length) {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model) {
-                                                        return;
-                                                    }
-
-                                                    const startPosition =
-                                                        model.getPositionAt(start);
-
-                                                    const endPosition =
-                                                        model.getPositionAt(start + length);
-
-                                                    editor.setSelection({
-                                                        startLineNumber: startPosition.lineNumber,
-                                                        startColumn: startPosition.column,
-                                                        endLineNumber: endPosition.lineNumber,
-                                                        endColumn: endPosition.column
-                                                    });
-
-                                                    editor.revealRangeInCenter(
-                                                        editor.getSelection());
-
-                                                    editor.focus();
-                                                },
-
-                                            getCaretOffset:
-                                                function () {
-                                                    if (!editor) {
-                                                        return 0;
-                                                    }
-
-                                                    const model = editor.getModel();
-                                                    const position = editor.getPosition();
-
-                                                    if (!model || !position) {
-                                                        return 0;
-                                                    }
-
-                                                    return model.getOffsetAt(position);
-                                                },
-
-                                            getSelectionStart:
-                                                function () {
-                                                    if (!editor) {
-                                                        return 0;
-                                                    }
-
-                                                    const model = editor.getModel();
-                                                    const selection = editor.getSelection();
-
-                                                    if (!model || !selection) {
-                                                        return 0;
-                                                    }
-
-                                                    return model.getOffsetAt(
-                                                        selection.getStartPosition());
-                                                },
-
-                                            goToLine:
-                                                function (line) {
-                                                    if (!editor) {
-                                                        return;
-                                                    }
-
-                                                    const model = editor.getModel();
-
-                                                    if (!model) {
-                                                        return;
-                                                    }
-
-                                                    const lineNumber =
-                                                        Math.min(
-                                                            Math.max(line + 1, 1),
-                                                            model.getLineCount());
-
-                                                    editor.setPosition({
-                                                        lineNumber: lineNumber,
-                                                        column: 1
-                                                    });
-
-                                                    editor.revealLineInCenter(lineNumber);
-                                                    editor.focus();
-                                                }
-                                        };
+                                    }
+                                }
+                                finally {
+                                    suppressTextChanged = false;
+                                }
+                            },
+
+                    getText:
+                        function () {
+                            if (!editor) {
+                                return "";
+                            }
+
+                            return editor.getValue();
+                        },
+
+                    selectText:
+                        function (start, length) {
+                            if (!editor) {
+                                return;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model) {
+                                return;
+                            }
+
+                            const startPosition =
+                                model.getPositionAt(start);
+
+                            const endPosition =
+                                model.getPositionAt(start + length);
+
+                            editor.setSelection({
+                                startLineNumber: startPosition.lineNumber,
+                                startColumn: startPosition.column,
+                                endLineNumber: endPosition.lineNumber,
+                                endColumn: endPosition.column
+                            });
+
+                            editor.revealRangeInCenter(
+                                editor.getSelection());
+
+                            editor.focus();
+                        },
+
+                    getCaretOffset:
+                        function () {
+                            if (!editor) {
+                                return 0;
+                            }
+
+                            const model = editor.getModel();
+                            const position = editor.getPosition();
+
+                            if (!model || !position) {
+                                return 0;
+                            }
+
+                            return model.getOffsetAt(position);
+                        },
+
+                    getSelectionStart:
+                        function () {
+                            if (!editor) {
+                                return 0;
+                            }
+
+                            const model = editor.getModel();
+                            const selection = editor.getSelection();
+
+                            if (!model || !selection) {
+                                return 0;
+                            }
+
+                            return model.getOffsetAt(
+                                selection.getStartPosition());
+                        },
+
+                    goToLine:
+                        function (line) {
+                            if (!editor) {
+                                return;
+                            }
+
+                            const model = editor.getModel();
+
+                            if (!model) {
+                                return;
+                            }
+
+                            const lineNumber =
+                                Math.min(
+                                    Math.max(line + 1, 1),
+                                    model.getLineCount());
+
+                            editor.setPosition({
+                                lineNumber: lineNumber,
+                                column: 1
+                            });
+
+                            editor.revealLineInCenter(lineNumber);
+                            editor.focus();
+                        }
+                };
     </script>
 </body>
 </html>

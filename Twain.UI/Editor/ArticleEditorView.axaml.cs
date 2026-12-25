@@ -505,6 +505,60 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
+    /// Highlights confirmed redlinks from the current
+    /// article wikilink analysis.
+    /// </summary>
+    public async Task SetRedlinkDecorationsAsync(
+        ArticleWikilinkAnalysis analysis)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+
+        if (!_monacoReady)
+        {
+            return;
+        }
+
+        await _documentSynchronizationTask;
+
+        if (DataContext is not ArticleEditorViewModel viewModel ||
+            !analysis.MatchesArticleText(
+                viewModel.Document.CurrentText))
+        {
+            return;
+        }
+
+        string textJson =
+            JsonSerializer.Serialize(analysis.OriginalText);
+
+        string redlinksJson =
+            JsonSerializer.Serialize(
+                analysis.Redlinks.Select(result => new
+                {
+                    offset = result.Occurrence.StartIndex,
+                    length = result.Occurrence.Length,
+                    targetTitle = result.Occurrence.TargetTitle
+                }));
+
+        await EditorWebView.InvokeScript(
+            $"window.twainEditor.setRedlinkDecorations(" +
+            $"{textJson}, {redlinksJson});");
+    }
+
+    /// <summary>
+    /// Clears confirmed redlink highlighting from the editor.
+    /// </summary>
+    public async Task ClearRedlinkDecorationsAsync()
+    {
+        if (!_monacoReady)
+        {
+            return;
+        }
+
+        await EditorWebView.InvokeScript(
+            "window.twainEditor.clearRedlinkDecorations();");
+    }
+
+    /// <summary>
     /// Applies processed article text through Monaco's undoable
     /// replacement mechanism.
     /// </summary>
