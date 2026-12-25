@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +23,13 @@ namespace Twain.UI.Preferences;
 public partial class PreferencesWindow : UserControl
 {
     private readonly Dictionary<int, CheckBox> _alertCheckBoxes = new();
+
+    /// <summary>
+    /// Stores the headers displaying the selection counts
+    /// for each alert severity group.
+    /// </summary>
+    private readonly Dictionary<ArticleAlertSeverity, TextBlock>
+        _alertGroupHeaders = new();
 
     private bool _alertPreferencesConfigured;
     private TwainTheme _originalTheme;
@@ -757,7 +767,7 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
-    /// Updates the displayed number of selected article alerts.
+    /// Updates the global and severity-specific alert selection counts.
     /// </summary>
     private void UpdateAlertSelectionCount()
     {
@@ -766,6 +776,42 @@ public partial class PreferencesWindow : UserControl
 
         AlertSelectionCountText.Text =
             $"{selectedCount} of {_alertCheckBoxes.Count} selected";
+
+        foreach (var entry in _alertGroupHeaders)
+        {
+            ArticleAlertSeverity severity = entry.Key;
+
+            var definitions = ArticleAlertHelper.AlertDefinitions.Values
+                .Where(definition => definition.Severity == severity)
+                .ToArray();
+
+            int groupSelectedCount = definitions.Count(
+                definition =>
+                    _alertCheckBoxes.TryGetValue(
+                        (int)definition.Id,
+                        out CheckBox? checkBox) &&
+                    checkBox.IsChecked == true);
+
+            entry.Value.Text =
+                $"{GetAlertSeverityDisplayName(severity)} " +
+                $"({groupSelectedCount}/{definitions.Length} selected)";
+        }
+    }
+
+    /// <summary>
+    /// Gets the user-facing name of an alert severity group.
+    /// </summary>
+    private static string GetAlertSeverityDisplayName(
+        ArticleAlertSeverity severity)
+    {
+        return severity switch
+        {
+            ArticleAlertSeverity.Error => "Errors",
+            ArticleAlertSeverity.Warning => "Warnings",
+            ArticleAlertSeverity.Information => "Information",
+            ArticleAlertSeverity.Hint => "Hints",
+            _ => severity.ToString()
+        };
     }
 
     /// <summary>
@@ -1300,32 +1346,135 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
-    /// Populates the alert preference controls from the alerts defined by Core.
+    /// Populates the alert preference controls from the centralized
+    /// article alert definitions, grouped by severity.
     /// </summary>
     private void PopulateAlertControls()
     {
         AlertCheckBoxPanel.Children.Clear();
         _alertCheckBoxes.Clear();
+        _alertGroupHeaders.Clear();
 
-        foreach (KeyValuePair<ArticleAlertId, string> alert in
-                 ArticleAlertHelper.AlertDescriptions)
+        var groups = ArticleAlertHelper.AlertDefinitions.Values
+            .GroupBy(definition => definition.Severity)
+            .OrderBy(group => group.Key);
+
+        foreach (var group in groups)
         {
-            int alertId = (int)alert.Key;
+            Expander expander = CreateAlertSeverityGroup(
+                group.Key,
+                group.OrderBy(definition => definition.Description));
 
+            AlertCheckBoxPanel.Children.Add(expander);
+        }
+
+        UpdateAlertSelectionCount();
+    }
+
+    /// <summary>
+    /// Creates a collapsible group of article alert preferences
+    /// for the specified severity.
+    /// </summary>
+    private Expander CreateAlertSeverityGroup(
+        ArticleAlertSeverity severity,
+        IEnumerable<ArticleAlertDefinition> definitions)
+    {
+        TextBlock header = new()
+        {
+            FontWeight = FontWeight.SemiBold
+        };
+
+        _alertGroupHeaders.Add(severity, header);
+
+        StackPanel content = new()
+        {
+            Spacing = 6,
+            Margin = new Thickness(8)
+        };
+
+        StackPanel selectionButtons = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8
+        };
+
+        Button selectAllButton = new()
+        {
+            Content = "Select all"
+        };
+
+        selectAllButton.Classes.Add("twain-command-button");
+
+        selectAllButton.Click += (_, _) =>
+            SetAlertGroupSelections(severity, true);
+
+        Button deselectAllButton = new()
+        {
+            Content = "Deselect all"
+        };
+
+        deselectAllButton.Classes.Add("twain-command-button");
+
+        deselectAllButton.Click += (_, _) =>
+            SetAlertGroupSelections(severity, false);
+
+        selectionButtons.Children.Add(selectAllButton);
+        selectionButtons.Children.Add(deselectAllButton);
+
+        content.Children.Add(selectionButtons);
+
+        foreach (ArticleAlertDefinition definition in definitions)
+        {
             CheckBox checkBox = new()
             {
-                Content = alert.Value,
+                Content = new TextBlock
+                {
+                    Text = definition.Description,
+                    TextWrapping = TextWrapping.Wrap
+                },
                 IsChecked = true
             };
+
+            _alertCheckBoxes.Add(
+                (int)definition.Id,
+                checkBox);
 
             checkBox.IsCheckedChanged += (_, _) =>
                 UpdateAlertSelectionCount();
 
-            _alertCheckBoxes.Add(
-                alertId,
-                checkBox);
+            content.Children.Add(checkBox);
+        }
 
-            AlertCheckBoxPanel.Children.Add(checkBox);
+        return new Expander
+        {
+            Header = header,
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            IsExpanded = severity is
+                ArticleAlertSeverity.Error or
+                ArticleAlertSeverity.Warning
+        };
+    }
+
+    /// <summary>
+    /// Updates the selection state of every article alert
+    /// belonging to the specified severity group.
+    /// </summary>
+    private void SetAlertGroupSelections(
+        ArticleAlertSeverity severity,
+        bool selected)
+    {
+        foreach (ArticleAlertDefinition definition in
+                 ArticleAlertHelper.AlertDefinitions.Values)
+        {
+            if (definition.Severity == severity &&
+                _alertCheckBoxes.TryGetValue(
+                    (int)definition.Id,
+                    out CheckBox? checkBox))
+            {
+                checkBox.IsChecked = selected;
+            }
         }
 
         UpdateAlertSelectionCount();
@@ -1343,7 +1492,9 @@ public partial class PreferencesWindow : UserControl
     /// Gets or sets the enabled alert identifiers.
     /// </summary>
     /// <remarks>
-    /// An empty collection represents the legacy default where all alerts are enabled.
+    /// An empty unconfigured selection represents the legacy default
+    /// where all alerts are enabled. An explicitly configured empty
+    /// selection disables all alerts.
     /// </remarks>
     public List<int> AlertPreferences
     {
@@ -1378,6 +1529,8 @@ public partial class PreferencesWindow : UserControl
                         alert.Key,
                         _alertPreferencesConfigured);
             }
+
+            UpdateAlertSelectionCount();
         }
     }
 }

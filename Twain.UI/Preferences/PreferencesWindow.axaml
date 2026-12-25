@@ -693,11 +693,12 @@
 
                         <ScrollViewer
                             Grid.Row="2"
-                            VerticalScrollBarVisibility="Auto">
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
 
                             <StackPanel
                                 x:Name="AlertCheckBoxPanel"
-                                Spacing="6" />
+                                Spacing="{DynamicResource TwainSpacingMedium}" />
 
                         </ScrollViewer>
 
