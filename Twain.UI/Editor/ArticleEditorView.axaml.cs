@@ -641,6 +641,12 @@ public partial class ArticleEditorView : UserControl
 
             viewModel.ClearArticleAlertMarkersRequested =
                 ClearArticleAlertMarkersAsync;
+
+            viewModel.SetRedlinkDecorationsRequested =
+                SetRedlinkDecorationsAsync;
+
+            viewModel.ClearRedlinkDecorationsRequested =
+                ClearRedlinkDecorationsAsync;
         }
 
         base.OnDataContextChanged(e);

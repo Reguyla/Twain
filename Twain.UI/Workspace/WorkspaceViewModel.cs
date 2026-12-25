@@ -90,6 +90,18 @@ public partial class WorkspaceViewModel : ObservableObject
     private string? _alertEvaluatedText;
 
     /// <summary>
+    /// Identifies the article associated with the current
+    /// wikilink analysis.
+    /// </summary>
+    private Article? _wikilinkAnalyzedArticle;
+
+    /// <summary>
+    /// Identifies the authenticated API editor used to
+    /// produce the current wikilink analysis.
+    /// </summary>
+    private AsyncApiEdit? _wikilinkAnalysisEditor;
+
+    /// <summary>
     /// Requests the shell to display the new talk-message notification.
     /// </summary>
     public Action? NewTalkMessagesNotificationRequested { get; set; }
@@ -175,6 +187,16 @@ public partial class WorkspaceViewModel : ObservableObject
     /// including detected issue locations.
     /// </summary>
     public ArticleAlertResult? CurrentAlertResult { get; private set; }
+
+    /// <summary>
+    /// Gets the most recent wikilink analysis for the
+    /// current article and its evaluated text.
+    /// </summary>
+    public ArticleWikilinkAnalysis? CurrentWikilinkAnalysis
+    {
+        get;
+        private set;
+    }
 
     /// <summary>
     /// Gets the view model responsible for presenting
@@ -3795,6 +3817,135 @@ public partial class WorkspaceViewModel : ObservableObject
         {
             System.Diagnostics.Debug.WriteLine(
                 $"Unable to refresh article alert markers: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Analyzes the current article's wikilinks and displays
+    /// confirmed redlinks in the article editor.
+    /// </summary>
+    /// <remarks>
+    /// Must be called from a coordinated article-processing
+    /// operation to avoid competing with other API requests.
+    /// Does not modify article text or edit summaries.
+    /// </remarks>
+    private async Task AnalyzeCurrentWikilinksAsync(
+        CancellationToken cancellationToken)
+    {
+        CurrentWikilinkAnalysis = null;
+        _wikilinkAnalyzedArticle = null;
+        _wikilinkAnalysisEditor = null;
+
+        try
+        {
+            if (Editor.ClearRedlinkDecorationsRequested is not null)
+            {
+                await Editor.ClearRedlinkDecorationsRequested();
+            }
+
+            if (!Preferences.General.HighlightRedLinks ||
+                CurrentArticle is null ||
+                Options.PreParseMode ||
+                IsPreparseRunning ||
+                BotSettings.AutoSaveEnabled ||
+                !Options.IsProcessing ||
+                !CanEditWiki)
+            {
+                return;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            Article article = CurrentArticle;
+            AsyncApiEdit apiEditor = Session.Editor;
+            string articleText = Editor.Document.CurrentText;
+
+            ArticleWikilinkAnalysis analysis =
+                await Session.AnalyzeWikilinksAsync(
+                    articleText,
+                    cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Discard results if the editing context changed
+            // while the analysis was running.
+            if (!Options.IsProcessing ||
+                !ReferenceEquals(CurrentArticle, article) ||
+                !ReferenceEquals(Session.Editor, apiEditor) ||
+                !analysis.MatchesArticleText(
+                    Editor.Document.CurrentText))
+            {
+                return;
+            }
+
+            CurrentWikilinkAnalysis = analysis;
+            _wikilinkAnalyzedArticle = article;
+            _wikilinkAnalysisEditor = apiEditor;
+
+            if (Preferences.General.HighlightRedLinks &&
+                Editor.SetRedlinkDecorationsRequested is not null)
+            {
+                await Editor.SetRedlinkDecorationsRequested(
+                    analysis);
+            }
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancellation is expected when processing stops.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Optional highlighting must not prevent
+            // normal article editing.
+            System.Diagnostics.Debug.WriteLine(
+                $"Unable to analyze article wikilinks: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Refreshes redlink highlighting using the current
+    /// wikilink analysis without making additional API requests.
+    /// </summary>
+    public async Task RefreshRedlinkDecorationsAsync()
+    {
+        try
+        {
+            ArticleWikilinkAnalysis? analysis =
+                CurrentWikilinkAnalysis;
+
+            if (!Preferences.General.HighlightRedLinks ||
+                CurrentArticle is null ||
+                analysis is null ||
+                !ReferenceEquals(
+                    CurrentArticle,
+                    _wikilinkAnalyzedArticle) ||
+                !ReferenceEquals(
+                    Session.Editor,
+                    _wikilinkAnalysisEditor) ||
+                !analysis.MatchesArticleText(
+                    Editor.Document.CurrentText))
+            {
+                if (Editor.ClearRedlinkDecorationsRequested
+                    is not null)
+                {
+                    await Editor.ClearRedlinkDecorationsRequested();
+                }
+
+                return;
+            }
+
+            if (Editor.SetRedlinkDecorationsRequested is not null)
+            {
+                await Editor.SetRedlinkDecorationsRequested(
+                    analysis);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Unable to refresh redlink decorations: {ex}");
         }
     }
 

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Twain.Core.Alerts;
+using Twain.Core.Editing;
 using Twain.Core.TwainSettings;
 
 namespace Twain.UI.Editor;
@@ -75,6 +76,22 @@ public sealed partial class ArticleEditorViewModel : ViewModelBase
     /// </summary>
     public Func<Task>?
         ClearArticleAlertMarkersRequested
+    { get; set; }
+
+    /// <summary>
+    /// Requests highlighting of confirmed redlinks from
+    /// the current article wikilink analysis.
+    /// </summary>
+    public Func<ArticleWikilinkAnalysis, Task>?
+        SetRedlinkDecorationsRequested
+    { get; set; }
+
+    /// <summary>
+    /// Requests removal of redlink highlighting
+    /// from the article editor.
+    /// </summary>
+    public Func<Task>?
+        ClearRedlinkDecorationsRequested
     { get; set; }
 
     /// <summary>
