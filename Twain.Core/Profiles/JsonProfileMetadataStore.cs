@@ -372,6 +372,9 @@ public sealed class JsonProfileMetadataStore
     /// The document is written to a temporary file before replacing
     /// the existing file. The previous document is retained as
     /// a recovery backup.
+    ///
+    /// Existing backups with unsupported schemas or inaccessible
+    /// contents are not overwritten.
     /// </remarks>
     public void Save(ProfileStorageDocument document)
     {
@@ -392,7 +395,34 @@ public sealed class JsonProfileMetadataStore
                 // existing profile document.
                 ReadDocument(_filePath);
             }
-            else if (File.Exists(_backupFilePath))
+
+            ProfileStorageFileStatus backupStatus =
+                InspectFile(_backupFilePath);
+
+            // An unsupported backup may contain valid metadata
+            // created by a different version of Twain.
+            if (backupStatus ==
+                ProfileStorageFileStatus.UnsupportedSchema)
+            {
+                throw new InvalidDataException(
+                    "The profile recovery backup uses an " +
+                    "unsupported schema version and cannot " +
+                    "be safely overwritten.");
+            }
+
+            // Do not replace a backup that could not be inspected.
+            if (backupStatus ==
+                ProfileStorageFileStatus.Inaccessible)
+            {
+                throw new IOException(
+                    "The profile recovery backup could not " +
+                    "be accessed and cannot be safely overwritten.");
+            }
+
+            // Never initialize new storage when a recovery
+            // backup already exists.
+            if (!primaryExists &&
+                backupStatus != ProfileStorageFileStatus.Missing)
             {
                 throw new InvalidDataException(
                     "The primary profile file is missing, but " +

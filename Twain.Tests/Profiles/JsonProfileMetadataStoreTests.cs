@@ -1111,4 +1111,185 @@ public sealed class JsonProfileMetadataStoreTests
             File.ReadAllText(_filePath),
             Is.EqualTo(originalContent));
     }
+
+    [Test]
+    public void Save_UnsupportedBackupSchema_PreservesBothFiles()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalPrimary =
+            File.ReadAllText(_filePath);
+
+        const string unsupportedBackup =
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": [],
+            "FutureMetadata": "Preserve this information"
+        }
+        """;
+
+        File.WriteAllText(
+            _backupFilePath,
+            unsupportedBackup);
+
+        document.Profiles[0].Notes =
+            "Updated notes";
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(document));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(originalPrimary));
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(unsupportedBackup));
+        });
+    }
+
+    [Test]
+    public void Save_MissingPrimaryWithUnsupportedBackup_PreservesBackup()
+    {
+        const string unsupportedBackup =
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """;
+
+        File.WriteAllText(
+            _backupFilePath,
+            unsupportedBackup);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(CreateDocument()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                File.Exists(_filePath),
+                Is.False);
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(unsupportedBackup));
+        });
+    }
+
+    [Test]
+    [Platform("Win")]
+    public void Save_InaccessibleBackup_PreservesBothFiles()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        document.Profiles[0].Notes =
+            "Second version";
+
+        _store.Save(document);
+
+        string originalPrimary =
+            File.ReadAllText(_filePath);
+
+        string originalBackup =
+            File.ReadAllText(_backupFilePath);
+
+        document.Profiles[0].Notes =
+            "Third version";
+
+        using (FileStream lockedBackup = new(
+            _backupFilePath,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None))
+        {
+            Assert.Throws<IOException>(
+                () => _store.Save(document));
+
+            Assert.That(
+                File.ReadAllText(_filePath),
+                Is.EqualTo(originalPrimary));
+        }
+
+        Assert.That(
+            File.ReadAllText(_backupFilePath),
+            Is.EqualTo(originalBackup));
+    }
+
+    [Test]
+    public void Save_InvalidBackup_ReplacesBackupWithValidPrimary()
+    {
+        ProfileStorageDocument document =
+            CreateDocument();
+
+        _store.Save(document);
+
+        string originalPrimary =
+            File.ReadAllText(_filePath);
+
+        File.WriteAllText(
+            _backupFilePath,
+            "{ invalid backup");
+
+        document.Profiles[0].Notes =
+            "Updated notes";
+
+        _store.Save(document);
+
+        ProfileStorageHealth health =
+            _store.InspectStorage();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                health.IsPrimaryValid,
+                Is.True);
+
+            Assert.That(
+                health.IsBackupValid,
+                Is.True);
+
+            Assert.That(
+                File.ReadAllText(_backupFilePath),
+                Is.EqualTo(originalPrimary));
+
+            Assert.That(
+                _store.Load().Profiles[0].Notes,
+                Is.EqualTo("Updated notes"));
+        });
+    }
+
+    [Test]
+    public void Save_UnsupportedBackupSchema_LeavesNoTemporaryFiles()
+    {
+        _store.Save(CreateDocument());
+
+        File.WriteAllText(
+            _backupFilePath,
+            """
+        {
+            "SchemaVersion": 999,
+            "Profiles": []
+        }
+        """);
+
+        Assert.Throws<InvalidDataException>(
+            () => _store.Save(CreateDocument()));
+
+        Assert.That(
+            Directory.GetFiles(
+                _directory,
+                "*.tmp"),
+            Is.Empty);
+    }
 }
