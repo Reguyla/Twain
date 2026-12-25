@@ -196,22 +196,20 @@ public static class ArticleAlertEvaluator
             }
         }
 
-        if (!ArticleAlertHelper.IsAlertEnabled(
+        if (ArticleAlertHelper.IsAlertEnabled(
                 allAlertsEnabled,
                 enabledAlertIds,
                 ArticleAlertId.DoublePipeLinks))
         {
-            return;
-        }
+            result.DoublePipeLinks =
+                article.DoublepipeLinks();
 
-        result.DoublePipeLinks =
-            article.DoublepipeLinks();
-
-        if (result.DoublePipeLinks.Count > 0)
-        {
-            result.AddAlert(
-                ArticleAlertId.DoublePipeLinks,
-                $"Links with double pipes ({result.DoublePipeLinks.Count})");
+            if (result.DoublePipeLinks.Count > 0)
+            {
+                result.AddAlert(
+                    ArticleAlertId.DoublePipeLinks,
+                    $"Links with double pipes ({result.DoublePipeLinks.Count})");
+            }
         }
 
         // Preserve legacy behavior: DEFAULTSORT and See also checks remain

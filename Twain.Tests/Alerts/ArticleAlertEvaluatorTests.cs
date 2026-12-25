@@ -267,4 +267,97 @@ public class ArticleAlertEvaluatorTests : RequiresInitialization
                 Is.EqualTo("Dead links (2)"));
         });
     }
+
+    [Test]
+    public void Evaluate_MultipleDefaultSortDoesNotRequireDoublePipeLinks()
+    {
+        ArticleAlertResult result = Evaluate(
+            "{{DEFAULTSORT:Example}}\n{{DEFAULTSORT:Another}}",
+            ArticleAlertId.MultipleDefaultSort);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.DetectedAlerts.Select(alert => alert.Id),
+                Is.EqualTo(new[]
+                {
+                ArticleAlertId.MultipleDefaultSort
+                }));
+
+            Assert.That(
+                result.DoublePipeLinks,
+                Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Evaluate_SeeAlsoOutOfPlaceDoesNotRequireDoublePipeLinks()
+    {
+        const string articleText =
+            "Article text.\n" +
+            "==References==\n" +
+            "{{reflist}}\n" +
+            "==See also==\n" +
+            "* [[Example]]";
+
+        ArticleAlertResult result = Evaluate(
+            articleText,
+            ArticleAlertId.SeeAlsoOutOfPlace);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.DetectedAlerts.Select(alert => alert.Id),
+                Is.EqualTo(new[]
+                {
+                ArticleAlertId.SeeAlsoOutOfPlace
+                }));
+
+            Assert.That(
+                result.OtherErrors,
+                Is.Not.Empty);
+
+            Assert.That(
+                result.DoublePipeLinks,
+                Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Evaluate_DisabledMultipleDefaultSortIsNotReported()
+    {
+        ArticleAlertResult result = Evaluate(
+            "{{DEFAULTSORT:Example}}\n{{DEFAULTSORT:Another}}",
+            ArticleAlertId.DoublePipeLinks);
+
+        Assert.That(
+            result.DetectedAlerts,
+            Is.Empty);
+    }
+
+    [Test]
+    public void Evaluate_DisabledSeeAlsoOutOfPlaceIsNotReported()
+    {
+        const string articleText =
+            "Article text.\n" +
+            "==References==\n" +
+            "{{reflist}}\n" +
+            "==See also==\n" +
+            "* [[Example]]";
+
+        ArticleAlertResult result = Evaluate(
+            articleText,
+            ArticleAlertId.DoublePipeLinks);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.DetectedAlerts,
+                Is.Empty);
+
+            Assert.That(
+                result.OtherErrors,
+                Is.Empty);
+        });
+    }
 }
