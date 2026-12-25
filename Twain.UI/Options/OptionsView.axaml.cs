@@ -58,6 +58,23 @@ public partial class OptionsView : UserControl
     }
 
     /// <summary>
+    /// Raised when the user requests General Fixes preferences.
+    /// </summary>
+    public event EventHandler? GeneralFixesPreferencesRequested;
+
+    /// <summary>
+    /// Requests navigation to the General Fixes preferences.
+    /// </summary>
+    private void GeneralFixesPreferencesButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        GeneralFixesPreferencesRequested?.Invoke(
+            this,
+            EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Displays the additional skip options.
     /// </summary>
     /// <param name="sender">

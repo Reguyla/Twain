@@ -103,6 +103,9 @@ public partial class WorkspaceView : UserControl
         OptionsView.RegexTypoPreferencesRequested +=
             OptionsView_RegexTypoPreferencesRequested;
 
+        OptionsView.GeneralFixesPreferencesRequested +=
+            OptionsView_GeneralFixesPreferencesRequested;
+
         ProfilesView.Completed += ProfilesView_Completed;
         PreferencesView.Completed += PreferencesView_Completed;
         BotSettingsView.Completed += BotSettingsView_Completed;
@@ -149,6 +152,18 @@ public partial class WorkspaceView : UserControl
         OpenEmbeddedPreferences();
 
         PreferencesView.SelectProcessingTab();
+    }
+
+    /// <summary>
+    /// Opens Preferences directly on the General Fixes tab.
+    /// </summary>
+    private void OptionsView_GeneralFixesPreferencesRequested(
+        object? sender,
+        EventArgs e)
+    {
+        OpenEmbeddedPreferences();
+
+        PreferencesView.SelectGeneralFixesTab();
     }
 
     /// <summary>

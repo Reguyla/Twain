@@ -119,6 +119,14 @@ public partial class PreferencesWindow : UserControl
     }
 
     /// <summary>
+    /// Selects the General Fixes preferences tab.
+    /// </summary>
+    public void SelectGeneralFixesTab()
+    {
+        PreferencesTabs.SelectedItem = GeneralFixesTab;
+    }
+
+    /// <summary>
     /// Loads the processing toolbar display mode into Preferences.
     /// </summary>
     public void LoadProcessingDisplayMode(

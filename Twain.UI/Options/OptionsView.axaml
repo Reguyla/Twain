@@ -167,37 +167,63 @@
 
                     <Border Classes="twain-section">
                         <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
-                    <TextBlock Classes="twain-section-heading" Text="Automatic changes"/>
 
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource TwainSpacingMedium}">
+                            <TextBlock
+                                Classes="twain-section-heading"
+                                Text="Automatic changes" />
 
-                        <StackPanel Grid.Column="0" Spacing="{DynamicResource TwainSpacingSmall}">
+                            <CheckBox
+                                Content="Auto tag"
+                                IsChecked="{Binding AutoTag}" />
 
-                            <CheckBox Content="Auto tag" IsChecked="{Binding AutoTag}"/>
+                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                  ColumnSpacing="6">
 
-                            <CheckBox Content="Apply general fixes" IsChecked="{Binding ApplyGeneralFixes}"/>
+                                <CheckBox
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    Content="Apply general fixes"
+                                    IsChecked="{Binding ApplyGeneralFixes}" />
 
-                        </StackPanel>
+                                <Button
+                                    Grid.Column="1"
+                                    Width="34"
+                                    Height="34"
+                                    Padding="7"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Click="GeneralFixesPreferencesButton_Click"
+                                    ToolTip.Tip="General Fixes preferences"
+                                    AutomationProperties.Name="General Fixes preferences">
 
-                            <Button
-                                x:Name="AutoChangesSkipOptionsButton"
-                                Grid.Column="1"
-                                Width="34"
-                                Height="34"
-                                Padding="7"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Center"
-                                Click="AutoChangesSkipOptionsButton_Click"
-                                ToolTip.Tip="Automatic changes skip options"
-                                AutomationProperties.Name="Automatic changes skip options">
+                                    <PathIcon
+                                        Width="18"
+                                        Height="18"
+                                        Data="M10 2H14L15 5L18 6L21 5L23 9L21 12L23 15L21 19L18 18L15 19L14 22H10L9 19L6 18L3 19L1 15L3 12L1 9L3 5L6 6L9 5Z M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z"/>
 
-                                <PathIcon
-                                    Width="18"
-                                    Height="18"
-                                    Data="M3 4H21L14 12V19L10 21V12L3 4Z"/>
+                                </Button>
 
-                            </Button>
-                    </Grid>
+                                <Button
+                                    x:Name="AutoChangesSkipOptionsButton"
+                                    Grid.Column="2"
+                                    Width="34"
+                                    Height="34"
+                                    Padding="7"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Click="AutoChangesSkipOptionsButton_Click"
+                                    ToolTip.Tip="Automatic changes skip options"
+                                    AutomationProperties.Name="Automatic changes skip options">
+
+                                    <PathIcon
+                                        Width="18"
+                                        Height="18"
+                                        Data="M3 4H21L14 12V19L10 21V12L3 4Z"/>
+
+                                </Button>
+
+                            </Grid>
+
                         </StackPanel>
                     </Border>
 
@@ -569,9 +595,6 @@
 
                     <CheckBox Content="Enable disambiguation" IsChecked="{Binding DisambiguationEnabled}"/>
 
-                    
-
-                        
             <StackPanel Margin="20,0,0,0" IsEnabled="{Binding DisambiguationEnabled}" Spacing="{DynamicResource TwainSpacingLarge}">
             <TextBlock Classes="twain-section-heading" Text="Link to disambiguate"/>
 
@@ -584,7 +607,6 @@
                         </Grid>
 
                         <Separator/>
-
 
             </StackPanel>
                         </StackPanel>
@@ -609,9 +631,6 @@
 
                         </StackPanel>
 
-                    
-
-                
             </StackPanel>
                         </StackPanel>
                     </Border>

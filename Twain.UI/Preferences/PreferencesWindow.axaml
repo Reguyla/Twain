@@ -710,7 +710,10 @@
             </TabItem>
 
             <!-- General Fixes -->
-            <TabItem Classes="twain-tab" Header="General Fixes">
+            <TabItem
+                x:Name="GeneralFixesTab"
+                Classes="twain-tab"
+                Header="General Fixes">
 
                 <Grid
                     RowDefinitions="Auto,*"
