@@ -103,29 +103,32 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Executes an existing Monaco formatting action
-    /// requested by the Edit Bar.
+    /// Executes a formatting action requested by the Edit Bar.
     /// </summary>
     private async void EditToolbar_FormattingRequested(
         object? sender,
         string actionId)
     {
-        string actionJson =
-            JsonSerializer.Serialize(actionId);
-
-        await EditorWebView.InvokeScript(
-            $"window.twainEditor.runFormattingAction({actionJson});");
+        await RunEditorActionAsync(actionId);
     }
 
     /// <summary>
-    /// Executes a native Monaco search action requested
-    /// by the editor search controls.
+    /// Executes a search action requested by the editor search controls.
     /// </summary>
     private async void EditorSearch_SearchRequested(
         object? sender,
         string actionId)
     {
-        if (!_monacoReady)
+        await RunEditorActionAsync(actionId);
+    }
+
+    /// <summary>
+    /// Executes the specified action in the active Monaco editor.
+    /// </summary>
+    private async Task RunEditorActionAsync(string actionId)
+    {
+        if (!_monacoReady ||
+            string.IsNullOrWhiteSpace(actionId))
         {
             return;
         }
@@ -134,7 +137,7 @@ public partial class ArticleEditorView : UserControl
             JsonSerializer.Serialize(actionId);
 
         await EditorWebView.InvokeScript(
-            $"window.twainEditor.runFormattingAction({actionJson});");
+            $"window.twainEditor.runEditorAction({actionJson});");
     }
 
     /// <summary>
