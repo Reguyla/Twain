@@ -64,41 +64,191 @@ public static class ArticleAlertHelper
     }
 
     /// <summary>
-    /// Gets the article-alert identifiers and their user-facing descriptions.
+    /// Gets the definitions of all supported article alerts.
+    /// </summary>
+    public static IReadOnlyDictionary<ArticleAlertId, ArticleAlertDefinition>
+        AlertDefinitions
+    { get; } = CreateAlertDefinitions();
+
+    /// <summary>
+    /// Creates the centralized collection of article alert definitions.
+    /// </summary>
+    private static IReadOnlyDictionary<ArticleAlertId, ArticleAlertDefinition>
+        CreateAlertDefinitions()
+    {
+        return GetErrorDefinitions()
+            .Concat(GetWarningDefinitions())
+            .Concat(GetInformationDefinitions())
+            .Concat(GetHintDefinitions())
+            .OrderBy(definition => definition.Id)
+            .ToDictionary(definition => definition.Id);
+    }
+
+    /// <summary>
+    /// Gets alerts representing potential article structure errors.
+    /// </summary>
+    private static IEnumerable<ArticleAlertDefinition>
+        GetErrorDefinitions()
+    {
+        return
+        [
+            new(
+            ArticleAlertId.UnbalancedBrackets,
+            "Unbalanced brackets",
+            ArticleAlertSeverity.Error),
+
+        new(
+            ArticleAlertId.UnclosedTags,
+            "Unclosed tags",
+            ArticleAlertSeverity.Error),
+
+        new(
+            ArticleAlertId.TargetlessLinks,
+            "Links with no target",
+            ArticleAlertSeverity.Error),
+
+        new(
+            ArticleAlertId.DoublePipeLinks,
+            "Links with double pipes",
+            ArticleAlertSeverity.Error)
+        ];
+    }
+
+    /// <summary>
+    /// Gets alerts representing potential problems requiring
+    /// editorial review.
+    /// </summary>
+    private static IEnumerable<ArticleAlertDefinition>
+        GetWarningDefinitions()
+    {
+        return
+        [
+            new(
+            ArticleAlertId.AmbiguousCitationDates,
+            "Ambiguous citation dates",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.DeadLinks,
+            "Dead links",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.DuplicateBannerShellParameters,
+            "Duplicate parameters in WPBannerShell",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.ReferenceAfterReferences,
+            "Has <ref> after </references>",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.InvalidCitationParameters,
+            "Invalid citation parameters",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.MultipleDefaultSort,
+            "Multiple DEFAULTSORT",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.UnknownMultipleIssuesParameters,
+            "Unknown parameters in multiple issues",
+            ArticleAlertSeverity.Warning),
+
+        new(
+            ArticleAlertId.UnknownWikiProjectBannerShellParameters,
+            "Unknown parameters in WikiProject banner shell",
+            ArticleAlertSeverity.Warning)
+        ];
+    }
+
+    /// <summary>
+    /// Gets informational alerts representing editorial
+    /// and article maintenance considerations.
+    /// </summary>
+    private static IEnumerable<ArticleAlertDefinition>
+        GetInformationDefinitions()
+    {
+        return
+        [
+            new(
+            ArticleAlertId.DisambiguationPageWithReferences,
+            "DAB page with <ref>s",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.FootnotesTemplateWithManyReferences,
+            "Has 'No/More footnotes' template yet many references",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.WikilinkedHeaders,
+            "Headers with wikilinks",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.LongArticleWithStubTag,
+            "Long article with stub tag",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.NoCategory,
+            "No category (may be one in a template)",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.SeeAlsoOutOfPlace,
+            "See also section out of place",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.StartsWithHeading,
+            "Starts with heading",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.UnformattedReferences,
+            "Unformatted references",
+            ArticleAlertSeverity.Information),
+
+        new(
+            ArticleAlertId.UserSignatureOrUserSpaceLink,
+            "Editor's signature or link to user space",
+            ArticleAlertSeverity.Information)
+        ];
+    }
+
+    /// <summary>
+    /// Gets alerts providing additional editorial guidance.
+    /// </summary>
+    private static IEnumerable<ArticleAlertDefinition>
+        GetHintDefinitions()
+    {
+        return
+        [
+            new(
+            ArticleAlertId.SicTag,
+            "Contains 'sic' tag",
+            ArticleAlertSeverity.Hint)
+        ];
+    }
+
+    /// <summary>
+    /// Gets the user-facing descriptions of all supported article alerts.
     /// </summary>
     /// <remarks>
-    /// The numeric identifiers must remain synchronized with the alert values
-    /// used by the article-checking and preferences logic.
-    ///
-    /// TODO: Move user-facing alert descriptions to application resources if
-    /// alert text is localized in the future.
+    /// Derived from the centralized alert definitions to support existing
+    /// consumers of the alert descriptions.
     /// </remarks>
-    public static IReadOnlyDictionary<ArticleAlertId, string> AlertDescriptions { get; } =
-        new Dictionary<ArticleAlertId, string>
-        {
-        { ArticleAlertId.AmbiguousCitationDates, "Ambiguous citation dates" },
-        { ArticleAlertId.SicTag, "Contains 'sic' tag" },
-        { ArticleAlertId.DisambiguationPageWithReferences, "DAB page with <ref>s" },
-        { ArticleAlertId.DeadLinks, "Dead links" },
-        { ArticleAlertId.DuplicateBannerShellParameters, "Duplicate parameters in WPBannerShell" },
-        { ArticleAlertId.ReferenceAfterReferences, "Has <ref> after </references>" },
-        { ArticleAlertId.FootnotesTemplateWithManyReferences, "Has 'No/More footnotes' template yet many references" },
-        { ArticleAlertId.WikilinkedHeaders, "Headers with wikilinks" },
-        { ArticleAlertId.InvalidCitationParameters, "Invalid citation parameters" },
-        { ArticleAlertId.DoublePipeLinks, "Links with double pipes" },
-        { ArticleAlertId.TargetlessLinks, "Links with no target" },
-        { ArticleAlertId.LongArticleWithStubTag, "Long article with stub tag" },
-        { ArticleAlertId.MultipleDefaultSort, "Multiple DEFAULTSORT" },
-        { ArticleAlertId.NoCategory, "No category (may be one in a template)" },
-        { ArticleAlertId.SeeAlsoOutOfPlace, "See also section out of place" },
-        { ArticleAlertId.StartsWithHeading, "Starts with heading" },
-        { ArticleAlertId.UnbalancedBrackets, "Unbalanced brackets" },
-        { ArticleAlertId.UnclosedTags, "Unclosed tags" },
-        { ArticleAlertId.UnformattedReferences, "Unformatted references" },
-        { ArticleAlertId.UnknownMultipleIssuesParameters, "Unknown parameters in multiple issues" },
-        { ArticleAlertId.UnknownWikiProjectBannerShellParameters, "Unknown parameters in WikiProject banner shell" },
-        { ArticleAlertId.UserSignatureOrUserSpaceLink, "Editor's signature or link to user space" }
-        };
+    public static IReadOnlyDictionary<ArticleAlertId, string>
+        AlertDescriptions
+    { get; } =
+        AlertDefinitions.ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value.Description);
 
     /// <summary>
     /// Resolves the enabled alert identifiers from the available and stored
