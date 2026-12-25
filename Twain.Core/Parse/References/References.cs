@@ -144,6 +144,11 @@ public partial class Parsers
         if (!RefsAfterPunctuationAllowedLangs.Contains(Variables.LangCode))
             return articleText;
 
+        // Preserve complex references until punctuation
+        // processing supports structured reference analysis.
+        if (!ReferenceTagSafety.ContainsOnlySimpleReferences(articleText))
+            return articleText;
+
         string articleTextOriginal = articleText;
         bool hasPunctuationBeforeTheseTemplates = TemplateExists(GetAllTemplates(articleText), PunctuationBeforeTheseTemplates);
 

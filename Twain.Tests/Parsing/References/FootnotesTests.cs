@@ -1464,6 +1464,67 @@ The next"), "doesn't eat newlines after ref punctuation");
             Is.EqualTo(input));
     }
 
+    [TestCase("<ref name=\"Smith\" details=\"p. 25\" />")]
+    [TestCase("<ref details=\"p. 25\" name=\"Smith\" />")]
+    [TestCase("<ref name=\"Smith\" details=\"p. 25\">Source</ref>")]
+    [TestCase("<ref name=\"Smith\" group=\"note\" />")]
+    [TestCase("<ref group=\"note\" name=\"Smith\" />")]
+    [TestCase("<ref name=\"Smith\" dir=\"ltr\">Source</ref>")]
+    [TestCase("<ref follow=\"Smith\">Continuation</ref>")]
+    [TestCase("<ref name=\"Smith\" custom=\"value\" />")]
+    [TestCase("<ref name=\"Smith\" name=\"Jones\" />")]
+    [TestCase("<ref name=\"Smith\" unknown />")]
+    public void RefsAfterPunctuation_PreservesComplexReferences(
+    string reference)
+    {
+        string input =
+            "First.<ref>First source</ref> " +
+            "Second.<ref>Second source</ref> " +
+            "Third" + reference + ". Fourth.";
+
+        Assert.That(
+            Parsers.RefsAfterPunctuation(input),
+            Is.EqualTo(input));
+    }
+
+    [Test]
+    public void RefsAfterPunctuation_PreservesTraditionalReferencesAlongsideSubReferences()
+    {
+        const string input =
+            "First.<ref>First source</ref> " +
+            "Second.<ref>Second source</ref> " +
+            "Third<ref>Third source</ref>. " +
+            "Fourth<ref name=\"Smith\" details=\"p. 25\" />.";
+
+        Assert.That(
+            Parsers.RefsAfterPunctuation(input),
+            Is.EqualTo(input));
+    }
+
+    [Test]
+    public void RefsAfterPunctuation_PreservesFootnoteTemplatesAlongsideComplexReferences()
+    {
+        const string input =
+            "First{{sfn|Smith|2020}}. " +
+            "Second<ref name=\"Jones\" details=\"p. 25\" />.";
+
+        Assert.That(
+            Parsers.RefsAfterPunctuation(input),
+            Is.EqualTo(input));
+    }
+
+    [Test]
+    public void RefsAfterPunctuation_PreservesDuplicatePunctuationAlongsideComplexReferences()
+    {
+        const string input =
+            "First..<ref>Source</ref> " +
+            "Second<ref name=\"Smith\" details=\"p. 25\" />.";
+
+        Assert.That(
+            Parsers.RefsAfterPunctuation(input),
+            Is.EqualTo(input));
+    }
+
     [Test]
     public void RefsAfterPunctuationSpecificLanguages()
     {
