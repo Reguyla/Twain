@@ -556,10 +556,6 @@
                                 Content="Highlight syntax in edit box" />
 
                             <CheckBox
-                                x:Name="HighlightFindMatchesCheckBox"
-                                Content="Highlight find matches" />
-
-                            <CheckBox
                                 x:Name="HighlightErrorsCheckBox"
                                 Content="Highlight errors" />
 

@@ -501,9 +501,6 @@ public partial class PreferencesWindow : UserControl
         HighlightSyntaxCheckBox.IsChecked =
             general.syntaxHighlightEditBox;
 
-        HighlightFindMatchesCheckBox.IsChecked =
-            general.highlightAllFind;
-
         HighlightErrorsCheckBox.IsChecked =
             general.HighlightErrors;
 
@@ -703,9 +700,6 @@ public partial class PreferencesWindow : UserControl
 
         general.syntaxHighlightEditBox =
             HighlightSyntaxCheckBox.IsChecked == true;
-
-        general.highlightAllFind =
-            HighlightFindMatchesCheckBox.IsChecked == true;
 
         general.HighlightErrors =
             HighlightErrorsCheckBox.IsChecked == true;

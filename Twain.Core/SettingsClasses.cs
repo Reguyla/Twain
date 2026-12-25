@@ -412,6 +412,10 @@ public class GeneralPrefs
     public bool restrictOrphanTagging = true;
     public bool noMOSComplianceFixes = false;
     public bool syntaxHighlightEditBox = false;
+    /// <summary>
+    /// Retained for compatibility with legacy settings files.
+    /// Search match highlighting is now managed natively by Monaco.
+    /// </summary>
     public bool highlightAllFind = false;
 
     /// <summary>
