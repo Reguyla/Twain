@@ -1,8 +1,11 @@
 using Avalonia.Controls;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Twain.Core.Alerts;
 using Twain.Core.Editing;
 using Twain.Core.Parse;
 using Twain.UI.PasteMore;
@@ -429,6 +432,54 @@ public partial class ArticleEditorView : UserControl
             articleText.Length - offset);
 
         await SelectTextAsync(offset, selectionLength);
+    }
+
+    /// <summary>
+    /// Displays diagnostic markers for the evaluated article text.
+    /// </summary>
+    public async Task SetArticleAlertMarkersAsync(
+        string evaluatedText,
+        IReadOnlyList<ArticleAlertMarker> markers)
+    {
+        ArgumentNullException.ThrowIfNull(evaluatedText);
+        ArgumentNullException.ThrowIfNull(markers);
+
+        if (!_monacoReady)
+        {
+            return;
+        }
+
+        string textJson =
+            JsonSerializer.Serialize(evaluatedText);
+
+        string markersJson =
+            JsonSerializer.Serialize(
+                markers.Select(marker => new
+                {
+                    alertId = (int)marker.AlertId,
+                    severity = (int)marker.Severity,
+                    message = marker.Message,
+                    offset = marker.Offset,
+                    length = marker.Length
+                }));
+
+        await EditorWebView.InvokeScript(
+            $"window.twainEditor.setArticleAlertMarkers(" +
+            $"{textJson}, {markersJson});");
+    }
+
+    /// <summary>
+    /// Clears diagnostic markers associated with article alerts.
+    /// </summary>
+    public async Task ClearArticleAlertMarkersAsync()
+    {
+        if (!_monacoReady)
+        {
+            return;
+        }
+
+        await EditorWebView.InvokeScript(
+            "window.twainEditor.clearArticleAlertMarkers();");
     }
 
     /// <summary>
