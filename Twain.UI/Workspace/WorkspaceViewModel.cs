@@ -1384,6 +1384,8 @@ public partial class WorkspaceViewModel : ObservableObject
                 return;
             }
 
+            InvalidateWikilinkAnalysis();
+
             Options.UpdateArticleStatistics(
                 ArticleStatisticsCalculator.Calculate(
                     document.CurrentText));
@@ -2610,6 +2612,10 @@ public partial class WorkspaceViewModel : ObservableObject
     [RelayCommand]
     private void StopProcessing()
     {
+        InvalidateWikilinkAnalysis();
+
+        _ = RefreshRedlinkDecorationsAsync();
+
         // Cancel an active CAPTCHA verification operation.
         // The retry method owns the cancellation source.
         _captchaRetryCancellation?.Cancel();
@@ -3869,6 +3875,28 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Invalidates wikilink analysis when the article
+    /// or its editing context changes.
+    /// </summary>
+    private void InvalidateWikilinkAnalysis()
+    {
+        CurrentWikilinkAnalysis = null;
+        _wikilinkAnalyzedArticle = null;
+        _wikilinkAnalysisEditor = null;
+    }
+
+    /// <summary>
+    /// Discards wikilink analysis associated with
+    /// the previously loaded article.
+    /// </summary>
+    partial void OnCurrentArticleChanged(Article? value)
+    {
+        InvalidateWikilinkAnalysis();
+
+        _ = RefreshRedlinkDecorationsAsync();
+    }
+
+    /// <summary>
     /// Analyzes the current article's wikilinks and displays
     /// confirmed redlinks in the article editor.
     /// </summary>
@@ -3880,9 +3908,7 @@ public partial class WorkspaceViewModel : ObservableObject
     private async Task AnalyzeCurrentWikilinksAsync(
         CancellationToken cancellationToken)
     {
-        CurrentWikilinkAnalysis = null;
-        _wikilinkAnalyzedArticle = null;
-        _wikilinkAnalysisEditor = null;
+        InvalidateWikilinkAnalysis();
 
         try
         {
