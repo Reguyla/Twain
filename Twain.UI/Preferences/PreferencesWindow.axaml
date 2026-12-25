@@ -557,7 +557,8 @@
 
                             <CheckBox
                                 x:Name="HighlightErrorsCheckBox"
-                                Content="Highlight errors" />
+                                Content="Highlight article alerts"
+                                ToolTip.Tip="Highlight detected article issues in the editor using severity-specific diagnostic markers." />
 
                             <CheckBox
                                 x:Name="HighlightRedLinksCheckBox"

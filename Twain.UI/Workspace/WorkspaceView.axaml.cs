@@ -1164,6 +1164,9 @@ public partial class WorkspaceView : UserControl
             {
                 await applyAppearance();
             }
+
+            // Refresh article alert diagnostic highlighting.
+            await workspace.RefreshArticleAlertMarkersAsync();
         }
         else
         {

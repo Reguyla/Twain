@@ -3763,7 +3763,8 @@ public partial class WorkspaceViewModel : ObservableObject
             ArticleAlertResult? result = CurrentAlertResult;
             string? evaluatedText = _alertEvaluatedText;
 
-            if (CurrentArticle is null ||
+            if (!Preferences.General.HighlightErrors ||
+                CurrentArticle is null ||
                 result is null ||
                 evaluatedText is null ||
                 !string.Equals(
