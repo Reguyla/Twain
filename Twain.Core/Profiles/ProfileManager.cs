@@ -18,14 +18,39 @@ public static class ProfileManager
         _profileStore.GetProfiles().ToList();
 
     /// <summary>
-    /// Gets the profile with the specified identifier.
+    /// Retrieves a selected profile using its stored
+    /// identity and revision information.
     /// </summary>
-    /// <param name="id">The profile identifier.</param>
-    /// <returns>
-    /// The requested profile, or <see langword="null"/> if it could not be loaded.
-    /// </returns>
-    public static Profile? GetProfile(int id) =>
-        _profileStore.GetProfile(id);
+    /// <remarks>
+    /// Legacy Registry profiles do not contain permanent
+    /// identity or revision identifiers.
+    /// </remarks>
+    public static Profile? GetProfile(
+        int id,
+        Guid credentialId,
+        Guid revisionId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+
+        if (_profileStore is JsonProfileStore jsonStore)
+        {
+            return jsonStore.GetProfile(
+                id,
+                credentialId,
+                revisionId);
+        }
+
+        if (_profileStore is RegistryProfileStore &&
+            credentialId == Guid.Empty &&
+            revisionId == Guid.Empty)
+        {
+            return _profileStore.GetProfile(id);
+        }
+
+        throw new InvalidOperationException(
+            "The selected profile is incompatible with " +
+            "the current profile storage provider.");
+    }
 
     /// <summary>
     /// Gets a profile by username.

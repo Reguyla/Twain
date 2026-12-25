@@ -87,6 +87,61 @@ public partial class ProfilesWindow : UserControl
                 .ToList();
     }
 
+    /// <summary>
+    /// Retrieves the stored profile associated with a
+    /// selected profile list item.
+    /// </summary>
+    /// <remarks>
+    /// Rejects stale or incompatible selections and
+    /// refreshes the profile list when retrieval fails.
+    /// </remarks>
+    private async Task<Profile?> GetSelectedProfileAsync(
+        ProfileListItem selectedProfile)
+    {
+        try
+        {
+            Profile? profile =
+                ProfileManager.GetProfile(
+                    selectedProfile.ID,
+                    selectedProfile.CredentialID,
+                    selectedProfile.RevisionID);
+
+            if (profile is not null &&
+                string.Equals(
+                    profile.Username,
+                    selectedProfile.Username,
+                    StringComparison.Ordinal))
+            {
+                return profile;
+            }
+        }
+        catch (Exception)
+        {
+            // Do not expose potentially sensitive
+            // storage exception details.
+        }
+
+        await ShowMessageAsync(
+            "Profile unavailable",
+            "The selected profile could not be loaded. " +
+            "It may have been changed or removed since " +
+            "the profile list was loaded. " +
+            "Please select the profile again.");
+
+        try
+        {
+            LoadProfiles();
+        }
+        catch (Exception)
+        {
+            await ShowMessageAsync(
+                "Profile refresh failed",
+                "The saved profile list could not be refreshed.");
+        }
+
+        return null;
+    }
+
     private void ProfilesDataGrid_SelectionChanged(
         object? sender,
         SelectionChangedEventArgs e)
@@ -301,7 +356,7 @@ public partial class ProfilesWindow : UserControl
             return;
 
         Profile? profile =
-            ProfileManager.GetProfile(selectedProfile.ID);
+            await GetSelectedProfileAsync(selectedProfile);
 
         if (profile is null)
             return;
@@ -392,7 +447,7 @@ public partial class ProfilesWindow : UserControl
             return;
 
         Profile? profile =
-            ProfileManager.GetProfile(selectedProfile.ID);
+            await GetSelectedProfileAsync(selectedProfile);
 
         if (profile is null)
             return;

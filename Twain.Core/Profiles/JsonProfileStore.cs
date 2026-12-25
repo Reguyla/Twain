@@ -75,6 +75,53 @@ public sealed class JsonProfileStore : IProfileStore
         }
     }
 
+    /// <summary>
+    /// Retrieves a profile after verifying its permanent
+    /// identity and revision identifiers.
+    /// </summary>
+    /// <remarks>
+    /// Identity and revision validation are completed before
+    /// retrieving any associated authentication credentials.
+    /// </remarks>
+    public Profile GetProfile(
+        int id,
+        Guid credentialId,
+        Guid revisionId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+
+        lock (_syncRoot)
+        {
+            using IDisposable storageLock =
+                ProfileStorageSynchronization.Acquire();
+
+            ProfileStorageDocument document =
+                _metadataStore.Load();
+
+            ProfileMetadata metadata =
+                FindMetadata(document, id)
+                ?? throw new InvalidOperationException(
+                    $"Profile {id} no longer exists.");
+
+            Profile identity = new()
+            {
+                ID = id,
+                CredentialID = credentialId,
+                RevisionID = revisionId
+            };
+
+            ValidateProfileIdentity(
+                identity,
+                metadata);
+
+            ValidateProfileRevision(
+                identity,
+                metadata);
+
+            return CreateProfile(metadata);
+        }
+    }
+
     /// <inheritdoc />
     public Profile? GetProfile(string username)
     {
