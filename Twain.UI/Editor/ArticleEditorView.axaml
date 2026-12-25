@@ -20,11 +20,26 @@
         RowDefinitions="Auto,Auto,*"
         RowSpacing="{DynamicResource TwainSpacingSmall}">
 
-        <!-- Optional Edit Bar -->
-        <editorControls:EditToolbarView
-            x:Name="EditToolbar"
+        <!-- Editor formatting and search controls -->
+        <Grid
             Grid.Row="0"
-            IsVisible="False" />
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="{DynamicResource TwainSpacingSmall}">
+
+            <!-- Optional Edit Bar -->
+            <editorControls:EditToolbarView
+                x:Name="EditToolbar"
+                Grid.Column="0"
+                IsVisible="False" />
+
+            <!-- Editor search controls -->
+            <editorControls:EditorSearchControl
+                x:Name="EditorSearch"
+                Grid.Column="1"
+                Margin="0,0,4,0"
+                VerticalAlignment="Center" />
+
+        </Grid>
 
         <!-- Calculated edit summary -->
         <Grid

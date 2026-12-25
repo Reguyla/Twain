@@ -44,6 +44,9 @@ public partial class ArticleEditorView : UserControl
         EditToolbar.FormattingRequested +=
             EditToolbar_FormattingRequested;
 
+        EditorSearch.SearchRequested +=
+            EditorSearch_SearchRequested;
+
         AttachedToVisualTree += ArticleEditorView_AttachedToVisualTree;
         DetachedFromVisualTree += ArticleEditorView_DetachedFromVisualTree;
     }
@@ -107,6 +110,26 @@ public partial class ArticleEditorView : UserControl
         object? sender,
         string actionId)
     {
+        string actionJson =
+            JsonSerializer.Serialize(actionId);
+
+        await EditorWebView.InvokeScript(
+            $"window.twainEditor.runFormattingAction({actionJson});");
+    }
+
+    /// <summary>
+    /// Executes a native Monaco search action requested
+    /// by the editor search controls.
+    /// </summary>
+    private async void EditorSearch_SearchRequested(
+        object? sender,
+        string actionId)
+    {
+        if (!_monacoReady)
+        {
+            return;
+        }
+
         string actionJson =
             JsonSerializer.Serialize(actionId);
 

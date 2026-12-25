@@ -1,0 +1,70 @@
+<UserControl
+    x:Class="Twain.UI.Editor.EditorSearchControl"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel
+        Orientation="Horizontal"
+        VerticalAlignment="Center"
+        Spacing="4">
+
+        <!-- Find -->
+        <Button
+            Classes="twain-command-button"
+            Tag="actions.find"
+            ToolTip.Tip="Find (Ctrl+F)"
+            AutomationProperties.Name="Find"
+            Click="SearchButton_Click">
+
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Path
+                    Width="12"
+                    Height="12"
+                    Stretch="Uniform"
+                    Stroke="{DynamicResource TwainTextPrimaryBrush}"
+                    StrokeThickness="1.5"
+                    Data="M 10,6 A 4,4 0 1 1 2,6 A 4,4 0 1 1 10,6 M 9,9 L 14,14"
+                    VerticalAlignment="Center" />
+
+                <TextBlock
+                    Text="Find"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+
+        <!-- Previous match -->
+        <Button
+            Classes="twain-command-button"
+            Tag="editor.action.previousMatchFindAction"
+            ToolTip.Tip="Find previous (Shift+F3)"
+            AutomationProperties.Name="Find previous"
+            Click="SearchButton_Click">
+
+            <TextBlock Text="↑" />
+        </Button>
+
+        <!-- Next match -->
+        <Button
+            Classes="twain-command-button"
+            Tag="editor.action.nextMatchFindAction"
+            ToolTip.Tip="Find next (F3)"
+            AutomationProperties.Name="Find next"
+            Click="SearchButton_Click">
+
+            <TextBlock Text="↓" />
+        </Button>
+
+        <!-- Find and Replace -->
+        <Button
+            Classes="twain-command-button"
+            Tag="editor.action.startFindReplaceAction"
+            ToolTip.Tip="Find and replace (Ctrl+H)"
+            AutomationProperties.Name="Find and replace"
+            Click="SearchButton_Click">
+
+            <TextBlock Text="Replace" />
+        </Button>
+
+    </StackPanel>
+
+</UserControl>
