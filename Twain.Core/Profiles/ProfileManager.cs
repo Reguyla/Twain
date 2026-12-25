@@ -38,18 +38,6 @@ public static class ProfileManager
         _profileStore.GetProfile(userName);
 
     /// <summary>
-    /// Sets the password for the specified profile.
-    /// </summary>
-    /// <param name="id">The profile identifier.</param>
-    /// <param name="password">The new password.</param>
-    public static void SetPassword(
-        int id,
-        string password) =>
-        _profileStore.SetPassword(
-            id,
-            password);
-
-    /// <summary>
     /// Saves a new or modified profile.
     /// </summary>
     /// <param name="profile">The profile to save.</param>
@@ -57,36 +45,11 @@ public static class ProfileManager
         _profileStore.SaveProfile(profile);
 
     /// <summary>
-    /// Gets or sets the username of the last-used account.
-    /// </summary>
-    internal static string LastUsedAccount
-    {
-        get => _profileStore.LastUsedAccount;
-        set => _profileStore.LastUsedAccount = value;
-    }
-
-    /// <summary>
     /// Deletes the specified profile.
     /// </summary>
     /// <param name="id">The profile identifier.</param>
     public static void DeleteProfile(int id) =>
         _profileStore.DeleteProfile(id);
-
-    /// <summary>
-    /// Gets the username for the specified profile.
-    /// </summary>
-    /// <param name="id">The profile identifier.</param>
-    /// <returns>The profile username.</returns>
-    public static string GetUsername(int id) =>
-        _profileStore.GetUsername(id);
-
-    /// <summary>
-    /// Gets the password for the specified profile.
-    /// </summary>
-    /// <param name="id">The profile identifier.</param>
-    /// <returns>The profile password.</returns>
-    public static string GetPassword(int id) =>
-        _profileStore.GetPassword(id);
 
     /// <summary>
     /// Applies the wiki connection settings associated with the specified profile.
