@@ -151,11 +151,6 @@ public static class OptionsPreferencesMapper
         options.EditSummaryLocked = preferences.General.LockSummary;
         options.MinorEdit = preferences.General.Minor;
 
-        // Editor search settings
-        options.FindText = preferences.General.FindText;
-        options.FindRegex = preferences.General.FindRegex;
-        options.FindCaseSensitive = preferences.General.FindCaseSensitive;
-
         // Template substitution settings
         options.TemplateSubstitutionTemplates =
             preferences.FindAndReplace.SubstTemplates.ToArray();
@@ -282,11 +277,6 @@ public static class OptionsPreferencesMapper
         preferences.General.SelectedSummary = options.EditSummary;
         preferences.General.LockSummary = options.EditSummaryLocked;
         preferences.General.Minor = options.MinorEdit;
-
-        // Editor search settings
-        preferences.General.FindText = options.FindText;
-        preferences.General.FindRegex = options.FindRegex;
-        preferences.General.FindCaseSensitive = options.FindCaseSensitive;
 
         // Standard Find and Replace
         preferences.FindAndReplace.Enabled = options.FindAndReplaceEnabled;

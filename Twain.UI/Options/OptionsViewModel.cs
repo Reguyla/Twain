@@ -432,24 +432,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     private bool _minorEdit;
 
     /// <summary>
-    /// Gets or sets the text to find in the current article.
-    /// </summary>
-    [ObservableProperty]
-    private string _findText = string.Empty;
-
-    /// <summary>
-    /// Gets or sets whether the find text is interpreted as a regular expression.
-    /// </summary>
-    [ObservableProperty]
-    private bool _findRegex;
-
-    /// <summary>
-    /// Gets or sets whether find operations are case-sensitive.
-    /// </summary>
-    [ObservableProperty]
-    private bool _findCaseSensitive;
-
-    /// <summary>
     /// Gets or sets the number of words in the current article.
     /// </summary>
     [ObservableProperty]
@@ -905,18 +887,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     }
 
     /// <summary>
-    /// Gets a value indicating whether a Find operation can be requested.
-    /// </summary>
-    public bool CanFind =>
-        AreArticleProcessingControlsEnabled &&
-        !string.IsNullOrEmpty(FindText);
-
-    partial void OnFindTextChanged(string value)
-    {
-        OnPropertyChanged(nameof(CanFind));
-    }
-
-    /// <summary>
     /// Gets or sets whether article processing is currently active.
     /// </summary>
     [ObservableProperty]
@@ -982,7 +952,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         OnPropertyChanged(nameof(IsStartEnabled));
         OnPropertyChanged(nameof(IsStopEnabled));
         OnPropertyChanged(nameof(AreArticleProcessingControlsEnabled));
-        OnPropertyChanged(nameof(CanFind));
         OnPropertyChanged(nameof(IsSaveEnabled));
         OnPropertyChanged(nameof(CanToggleArticleWatch));
     }
@@ -1028,12 +997,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     /// </summary>
     [ObservableProperty]
     private bool _showFalsePositiveAction;
-
-    /// <summary>
-    /// Gets or sets the action invoked when the user requests the next
-    /// editor search match.
-    /// </summary>
-    public Action? FindNextRequested { get; set; }
 
     /// <summary>
     /// Requests that the application shell display the login workflow.
@@ -1160,15 +1123,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     private void SaveProcessing()
     {
         SaveProcessingRequested?.Invoke();
-    }
-
-    /// <summary>
-    /// Requests navigation to the next match in the article editor.
-    /// </summary>
-    [RelayCommand]
-    private void FindNext()
-    {
-        FindNextRequested?.Invoke();
     }
 
     /// <summary>

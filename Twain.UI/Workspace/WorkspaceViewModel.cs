@@ -805,9 +805,6 @@ public partial class WorkspaceViewModel : ObservableObject
         Options.DisambiguationSessionProvider =
             () => Session;
 
-        Options.FindNextRequested =
-            FindNext;
-
         Options.ToggleArticleWatchRequested =
             ToggleArticleWatchAsync;
 
@@ -3428,24 +3425,6 @@ public partial class WorkspaceViewModel : ObservableObject
     {
         Options.CanStartProcessing =
             MakeList.ArticleCount > 0;
-    }
-
-    /// <summary>
-    /// Requests navigation to the next matching search result in the
-    /// active article editor.
-    /// </summary>
-    private async void FindNext()
-    {
-        if (Editor.FindNextRequested is null)
-        {
-            return;
-        }
-
-        await Editor.FindNextRequested(
-            Options.FindText,
-            Options.FindRegex,
-            Options.FindCaseSensitive,
-            CurrentArticleName);
     }
 
     /// <summary>

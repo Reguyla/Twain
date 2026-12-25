@@ -67,43 +67,8 @@ public sealed partial class ArticleEditorViewModel : ViewModelBase
     public UserPrefs? Preferences { get; }
 
     /// <summary>
-    /// Gets or sets the action used to request navigation to the next
-    /// search match in the article editor.
-    /// </summary>
-    public Func<
-        string,
-        bool,
-        bool,
-        string,
-        Task>? FindNextRequested
-    { get; set; }
-
-    /// <summary>
     /// Gets or sets the action used to navigate the article editor
     /// to a zero-based line number.
     /// </summary>
     public Func<int, Task>? GoToLineRequested { get; set; }
-
-    private string _editSummary = string.Empty;
-
-    private bool _isMinorEdit;
-
-    /// <summary>
-    /// Gets or sets whether the current article should be saved as a minor edit.
-    /// </summary>
-    public bool IsMinorEdit
-    {
-        get => _isMinorEdit;
-
-        set
-        {
-            if (_isMinorEdit == value)
-            {
-                return;
-            }
-
-            _isMinorEdit = value;
-            OnPropertyChanged();
-        }
-    }
 }

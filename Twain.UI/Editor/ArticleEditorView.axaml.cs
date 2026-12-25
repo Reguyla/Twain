@@ -2,9 +2,7 @@ using Avalonia.Controls;
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Twain.Core;
 using Twain.Core.Editing;
 using Twain.Core.Parse;
 using Twain.UI.PasteMore;
@@ -22,8 +20,9 @@ namespace Twain.UI.Editor;
 public partial class ArticleEditorView : UserControl
 {
     private ArticleDocumentViewModel? _subscribedDocument;
-    private readonly ArticleSearchHelper.ArticleSearchState _searchState = new();
+
     private bool _updatingDocumentFromMonaco;
+
     private readonly PasteMoreConfiguration _pasteMore = new();
 
     private bool _monacoReady;
@@ -485,25 +484,6 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Gets the zero-based starting offset of the current Monaco selection.
-    /// </summary>
-    /// <returns>
-    /// The character offset at which the current selection begins.
-    /// </returns>
-    public async Task<int> GetSelectionStartAsync()
-    {
-        string? result =
-            await EditorWebView.InvokeScript(
-                "window.twainEditor.getSelectionStart();");
-
-        return int.TryParse(
-            result,
-            out int offset)
-                ? offset
-                : 0;
-    }
-
-    /// <summary>
     /// Updates the document subscription when the editor data context changes.
     /// </summary>
     protected override void OnDataContextChanged(
@@ -522,9 +502,6 @@ public partial class ArticleEditorView : UserControl
             _subscribedDocument = viewModel.Document;
             _subscribedDocument.PropertyChanged +=
                 Document_PropertyChanged;
-
-            viewModel.FindNextRequested =
-                FindNextAsync;
 
             viewModel.GoToLineRequested =
                 GoToLineAsync;
@@ -549,79 +526,12 @@ public partial class ArticleEditorView : UserControl
             return;
         }
 
-        ResetFind();
-
         if (_updatingDocumentFromMonaco)
         {
             return;
         }
 
         await LoadDocumentTextAsync();
-    }
-
-    /// <summary>
-    /// Clears the state associated with the current incremental find operation.
-    /// </summary>
-    public void ResetFind()
-    {
-        _searchState.Reset();
-    }
-
-    /// <summary>
-    /// Finds and selects the next occurrence of the specified search expression
-    /// in the current article text.
-    /// </summary>
-    /// <param name="searchText">
-    /// The text or regular expression to search for.
-    /// </param>
-    /// <param name="isRegex">
-    /// <see langword="true"/> when <paramref name="searchText"/> should be
-    /// interpreted as a regular expression; otherwise, <see langword="false"/>.
-    /// </param>
-    /// <param name="caseSensitive">
-    /// <see langword="true"/> to perform a case-sensitive search; otherwise,
-    /// <see langword="false"/>.
-    /// </param>
-    /// <param name="articleName">
-    /// The current article name used when expanding Twain search keywords.
-    /// </param>
-    public async Task FindNextAsync(
-        string searchText,
-        bool isRegex,
-        bool caseSensitive,
-        string articleName)
-    {
-        if (DataContext is not ArticleEditorViewModel viewModel)
-        {
-            return;
-        }
-
-        string articleText =
-            Tools.ConvertFromLocalLineEndings(
-                viewModel.Document.CurrentText);
-
-        int selectionStart =
-            await GetSelectionStartAsync();
-
-        Match? match =
-            ArticleSearchHelper.FindNext(
-                articleText,
-                searchText,
-                isRegex,
-                caseSensitive,
-                articleName,
-                selectionStart,
-                _searchState);
-
-        if (match is null)
-        {
-            await SelectTextAsync(0, 0);
-            return;
-        }
-
-        await SelectTextAsync(
-            match.Index,
-            match.Length);
     }
 
     /// <summary>
