@@ -413,6 +413,19 @@ public class GeneralPrefs
     public bool noMOSComplianceFixes = false;
     public bool syntaxHighlightEditBox = false;
     public bool highlightAllFind = false;
+
+    /// <summary>
+    /// Determines whether detected errors are highlighted
+    /// within the article editor.
+    /// </summary>
+    public bool HighlightErrors = false;
+
+    /// <summary>
+    /// Determines whether links to nonexistent pages
+    /// are highlighted within the article editor.
+    /// </summary>
+    public bool HighlightRedLinks = false;
+
     public bool PreParseMode = false;
     public bool NoAutoChanges = false;
     public int OnLoadAction = 0;

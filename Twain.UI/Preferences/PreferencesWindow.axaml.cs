@@ -498,6 +498,18 @@ public partial class PreferencesWindow : UserControl
         AutoFocusEditorCheckBox.IsChecked =
             general.FocusAtEndOfEditBox;
 
+        HighlightSyntaxCheckBox.IsChecked =
+            general.syntaxHighlightEditBox;
+
+        HighlightFindMatchesCheckBox.IsChecked =
+            general.highlightAllFind;
+
+        HighlightErrorsCheckBox.IsChecked =
+            general.HighlightErrors;
+
+        HighlightRedLinksCheckBox.IsChecked =
+            general.HighlightRedLinks;
+
         UnicodifyWholePageCheckBox.IsChecked =
             preferences.Editprefs.Unicodify;
     }
@@ -688,6 +700,18 @@ public partial class PreferencesWindow : UserControl
 
         general.FocusAtEndOfEditBox =
             AutoFocusEditorCheckBox.IsChecked == true;
+
+        general.syntaxHighlightEditBox =
+            HighlightSyntaxCheckBox.IsChecked == true;
+
+        general.highlightAllFind =
+            HighlightFindMatchesCheckBox.IsChecked == true;
+
+        general.HighlightErrors =
+            HighlightErrorsCheckBox.IsChecked == true;
+
+        general.HighlightRedLinks =
+            HighlightRedLinksCheckBox.IsChecked == true;
 
         ToolsPrefs tools =
             preferences.Tool;
