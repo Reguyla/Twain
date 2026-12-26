@@ -102,6 +102,16 @@ public partial class WorkspaceViewModel : ObservableObject
     private AsyncApiEdit? _wikilinkAnalysisEditor;
 
     /// <summary>
+    /// Requests a notification when an article is ready
+    /// for manual review and saving.
+    /// </summary>
+    /// <remarks>
+    /// The parameters indicate whether to play a notification
+    /// sound and whether to request window attention.
+    /// </remarks>
+    public event Action<bool, bool>? ArticleReadyNotificationRequested;
+
+    /// <summary>
     /// Requests the shell to display the new talk-message notification.
     /// </summary>
     public Action? NewTalkMessagesNotificationRequested { get; set; }
@@ -3419,6 +3429,22 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Requests the configured article-ready notifications.
+    /// </summary>
+    private void NotifyArticleReady()
+    {
+        bool beep = Preferences.General.Beep;
+        bool flash = Preferences.General.Flash;
+
+        if (!beep && !flash)
+        {
+            return;
+        }
+
+        ArticleReadyNotificationRequested?.Invoke(beep, flash);
+    }
+
+    /// <summary>
     /// Updates the editor after normal article processing
     /// and schedules automatic saving when enabled.
     /// </summary>
@@ -3481,6 +3507,9 @@ public partial class WorkspaceViewModel : ObservableObject
             }
 
             Options.IsProcessingActive = false;
+
+            NotifyArticleReady();
+
             return;
         }
 
