@@ -12,8 +12,6 @@ namespace Twain.UI.Captcha.BrowserVerification;
 /// </summary>
 public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 {
-    private const string HCaptchaScriptUrl =
-        "https://js.hcaptcha.com/1/api.js?render=explicit";
 
     public CaptchaProvider Provider =>
         CaptchaProvider.HCaptcha;
@@ -32,14 +30,8 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        string siteKey =
-            pendingEdit.Challenge.GetParameter("key");
-
-        if (string.IsNullOrWhiteSpace(siteKey))
-        {
-            throw new InvalidOperationException(
-                "The hCaptcha challenge does not contain a site key.");
-        }
+        HCaptchaConfiguration configuration =
+            HCaptchaConfigurationResolver.Resolve(pendingEdit);
 
         if (!Uri.TryCreate(
                 pendingEdit.Context.ApiUrl,
@@ -60,7 +52,11 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         }.Uri;
 
         string encodedSiteKey =
-            JsonSerializer.Serialize(siteKey);
+            JsonSerializer.Serialize(configuration.SiteKey);
+
+        string encodedScriptUri =
+            JsonSerializer.Serialize(
+                configuration.ScriptUri.AbsoluteUri);
 
         string verificationId = Guid.NewGuid().ToString("N");
 
@@ -284,7 +280,7 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                 function loadCaptchaScript() {
                     const script = document.createElement("script");
 
-                    script.src = "{{HCaptchaScriptUrl}}";
+                    script.src = {{encodedScriptUri}};
                     script.async = true;
                     script.onerror = reportInitializationFailure;
 

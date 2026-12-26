@@ -43,8 +43,66 @@ public static class HCaptchaConfigurationResolver
                 "The hCaptcha challenge does not contain a challenge ID.");
         }
 
+        if (IsWikimediaHost(pendingEdit.Context.ApiUrl))
+        {
+            throw new NotSupportedException(
+                "Wikimedia hCaptcha verification requires a supported " +
+                "privacy proxy and browser origin configuration.");
+        }
+
         return new HCaptchaConfiguration(
             siteKey,
             StandardScriptUri);
+    }
+
+    /// <summary>
+    /// Identifies known Wikimedia project and infrastructure domains.
+    /// </summary>
+    private static bool IsWikimediaHost(string apiUrl)
+    {
+        if (!Uri.TryCreate(
+                apiUrl,
+                UriKind.Absolute,
+                out Uri? uri))
+        {
+            throw new InvalidOperationException(
+                "The wiki API URL is invalid.");
+        }
+
+        string host = uri.IdnHost.TrimEnd('.');
+
+        string[] domains =
+        [
+            "wikipedia.org",
+        "wikimedia.org",
+        "wikidata.org",
+        "wiktionary.org",
+        "wikibooks.org",
+        "wikiquote.org",
+        "wikisource.org",
+        "wikinews.org",
+        "wikiversity.org",
+        "wikivoyage.org",
+        "mediawiki.org",
+        "wikifunctions.org",
+        "wikimediafoundation.org",
+        "wmflabs.org",
+        "wmcloud.org"
+        ];
+
+        foreach (string domain in domains)
+        {
+            if (host.Equals(
+                    domain,
+                    StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(
+                    "." + domain,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
