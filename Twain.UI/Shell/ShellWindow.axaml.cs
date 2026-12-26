@@ -19,6 +19,7 @@ using Twain.UI.DBScanner;
 using Twain.UI.Disambiguation;
 using Twain.UI.Exit;
 using Twain.UI.ExternalPrograms;
+using Twain.UI.Notifications;
 using Twain.UI.Settings;
 using Twain.UI.Shell;
 using Twain.UI.Talk;
@@ -103,6 +104,10 @@ public partial class ShellWindow : Window
 
             _subscribedShellViewModel.Workspace
                 .CaptchaVerificationRequested = null;
+
+            _subscribedShellViewModel.Workspace
+                .ArticleReadyNotificationRequested -=
+                Workspace_ArticleReadyNotificationRequested;
         }
 
         _subscribedShellViewModel = DataContext as ShellViewModel;
@@ -141,6 +146,71 @@ public partial class ShellWindow : Window
 
         viewModel.Workspace.CaptchaVerificationRequested =
             ShellViewModel_CaptchaVerificationRequested;
+
+        viewModel.Workspace.ArticleReadyNotificationRequested +=
+            Workspace_ArticleReadyNotificationRequested;
+    }
+
+    /// <summary>
+    /// Performs the configured notifications when an article
+    /// is ready for manual review and saving.
+    /// </summary>
+    /// <param name="beep">
+    /// Whether to play the system notification sound.
+    /// </param>
+    /// <param name="flash">
+    /// Whether to request attention for the application window.
+    /// </param>
+    private void Workspace_ArticleReadyNotificationRequested(
+        bool beep,
+        bool flash)
+    {
+        var viewModel = _subscribedShellViewModel;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (viewModel is null ||
+                !ReferenceEquals(_subscribedShellViewModel, viewModel) ||
+                !IsVisible ||
+                !viewModel.Workspace.Options.IsProcessing ||
+                viewModel.Workspace.Options.IsProcessingActive)
+            {
+                return;
+            }
+
+            if (beep)
+            {
+                try
+                {
+                    SystemNotificationService.PlayNotificationSound();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"Unable to play notification sound: {ex}");
+                }
+            }
+
+            if (flash)
+            {
+                try
+                {
+                    var platformHandle = TryGetPlatformHandle();
+
+                    if (platformHandle is not null &&
+                        platformHandle.HandleDescriptor == "HWND")
+                    {
+                        SystemNotificationService.RequestWindowAttention(
+                            platformHandle.Handle);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"Unable to request window attention: {ex}");
+                }
+            }
+        });
     }
 
     /// <summary>
