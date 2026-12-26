@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using System.Collections.Generic;
+using System.Linq;
 using Twain.Core;
 using Twain.Core.Disambiguation;
 using Twain.UI.FindReplace;
@@ -41,6 +43,12 @@ public partial class OptionsView : UserControl
     /// Raised when the user requests removal of the selected duplicate wikilink.
     /// </summary>
     public event EventHandler? DuplicateWikilinkDelinkRequested;
+
+    /// <summary>
+    /// Requests batch delinking of the selected duplicate wikilinks.
+    /// </summary>
+    public event EventHandler<IReadOnlyList<string>>?
+        DuplicateWikilinksBatchDelinkRequested;
 
     /// <summary>
     /// Raised when the user requests regex typo fixing preferences.
@@ -409,4 +417,56 @@ public partial class OptionsView : UserControl
         DuplicateWikilinkDelinkRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Selects all duplicate wikilink targets.
+    /// </summary>
+    private void SelectAllDuplicateWikilinks_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        DuplicateWikilinksListBox.SelectAll();
+    }
+
+    /// <summary>
+    /// Clears the duplicate wikilink selection.
+    /// </summary>
+    private void DeselectAllDuplicateWikilinks_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        DuplicateWikilinksListBox.SelectedItems?.Clear();
+    }
+
+    /// <summary>
+    /// Requests batch delinking of the selected duplicate targets.
+    /// </summary>
+    private void DelinkSelectedWikilinks_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DuplicateWikilinksListBox.SelectedItems is null)
+            return;
+
+        string[] targets = DuplicateWikilinksListBox.SelectedItems
+            .OfType<string>()
+            .Select(entry =>
+            {
+                int countIndex = entry.LastIndexOf(
+                    " (", StringComparison.Ordinal);
+
+                return countIndex > 0
+                    ? entry[..countIndex]
+                    : entry;
+            })
+            .Where(target => !string.IsNullOrWhiteSpace(target))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (targets.Length == 0)
+            return;
+
+        DuplicateWikilinksBatchDelinkRequested?.Invoke(
+            this,
+            targets);
+    }
 }

@@ -132,24 +132,43 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Classes="twain-section" IsVisible="{Binding HasDuplicateWikilinks}">
+                        <Border Classes="twain-section"
+                                IsVisible="{Binding HasDuplicateWikilinks}">
+
                             <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
 
-                                <TextBlock Classes="twain-section-heading" Text="Duplicate wikilinks"/>
+                                <TextBlock Classes="twain-section-heading"
+                                           Text="Duplicate wikilinks"/>
 
-                                <ListBox
-                                    x:Name="DuplicateWikilinksListBox"
-                                    DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
-                                    MinHeight="80"
-                                    ItemsSource="{Binding DuplicateWikilinks}"/>
+                                <ListBox x:Name="DuplicateWikilinksListBox"
+                                         DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
+                                         MinHeight="80"
+                                         SelectionMode="Multiple"
+                                         ItemsSource="{Binding DuplicateWikilinks}"/>
 
-                                <Button x:Name="RemoveWikilinkButton"
-                                        HorizontalAlignment="Left"
-                                        Content="Delink"
-                                        Click="RemoveWikilinkButton_Click"/>
+                                <WrapPanel Orientation="Horizontal">
+
+                                    <Button Content="Select All"
+                                            Margin="0,0,4,4"
+                                            Click="SelectAllDuplicateWikilinks_Click"/>
+
+                                    <Button Content="Deselect All"
+                                            Margin="0,0,4,4"
+                                            Click="DeselectAllDuplicateWikilinks_Click"/>
+
+                                    <Button x:Name="RemoveWikilinkButton"
+                                            Content="Delink Current"
+                                            Margin="0,0,4,4"
+                                            Click="RemoveWikilinkButton_Click"/>
+
+                                    <Button Content="Delink Selected"
+                                            Margin="0,0,4,4"
+                                            Click="DelinkSelectedWikilinks_Click"/>
+
+                                </WrapPanel>
 
                             </StackPanel>
-                    </Border>
+                        </Border>
 
                     </StackPanel>
 
