@@ -250,6 +250,16 @@ public partial class CaptchaWindow : Window
                     "verification. Your edit remains pending.";
             }
         }
+        catch (TimeoutException)
+        {
+            if (!_isWindowClosed &&
+                ReferenceEquals(_viewModel, viewModel))
+            {
+                viewModel.StatusMessage =
+                    "The CAPTCHA browser did not initialize in time. " +
+                    "Your edit has not been submitted.";
+            }
+        }
         catch (Exception)
         {
             if (!_isWindowClosed &&

@@ -16,6 +16,9 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
     public CaptchaProvider Provider =>
         CaptchaProvider.HCaptcha;
 
+    private static readonly TimeSpan InitializationTimeout =
+        TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Initializes the hCaptcha widget and collects its verification token.
     /// </summary>
@@ -64,6 +67,9 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             completion = new(
                 TaskCreationOptions.RunContinuationsAsynchronously);
 
+        TaskCompletionSource<bool> initializationCompletion =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         void OnWebMessageReceived(
             object? sender,
             WebMessageReceivedEventArgs e)
@@ -108,6 +114,12 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
                 switch (typeElement.GetString())
                 {
+                    case "initialized":
+
+                        initializationCompletion.TrySetResult(true);
+
+                        break;
+
                     case "success":
 
                         if (!root.TryGetProperty(
@@ -265,16 +277,20 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                                 });
                             },
 
-                            "expired-callback": function() {
-                                invokeHost({
-                                    type: "expired"
-                                });
-                            }
-                        });
-                    }
-                    catch {
-                        reportInitializationFailure();
-                    }
+                "expired-callback": function() {
+                    invokeHost({
+                        type: "expired"
+                    });
+                }
+                });
+
+                invokeHost({
+                    type: "initialized"
+                });
+                }
+                catch {
+                    reportInitializationFailure();
+                }
                 }
 
                 function loadCaptchaScript() {
@@ -298,6 +314,31 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                 """;
 
             webView.NavigateToString(html, baseUri);
+
+            using CancellationTokenSource initializationCancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken);
+
+            Task initializationTimeoutTask = Task.Delay(
+                InitializationTimeout,
+                initializationCancellation.Token);
+
+            Task completedTask = await Task.WhenAny(
+                initializationCompletion.Task,
+                completion.Task,
+                initializationTimeoutTask);
+
+            initializationCancellation.Cancel();
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (completedTask == initializationTimeoutTask &&
+                !initializationCompletion.Task.IsCompleted &&
+                !completion.Task.IsCompleted)
+            {
+                throw new TimeoutException(
+                    "The hCaptcha browser initialization timed out.");
+            }
 
             return await completion.Task;
         }
