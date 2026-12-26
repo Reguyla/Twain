@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:options="using:Twain.UI.Options"
+             x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
+             x:DataType="options:OptionsViewModel">
+
+    <Border Classes="twain-section"
+            IsVisible="{Binding HasDuplicateWikilinks}">
+
+        <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
+
+            <TextBlock Classes="twain-section-heading"
+                       Text="Duplicate wikilinks"/>
+
+            <ListBox x:Name="DuplicateWikilinksListBox"
+                     DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
+                     MinHeight="80"
+                     SelectionMode="Multiple"
+                     ItemsSource="{Binding DuplicateWikilinks}"/>
+
+            <WrapPanel Orientation="Horizontal">
+
+                <Button Content="Select All"
+                        Margin="0,0,4,4"
+                        Click="SelectAllDuplicateWikilinks_Click"/>
+
+                <Button Content="Deselect All"
+                        Margin="0,0,4,4"
+                        Click="DeselectAllDuplicateWikilinks_Click"/>
+
+                <Button Content="Delink Current"
+                        Margin="0,0,4,4"
+                        Click="RemoveWikilinkButton_Click"/>
+
+                <Button Content="Delink Selected"
+                        Margin="0,0,4,4"
+                        Click="DelinkSelectedWikilinks_Click"/>
+
+            </WrapPanel>
+
+        </StackPanel>
+
+    </Border>
+
+</UserControl>

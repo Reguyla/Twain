@@ -32,6 +32,22 @@ public partial class OptionsView : UserControl
     public OptionsView()
     {
         InitializeComponent();
+
+        WikilinkManagement.DuplicateWikilinkActivated +=
+            (_, selected) =>
+                DuplicateWikilinkActivated?.Invoke(this, selected);
+
+        WikilinkManagement.DuplicateWikilinkDelinkRequested +=
+            (_, _) =>
+                DuplicateWikilinkDelinkRequested?.Invoke(
+                    this,
+                    EventArgs.Empty);
+
+        WikilinkManagement.DuplicateWikilinksBatchDelinkRequested +=
+            (_, targets) =>
+                DuplicateWikilinksBatchDelinkRequested?.Invoke(
+                    this,
+                    targets);
     }
 
     /// <summary>
@@ -392,81 +408,5 @@ public partial class OptionsView : UserControl
         }
 
         viewModel.PageExistenceSkip = value;
-    }
-
-    /// <summary>
-    /// Requests navigation to the selected duplicate wikilink.
-    /// </summary>
-    private void DuplicateWikilinksListBox_DoubleTapped(
-        object? sender,
-        Avalonia.Input.TappedEventArgs e)
-    {
-        if (DuplicateWikilinksListBox.SelectedItem is not string selected)
-            return;
-
-        DuplicateWikilinkActivated?.Invoke(this, selected);
-    }
-
-    /// <summary>
-    /// Requests delinking of the currently navigated duplicate wikilink.
-    /// </summary>
-    private void RemoveWikilinkButton_Click(
-        object? sender,
-        Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        DuplicateWikilinkDelinkRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>
-    /// Selects all duplicate wikilink targets.
-    /// </summary>
-    private void SelectAllDuplicateWikilinks_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        DuplicateWikilinksListBox.SelectAll();
-    }
-
-    /// <summary>
-    /// Clears the duplicate wikilink selection.
-    /// </summary>
-    private void DeselectAllDuplicateWikilinks_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        DuplicateWikilinksListBox.SelectedItems?.Clear();
-    }
-
-    /// <summary>
-    /// Requests batch delinking of the selected duplicate targets.
-    /// </summary>
-    private void DelinkSelectedWikilinks_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        if (DuplicateWikilinksListBox.SelectedItems is null)
-            return;
-
-        string[] targets = DuplicateWikilinksListBox.SelectedItems
-            .OfType<string>()
-            .Select(entry =>
-            {
-                int countIndex = entry.LastIndexOf(
-                    " (", StringComparison.Ordinal);
-
-                return countIndex > 0
-                    ? entry[..countIndex]
-                    : entry;
-            })
-            .Where(target => !string.IsNullOrWhiteSpace(target))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        if (targets.Length == 0)
-            return;
-
-        DuplicateWikilinksBatchDelinkRequested?.Invoke(
-            this,
-            targets);
     }
 }

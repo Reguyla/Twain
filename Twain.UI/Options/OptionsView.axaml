@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:processingControls="using:Twain.UI.Controls.Processing"
              xmlns:vm="using:Twain.UI.Options"
+             xmlns:wikilinks="using:Twain.UI.Wikilinks"
              x:Class="Twain.UI.Options.OptionsView"
              x:DataType="vm:OptionsViewModel"
              d:DesignWidth="320"
@@ -127,52 +128,19 @@
 
                             </StackPanel>
 
-                           </Grid>
+                            </Grid>
 
                         </StackPanel>
                     </Border>
 
-                        <Border Classes="twain-section"
-                                IsVisible="{Binding HasDuplicateWikilinks}">
-
-                            <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
-
-                                <TextBlock Classes="twain-section-heading"
-                                           Text="Duplicate wikilinks"/>
-
-                                <ListBox x:Name="DuplicateWikilinksListBox"
-                                         DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
-                                         MinHeight="80"
-                                         SelectionMode="Multiple"
-                                         ItemsSource="{Binding DuplicateWikilinks}"/>
-
-                                <WrapPanel Orientation="Horizontal">
-
-                                    <Button Content="Select All"
-                                            Margin="0,0,4,4"
-                                            Click="SelectAllDuplicateWikilinks_Click"/>
-
-                                    <Button Content="Deselect All"
-                                            Margin="0,0,4,4"
-                                            Click="DeselectAllDuplicateWikilinks_Click"/>
-
-                                    <Button x:Name="RemoveWikilinkButton"
-                                            Content="Delink Current"
-                                            Margin="0,0,4,4"
-                                            Click="RemoveWikilinkButton_Click"/>
-
-                                    <Button Content="Delink Selected"
-                                            Margin="0,0,4,4"
-                                            Click="DelinkSelectedWikilinks_Click"/>
-
-                                </WrapPanel>
-
-                            </StackPanel>
-                        </Border>
+                    <wikilinks:WikilinkManagementView
+                        x:Name="WikilinkManagement"/>
 
                     </StackPanel>
 
-                </Expander><Expander
+                </Expander>
+
+                <Expander
                     Classes="twain-expander twain-compact-expander"
                     HorizontalAlignment="Stretch"
                     IsExpanded="False">
