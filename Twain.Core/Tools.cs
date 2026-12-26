@@ -932,8 +932,19 @@ public static class Tools
         // Use the existing detection logic to confirm that the
         // requested target is actually duplicated.
         if (!DuplicateWikiLinks(text).Any(entry =>
-                entry.StartsWith(target + " (", StringComparison.Ordinal)))
+        {
+            int countIndex = entry.LastIndexOf(
+                " (", StringComparison.Ordinal);
+
+            return countIndex > 0 &&
+                string.Equals(
+                    entry[..countIndex],
+                    target,
+                    StringComparison.Ordinal);
+        }))
+        {
             return locations;
+        }
 
         // Identify regions that must not contribute to link detection.
         List<Match> excludedRegions = WikiRegexes.UnformattedText

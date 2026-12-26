@@ -527,6 +527,112 @@ public partial class Parsers
             .Insert(offset, replacement);
     }
 
+    /// <summary>
+    /// Removes redundant occurrences of selected duplicate wikilinks,
+    /// preserving the first occurrence of each target.
+    /// </summary>
+    /// <param name="articleText">The complete article text.</param>
+    /// <param name="targets">The duplicate wikilink targets to process.</param>
+    /// <returns>The article text with supported duplicate links delinked.</returns>
+    public static string DelinkDuplicateWikiLinks(
+        string articleText,
+        IEnumerable<string> targets)
+    {
+        if (string.IsNullOrEmpty(articleText) || targets is null)
+            return articleText;
+
+        List<(int Offset, int Length)> replacements = new();
+
+        foreach (string target in targets.Distinct(StringComparer.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(target))
+                continue;
+
+            // Conservatively exclude namespace, interwiki,
+            // section and relative link targets.
+            if (target.Contains(':') ||
+                target.Contains('#') ||
+                target.StartsWith("/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var locations = Tools
+                .GetDuplicateWikiLinkLocations(articleText, target)
+                .OrderBy(location => location.Key)
+                .Skip(1);
+
+            foreach (var location in locations)
+            {
+                int offset = location.Key;
+                int length = location.Value;
+
+                if (offset < 0 ||
+                    length < 4 ||
+                    offset > articleText.Length - length)
+                {
+                    continue;
+                }
+
+                string link = articleText.Substring(offset, length);
+
+                if (!link.StartsWith("[[", StringComparison.Ordinal) ||
+                    !link.EndsWith("]]", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string content = link[2..^2];
+
+                // Leave complex or ambiguous markup unchanged.
+                if (content.IndexOfAny(
+                        new[] { '[', ']', '{', '}', '<', '>' }) >= 0 ||
+                    content.Count(character => character == '|') > 1)
+                {
+                    continue;
+                }
+
+                int pipeIndex = content.IndexOf('|');
+
+                string displayText = pipeIndex >= 0
+                    ? content[(pipeIndex + 1)..]
+                    : content;
+
+                if (string.IsNullOrWhiteSpace(displayText))
+                    continue;
+
+                replacements.Add((offset, length));
+            }
+        }
+
+        // Validate ranges and reject overlapping replacements.
+        var orderedReplacements = replacements
+            .Distinct()
+            .OrderByDescending(replacement => replacement.Offset)
+            .ToList();
+
+        int previousOffset = articleText.Length;
+
+        foreach (var replacement in orderedReplacements)
+        {
+            if (replacement.Offset + replacement.Length > previousOffset)
+                return articleText;
+
+            previousOffset = replacement.Offset;
+        }
+
+        // Work backwards so earlier offsets remain valid.
+        foreach (var replacement in orderedReplacements)
+        {
+            articleText = DelinkSelectedWikiLink(
+                articleText,
+                replacement.Offset,
+                replacement.Length);
+        }
+
+        return articleText;
+    }
+
     private static readonly Regex PipeTrickLinkBracket = new Regex(@"\[\[(.*?)( *\(.*\) *)\|\]\]");
     private static readonly Regex PipeTrickLinkComma = new Regex(@"\[\[(.*?)(,.*)\|\]\]");
 

@@ -1194,4 +1194,96 @@ http://example.com }}");
             result,
             Is.EqualTo("[[London]] and the city and [[london]]"));
     }
+
+    [TestCase(
+    "[[London]] and [[London]] and [[London]]",
+    "[[London]] and London and London")]
+    [TestCase(
+    "[[London]] and [[London|the city]]",
+    "[[London]] and the city")]
+    [TestCase(
+    "[[London]] and [[London]]ers",
+    "[[London]] and Londoners")]
+    [TestCase(
+    "[[London]] and [[London|]]",
+    "[[London]] and [[London|]]")]
+    [TestCase(
+    "[[London]]",
+    "[[London]]")]
+    [TestCase(
+    "[[London]] <!-- [[London]] --> [[London]]",
+    "[[London]] <!-- [[London]] --> London")]
+    [TestCase(
+    "[[London]] and [[England]] and [[London]] and [[England]]",
+    "[[London]] and [[England]] and London and [[England]]")]
+    public void DelinkDuplicateWikiLinks_PreservesFirstOccurrence(
+    string input,
+    string expected)
+    {
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                input,
+                new[] { "London" }),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_MultipleTargets()
+    {
+        const string input =
+            "[[London]] and [[England]]. " +
+            "[[London|The city]] is in [[England]]. " +
+            "[[London]] is large.";
+
+        const string expected =
+            "[[London]] and [[England]]. " +
+            "The city is in England. " +
+            "London is large.";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                input,
+                new[] { "London", "England" }),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_NoSelectedTargets()
+    {
+        const string input = "[[London]] and [[London]]";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                input,
+                Array.Empty<string>()),
+            Is.EqualTo(input));
+    }
+
+    [TestCase("Category:London")]
+    [TestCase("File:London.jpg")]
+    [TestCase("London#History")]
+    [TestCase("w:London")]
+    public void DelinkDuplicateWikiLinks_UnsupportedTargets(
+        string target)
+    {
+        string input = $"[[{target}]] and [[{target}]]";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                input,
+                new[] { target }),
+            Is.EqualTo(input));
+    }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_RepeatedSelectedTarget()
+    {
+        const string input = "[[London]] and [[London]]";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                input,
+                new[] { "London", "London" }),
+            Is.EqualTo("[[London]] and London"));
+    }
 }
