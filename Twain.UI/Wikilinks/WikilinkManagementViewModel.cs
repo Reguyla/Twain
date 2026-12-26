@@ -1,6 +1,8 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using System.Collections.ObjectModel;
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace Twain.UI.Wikilinks;
 
@@ -12,7 +14,9 @@ public sealed class WikilinkManagementViewModel : ObservableObject
     /// <summary>
     /// Gets the duplicate wikilinks detected in the current article.
     /// </summary>
-    public ObservableCollection<string> DuplicateWikilinks { get; } = [];
+    public ObservableCollection<DuplicateWikilinkItem>
+        DuplicateWikilinks
+    { get; } = [];
 
     /// <summary>
     /// Gets the number of distinct duplicate wikilink targets.
@@ -46,12 +50,64 @@ public sealed class WikilinkManagementViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(duplicateWikilinks);
 
+        List<DuplicateWikilinkItem> items = [];
+
+        foreach (string entry in duplicateWikilinks)
+        {
+            DuplicateWikilinkItem? item =
+                ParseDuplicateWikilink(entry);
+
+            if (item is not null)
+                items.Add(item);
+        }
+
         DuplicateWikilinks.Clear();
 
-        foreach (string duplicateWikilink in duplicateWikilinks)
+        foreach (DuplicateWikilinkItem item in items)
         {
-            DuplicateWikilinks.Add(duplicateWikilink);
+            DuplicateWikilinks.Add(item);
         }
+    }
+
+    /// <summary>
+    /// Converts a legacy formatted duplicate wikilink entry
+    /// into a structured item.
+    /// </summary>
+    private static DuplicateWikilinkItem? ParseDuplicateWikilink(
+        string entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry))
+            return null;
+
+        int countIndex = entry.LastIndexOf(
+            " (", StringComparison.Ordinal);
+
+        if (countIndex <= 0 ||
+            !entry.EndsWith(")", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string targetTitle = entry[..countIndex];
+
+        string countText = entry[(countIndex + 2)..^1];
+
+        if (string.IsNullOrWhiteSpace(targetTitle))
+            return null;
+
+        if (!int.TryParse(
+                countText,
+                NumberStyles.Integer,
+                CultureInfo.CurrentCulture,
+                out int occurrenceCount) ||
+            occurrenceCount < 2)
+        {
+            return null;
+        }
+
+        return new DuplicateWikilinkItem(
+            targetTitle,
+            occurrenceCount);
     }
 
     /// <summary>

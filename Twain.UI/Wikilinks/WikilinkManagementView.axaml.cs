@@ -44,10 +44,15 @@ public partial class WikilinkManagementView : UserControl
         object? sender,
         TappedEventArgs e)
     {
-        if (DuplicateWikilinksListBox.SelectedItem is not string selected)
+        if (DuplicateWikilinksListBox.SelectedItem
+            is not DuplicateWikilinkItem selected)
+        {
             return;
+        }
 
-        DuplicateWikilinkActivated?.Invoke(this, selected);
+        DuplicateWikilinkActivated?.Invoke(
+            this,
+            selected.DisplayText);
     }
 
     /// <summary>
@@ -93,17 +98,8 @@ public partial class WikilinkManagementView : UserControl
             return;
 
         string[] targets = DuplicateWikilinksListBox.SelectedItems
-            .OfType<string>()
-            .Select(entry =>
-            {
-                int countIndex = entry.LastIndexOf(
-                    " (", StringComparison.Ordinal);
-
-                return countIndex > 0
-                    ? entry[..countIndex]
-                    : entry;
-            })
-            .Where(target => !string.IsNullOrWhiteSpace(target))
+            .OfType<DuplicateWikilinkItem>()
+            .Select(item => item.TargetTitle)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 

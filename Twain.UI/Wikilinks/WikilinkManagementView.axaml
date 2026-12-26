@@ -9,14 +9,22 @@
 
         <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
 
-            <TextBlock Classes="twain-section-heading"
-                       Text="Duplicate wikilinks"/>
+<TextBlock Classes="twain-section-heading"
+           Text="Wikilink Management"/>
 
             <ListBox x:Name="DuplicateWikilinksListBox"
                      DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
                      MinHeight="80"
                      SelectionMode="Multiple"
-                     ItemsSource="{Binding DuplicateWikilinks}"/>
+                     ItemsSource="{Binding DuplicateWikilinks}">
+
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DuplicateWikilinkItem">
+                        <TextBlock Text="{Binding DisplayText}"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+
+            </ListBox>
 
             <WrapPanel Orientation="Horizontal">
 
