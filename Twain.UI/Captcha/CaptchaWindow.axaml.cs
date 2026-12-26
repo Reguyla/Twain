@@ -45,6 +45,9 @@ public partial class CaptchaWindow : Window
         CaptchaWebView.AdapterCreated +=
             CaptchaWebView_AdapterCreated;
 
+        CaptchaWebView.AdapterDestroyed +=
+            CaptchaWebView_AdapterDestroyed;
+
         CaptchaWebView.NewWindowRequested +=
             CaptchaWebView_NewWindowRequested;
 
@@ -127,6 +130,30 @@ public partial class CaptchaWindow : Window
                 _viewModel.StatusMessage =
                     "Unable to initialize browser verification.";
             }
+        }
+    }
+
+    /// <summary>
+    /// Handles destruction of the browser adapter and cancels
+    /// any active browser verification operation.
+    /// </summary>
+    private void CaptchaWebView_AdapterDestroyed(
+        object? sender,
+        EventArgs e)
+    {
+        _webViewReady = false;
+
+        if (_isWindowClosed)
+            return;
+
+        _browserVerificationCancellation?.Cancel();
+
+        if (_viewModel is not null &&
+            _viewModel.IsBrowserChallenge &&
+            !_viewModel.IsSubmitting)
+        {
+            _viewModel.StatusMessage =
+                "The CAPTCHA browser is no longer available.";
         }
     }
 
@@ -292,6 +319,9 @@ public partial class CaptchaWindow : Window
 
         CaptchaWebView.AdapterCreated -=
             CaptchaWebView_AdapterCreated;
+
+        CaptchaWebView.AdapterDestroyed -=
+            CaptchaWebView_AdapterDestroyed;
 
         CaptchaWebView.NewWindowRequested -=
             CaptchaWebView_NewWindowRequested;
