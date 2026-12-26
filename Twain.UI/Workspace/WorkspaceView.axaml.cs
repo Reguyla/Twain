@@ -96,10 +96,14 @@ public partial class WorkspaceView : UserControl
         ArticleAlertsPanel.SettingsRequested +=
            ArticleAlertsPanel_SettingsRequested;
 
-        OptionsView.DuplicateWikilinkActivated += OptionsView_DuplicateWikilinkActivated;
+        OptionsView.DuplicateWikilinkActivated += 
+            OptionsView_DuplicateWikilinkActivated;
 
         OptionsView.DuplicateWikilinkDelinkRequested +=
            OptionsView_DuplicateWikilinkDelinkRequested;
+
+        OptionsView.DuplicateWikilinksBatchDelinkRequested +=
+            OptionsView_DuplicateWikilinksBatchDelinkRequested;
 
         OptionsView.RegexTypoPreferencesRequested +=
             OptionsView_RegexTypoPreferencesRequested;
@@ -727,6 +731,65 @@ public partial class WorkspaceView : UserControl
         _selectedDuplicateWikilinkLength = 0;
         _lastDuplicateWikilinkTarget = null;
         _duplicateWikilinkIndex = 0;
+    }
+
+    /// <summary>
+    /// Delinks redundant occurrences of the selected duplicate
+    /// wikilink targets while preserving their first occurrences.
+    /// </summary>
+    private async void OptionsView_DuplicateWikilinksBatchDelinkRequested(
+        object? sender,
+        IReadOnlyList<string> targets)
+    {
+        if (DataContext is not WorkspaceViewModel viewModel ||
+            viewModel.CurrentArticle is null ||
+            viewModel.Options.IsProcessingActive ||
+            targets.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            string originalText =
+                viewModel.Editor.Document.CurrentText;
+
+            string processedText =
+                Parsers.DelinkDuplicateWikiLinks(
+                    originalText,
+                    targets);
+
+            if (string.Equals(
+                    originalText,
+                    processedText,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            ArticleEditorView? editor =
+                this.GetVisualDescendants()
+                    .OfType<ArticleEditorView>()
+                    .FirstOrDefault();
+
+            if (editor is null)
+                return;
+
+            // Apply all changes through Monaco as one operation.
+            await editor.ApplyProcessedTextAsync(
+                originalText,
+                processedText);
+
+            // Invalidate previously navigated wikilink locations.
+            _selectedDuplicateWikilinkOffset = -1;
+            _selectedDuplicateWikilinkLength = 0;
+            _lastDuplicateWikilinkTarget = null;
+            _duplicateWikilinkIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            ErrorHandler.HandleException(ex);
+        }
     }
 
     /// <summary>
