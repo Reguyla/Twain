@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:options="using:Twain.UI.Options"
+             xmlns:vm="using:Twain.UI.Wikilinks"
              x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
-             x:DataType="options:OptionsViewModel">
+             x:DataType="vm:WikilinkManagementViewModel">
 
     <Border Classes="twain-section"
             IsVisible="{Binding HasDuplicateWikilinks}">

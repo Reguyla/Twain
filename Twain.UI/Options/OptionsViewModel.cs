@@ -12,6 +12,7 @@ using Twain.Core.Settings;
 using Twain.Core.TwainSettings;
 using Twain.UI.Controls;
 using Twain.UI.FindReplace;
+using Twain.UI.Wikilinks;
 
 namespace Twain.UI.Options;
 
@@ -479,18 +480,12 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     [ObservableProperty]
     private int _americanDateCount;
 
-    /// <summary>
-    /// Gets the duplicate wikilinks detected in the current article.
-    /// </summary>
-    public ObservableCollection<string> DuplicateWikilinks { get; } = [];
-
     public List<IRule> AdvancedFindReplaceRules { get; set; } = [];
 
     /// <summary>
-    /// Gets a value indicating whether duplicate wikilinks are available.
+    /// Gets the wikilink management view model for the current workspace.
     /// </summary>
-    public bool HasDuplicateWikilinks =>
-        DuplicateWikilinks.Count > 0;
+    public WikilinkManagementViewModel WikilinkManagement { get; } = new();
 
     /// <summary>
     /// Gets the editable find and replace configuration for the current workspace.
@@ -827,14 +822,8 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         IsoDateCount = statistics.IsoDateCount;
         InternationalDateCount = statistics.InternationalDateCount;
         AmericanDateCount = statistics.AmericanDateCount;
-        DuplicateWikilinks.Clear();
-
-        foreach (string duplicateWikilink in statistics.DuplicateWikilinks)
-        {
-            DuplicateWikilinks.Add(duplicateWikilink);
-        }
-
-        OnPropertyChanged(nameof(HasDuplicateWikilinks));
+        WikilinkManagement.UpdateDuplicateWikilinks(
+            statistics.DuplicateWikilinks);
     }
 
     /// <summary>
@@ -850,9 +839,7 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         IsoDateCount = 0;
         InternationalDateCount = 0;
         AmericanDateCount = 0;
-        DuplicateWikilinks.Clear();
-
-        OnPropertyChanged(nameof(HasDuplicateWikilinks));
+        WikilinkManagement.Clear();
     }
 
     /// <summary>

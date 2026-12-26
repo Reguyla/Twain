@@ -134,7 +134,8 @@
                     </Border>
 
                     <wikilinks:WikilinkManagementView
-                        x:Name="WikilinkManagement"/>
+                        x:Name="WikilinkManagement"
+                        DataContext="{Binding WikilinkManagement}"/>
 
                     </StackPanel>
 
