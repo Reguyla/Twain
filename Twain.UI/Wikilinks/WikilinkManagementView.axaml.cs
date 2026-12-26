@@ -52,7 +52,7 @@ public partial class WikilinkManagementView : UserControl
 
         DuplicateWikilinkActivated?.Invoke(
             this,
-            selected.DisplayText);
+            selected.TargetTitle);
     }
 
     /// <summary>

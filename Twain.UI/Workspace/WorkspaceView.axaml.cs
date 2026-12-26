@@ -840,24 +840,20 @@ public partial class WorkspaceView : UserControl
     }
 
     /// <summary>
-    /// Navigates to successive occurrences of a duplicate wikilink.
+    /// Navigates to successive occurrences of a duplicate wikilink target.
     /// </summary>
     private async void OptionsView_DuplicateWikilinkActivated(
         object? sender,
-        string selectedEntry)
+        string target)
     {
-        if (DataContext is not WorkspaceViewModel viewModel)
+        if (DataContext is not WorkspaceViewModel viewModel ||
+            string.IsNullOrWhiteSpace(target))
+        {
             return;
+        }
 
-        // Entries are formatted as "Target (count)".
-        int countSeparator = selectedEntry.LastIndexOf(" (", StringComparison.Ordinal);
-
-        if (countSeparator <= 0)
-            return;
-
-        string target = selectedEntry[..countSeparator];
-
-        string articleText = viewModel.Editor.Document.CurrentText;
+        string articleText =
+            viewModel.Editor.Document.CurrentText;
 
         Dictionary<int, int> locations =
             Tools.GetDuplicateWikiLinkLocations(articleText, target);
@@ -898,7 +894,9 @@ public partial class WorkspaceView : UserControl
         _selectedDuplicateWikilinkOffset = location.Key;
         _selectedDuplicateWikilinkLength = location.Value;
 
-        await editor.NavigateToIssueAsync(location.Key, location.Value);
+        await editor.NavigateToIssueAsync(
+            location.Key,
+            location.Value);
     }
 
     private void Navigation_PropertyChanged(object? sender, PropertyChangedEventArgs e)

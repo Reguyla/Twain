@@ -34,8 +34,8 @@ public partial class OptionsView : UserControl
         InitializeComponent();
 
         WikilinkManagement.DuplicateWikilinkActivated +=
-            (_, selected) =>
-                DuplicateWikilinkActivated?.Invoke(this, selected);
+            (_, targetTitle) =>
+                DuplicateWikilinkActivated?.Invoke(this, targetTitle);
 
         WikilinkManagement.DuplicateWikilinkDelinkRequested +=
             (_, _) =>
@@ -52,7 +52,8 @@ public partial class OptionsView : UserControl
 
     /// <summary>
     /// Raised when the user requests navigation to a duplicate wikilink.
-    /// </summary>
+    /// The event argument contains the target page title.
+    /// </summary
     public event EventHandler<string>? DuplicateWikilinkActivated;
 
     /// <summary>
