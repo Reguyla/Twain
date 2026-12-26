@@ -152,7 +152,8 @@ public partial class CaptchaWindow : Window
         if (viewModel.Provider != CaptchaProvider.HCaptcha)
         {
             viewModel.StatusMessage =
-                "This browser-based CAPTCHA provider is not yet supported.";
+                $"{viewModel.Provider} verification is not yet supported " +
+                "by Twain. Your edit has not been submitted.";
 
             return;
         }
@@ -201,13 +202,35 @@ public partial class CaptchaWindow : Window
         {
             // Verification was cancelled.
         }
+        catch (NotSupportedException)
+        {
+            if (!_isWindowClosed &&
+                ReferenceEquals(_viewModel, viewModel))
+            {
+                viewModel.StatusMessage =
+                    "This wiki's hCaptcha configuration is not " +
+                    "currently supported by Twain. Your edit has " +
+                    "not been submitted.";
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            if (!_isWindowClosed &&
+                ReferenceEquals(_viewModel, viewModel))
+            {
+                viewModel.StatusMessage =
+                    "Unable to initialize or complete hCaptcha " +
+                    "verification. Your edit remains pending.";
+            }
+        }
         catch (Exception)
         {
             if (!_isWindowClosed &&
                 ReferenceEquals(_viewModel, viewModel))
             {
                 viewModel.StatusMessage =
-                    "Unable to complete hCaptcha verification.";
+                    "An unexpected browser verification error occurred. " +
+                    "Check the editing status before retrying.";
             }
         }
         finally
