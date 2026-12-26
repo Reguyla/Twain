@@ -12,7 +12,6 @@ using Twain.Core.Settings;
 using Twain.Core.TwainSettings;
 using Twain.UI.Controls;
 using Twain.UI.FindReplace;
-using Twain.UI.Wikilinks;
 
 namespace Twain.UI.Options;
 
@@ -483,11 +482,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
     public List<IRule> AdvancedFindReplaceRules { get; set; } = [];
 
     /// <summary>
-    /// Gets the wikilink management view model for the current workspace.
-    /// </summary>
-    public WikilinkManagementViewModel WikilinkManagement { get; } = new();
-
-    /// <summary>
     /// Gets the editable find and replace configuration for the current workspace.
     /// </summary>
     public FindReplaceViewModel FindReplace { get; } = new();
@@ -822,8 +816,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         IsoDateCount = statistics.IsoDateCount;
         InternationalDateCount = statistics.InternationalDateCount;
         AmericanDateCount = statistics.AmericanDateCount;
-        WikilinkManagement.UpdateDuplicateWikilinks(
-            statistics.DuplicateWikilinks);
     }
 
     /// <summary>
@@ -839,7 +831,6 @@ public sealed partial class OptionsViewModel : ViewModelBase, ISkipOptions
         IsoDateCount = 0;
         InternationalDateCount = 0;
         AmericanDateCount = 0;
-        WikilinkManagement.Clear();
     }
 
     /// <summary>

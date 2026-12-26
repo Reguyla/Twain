@@ -30,6 +30,7 @@ using Twain.UI.Diff;
 using Twain.UI.Editor;
 using Twain.UI.Options;
 using Twain.UI.ViewModels.Lists;
+using Twain.UI.Wikilinks;
 
 namespace Twain.UI.ViewModels.Workspaces;
 
@@ -213,6 +214,12 @@ public partial class WorkspaceViewModel : ObservableObject
     /// alerts detected in the current article.
     /// </summary>
     public ArticleAlertsViewModel ArticleAlerts { get; } = new();
+
+    /// <summary>
+    /// Gets the view model responsible for presenting and managing
+    /// wikilinks in the current article.
+    /// </summary>
+    public WikilinkManagementViewModel WikilinkManagement { get; } = new();
 
     /// <summary>
     /// Gets the number of successfully saved edits in this session.
@@ -1396,9 +1403,14 @@ public partial class WorkspaceViewModel : ObservableObject
 
             InvalidateWikilinkAnalysis();
 
-            Options.UpdateArticleStatistics(
+            ArticleStatistics statistics =
                 ArticleStatisticsCalculator.Calculate(
-                    document.CurrentText));
+                    document.CurrentText);
+
+            Options.UpdateArticleStatistics(statistics);
+
+            WikilinkManagement.UpdateDuplicateWikilinks(
+                statistics.DuplicateWikilinks);
         };
 
         Diff.GoToLineRequested = GoToDiffLineAsync;
@@ -2959,6 +2971,8 @@ public partial class WorkspaceViewModel : ObservableObject
 
         Options.ResetArticleStatistics();
 
+        WikilinkManagement.Clear();
+
         CurrentAlertResult = null;
         _alertEvaluatedText = null;
 
@@ -3035,6 +3049,8 @@ public partial class WorkspaceViewModel : ObservableObject
         Editor.CalculatedEditSummary = string.Empty;
 
         Options.ResetArticleStatistics();
+
+        WikilinkManagement.Clear();
 
         CurrentAlertResult = null;
         _alertEvaluatedText = null;
@@ -3915,12 +3931,14 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Discards wikilink analysis associated with
+    /// Discards wikilink results associated with
     /// the previously loaded article.
     /// </summary>
     partial void OnCurrentArticleChanged(Article? value)
     {
         InvalidateWikilinkAnalysis();
+
+        WikilinkManagement.Clear();
 
         _ = RefreshRedlinkDecorationsAsync();
     }
