@@ -1,6 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using NUnit.Framework;
+﻿using NUnit.Framework;
+using System.Linq;
 using Twain.UI.Wikilinks;
 
 namespace Twain.Tests.Wikilinks;
@@ -39,7 +38,7 @@ public sealed class WikilinkManagementViewModelTests
         viewModel.UpdateDuplicateWikilinks(duplicates);
 
         Assert.That(
-            viewModel.DuplicateWikilinks,
+            viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
             Is.EqualTo(duplicates));
     }
 
@@ -91,7 +90,7 @@ public sealed class WikilinkManagementViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                viewModel.DuplicateWikilinks,
+                viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
                 Is.EqualTo(new[] { "Replacement article (4)" }));
 
             Assert.That(
@@ -136,7 +135,7 @@ public sealed class WikilinkManagementViewModelTests
         viewModel.UpdateDuplicateWikilinks(duplicates);
 
         Assert.That(
-            viewModel.DuplicateWikilinks,
+            viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
             Is.EqualTo(duplicates));
     }
 
@@ -243,7 +242,7 @@ public sealed class WikilinkManagementViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                viewModel.DuplicateWikilinks,
+                viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
                 Is.EqualTo(new[] { "Example (2)" }));
 
             Assert.That(
@@ -253,6 +252,68 @@ public sealed class WikilinkManagementViewModelTests
             Assert.That(
                 viewModel.HasDuplicateWikilinks,
                 Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateDuplicateWikilinks_CreatesStructuredItems()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(["Example article (5)"]);
+
+        DuplicateWikilinkItem item =
+            viewModel.DuplicateWikilinks.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.TargetTitle, Is.EqualTo("Example article"));
+            Assert.That(item.OccurrenceCount, Is.EqualTo(5));
+            Assert.That(item.RedundantOccurrenceCount, Is.EqualTo(4));
+            Assert.That(item.DisplayText, Is.EqualTo("Example article (5)"));
+        });
+    }
+
+    [Test]
+    public void UpdateDuplicateWikilinks_PreservesParenthesesInTitle()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(["Mercury (planet) (3)"]);
+
+        DuplicateWikilinkItem item =
+            viewModel.DuplicateWikilinks.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.TargetTitle, Is.EqualTo("Mercury (planet)"));
+            Assert.That(item.OccurrenceCount, Is.EqualTo(3));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase("Example")]
+    [TestCase("Example (invalid)")]
+    [TestCase("Example (1)")]
+    [TestCase("Example (0)")]
+    public void UpdateDuplicateWikilinks_IgnoresMalformedEntries(
+        string entry)
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            entry,
+        "Valid article (3)"
+        ]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.DuplicateWikilinkCount, Is.EqualTo(1));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks.Single().TargetTitle,
+                Is.EqualTo("Valid article"));
         });
     }
 }
