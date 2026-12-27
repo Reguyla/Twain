@@ -1281,7 +1281,9 @@ public class WikiSearchListProvider : ApiListProviderBase, ISpecialPageProvider
         Limit = 1000;
     }
 
-    protected string SearchType = "text", SearchPrefix = string.Empty;
+    protected string SearchType = "text";
+    protected string SearchPrefix = string.Empty;
+    protected bool SearchAllNamespaces;
 
     #region Tags: <search>/<p>
     static readonly List<string> pe = new(["p"]);
@@ -1302,31 +1304,41 @@ public class WikiSearchListProvider : ApiListProviderBase, ISpecialPageProvider
         return MakeList(0, searchCriteria);
     }
 
-    public List<Article> MakeList(int @namespace, params string[] searchCriteria)
+    /// <summary>
+    /// Builds the API query for the specified search criteria
+    /// and namespace selection.
+    /// </summary>
+    protected string BuildSearchQuery(
+        string searchText,
+        int @namespace)
+    {
+        string namespaceFilter = SearchAllNamespaces
+            ? "*"
+            : @namespace.ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        return "list=search" +
+               "&srwhat=" + SearchType +
+               "&srnamespace=" + namespaceFilter +
+               "&srsearch=" +
+               WebUtility.UrlEncode(SearchPrefix + searchText) +
+               "&srlimit=max";
+    }
+
+    /// <inheritdoc />
+    public List<Article> MakeList(
+        int @namespace,
+        params string[] searchCriteria)
     {
         List<Article> list = new();
 
         foreach (string page in searchCriteria)
         {
-            string url;
-            if (SearchPrefix.Equals("all:"))
-            {
-                url = string.Format("list=search&srwhat={0}&srnamespace=*&srsearch={1}&srlimit=max",
-                    SearchType,
-                    WebUtility.UrlEncode(page)
-                );
-            }
-            else
-            {
-                url = string.Format("list=search&srwhat={0}&srnamespace={1}&srsearch={2}{3}&srlimit=max",
-                    SearchType,
-                    @namespace.ToString(),
-                    SearchPrefix,
-                    WebUtility.UrlEncode(page)
-                    );
-            }
+            string url = BuildSearchQuery(page, @namespace);
+
             list.AddRange(ApiMakeList(url, list.Count));
         }
+
         return list;
     }
 
@@ -1364,7 +1376,7 @@ public class WikiSearchAllNSListProvider : WikiSearchListProvider
     public WikiSearchAllNSListProvider(Session session)
         : base(session)
     {
-        SearchPrefix = "all:";
+        SearchAllNamespaces = true;
     }
 
     public override string DisplayText
@@ -1402,7 +1414,7 @@ public class WikiTitleSearchAllNSListProvider : WikiTitleSearchListProvider
     public WikiTitleSearchAllNSListProvider(Session session)
         : base(session)
     {
-        SearchPrefix = "all:" + SearchPrefix;
+        SearchAllNamespaces = true;
     }
 
     public override string DisplayText
