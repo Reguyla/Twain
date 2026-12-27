@@ -309,4 +309,38 @@ public class ListProviderRegistryTests
             Is.EqualTo(provider.ContributionCount));
     }
 
+
+    [TestCase(typeof(WikiSearchListProvider))]
+    [TestCase(typeof(WikiSearchAllNSListProvider))]
+    [TestCase(typeof(WikiTitleSearchListProvider))]
+    [TestCase(typeof(WikiTitleSearchAllNSListProvider))]
+    public void WikiSearchProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [TestCase(typeof(WikiSearchListProvider))]
+    [TestCase(typeof(WikiSearchAllNSListProvider))]
+    [TestCase(typeof(WikiTitleSearchListProvider))]
+    [TestCase(typeof(WikiTitleSearchAllNSListProvider))]
+    public void WikiSearchProvider_PreservesDefaultLimit(
+        Type providerType)
+    {
+        var provider = (ApiListProviderBase)
+            Activator.CreateInstance(
+                providerType,
+                new Session())!;
+
+        Assert.That(provider.Limit, Is.EqualTo(1000));
+    }
+
 }

@@ -1218,6 +1218,16 @@ public class ImageFileLinksListProvider : ApiListProviderBase
 /// <remarks>Slow query!!</remarks>
 public class WikiSearchListProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that searches wiki page content.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WikiSearchListProvider(Session session)
+        : base(session)
+    {
+        Limit = 1000;
+    }
+
     protected string SearchType = "text", SearchPrefix = string.Empty;
 
     #region Tags: <search>/<p>
@@ -1299,7 +1309,12 @@ public class WikiSearchListProvider : ApiListProviderBase, ISpecialPageProvider
 /// </summary>
 public class WikiSearchAllNSListProvider : WikiSearchListProvider
 {
-    public WikiSearchAllNSListProvider()
+    /// <summary>
+    /// Initializes a search provider that searches all namespaces.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WikiSearchAllNSListProvider(Session session)
+        : base(session)
     {
         SearchPrefix = "all:";
     }
@@ -1313,9 +1328,13 @@ public class WikiSearchAllNSListProvider : WikiSearchListProvider
 /// </summary>
 public class WikiTitleSearchListProvider : WikiSearchListProvider
 {
-    public WikiTitleSearchListProvider()
+    /// <summary>
+    /// Initializes a provider that searches wiki page titles.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WikiTitleSearchListProvider(Session session)
+        : base(session)
     {
-        // SearchType = "title";
         SearchPrefix = "intitle:";
     }
 
@@ -1328,7 +1347,12 @@ public class WikiTitleSearchListProvider : WikiSearchListProvider
 /// </summary>
 public class WikiTitleSearchAllNSListProvider : WikiTitleSearchListProvider
 {
-    public WikiTitleSearchAllNSListProvider()
+    /// <summary>
+    /// Initializes a title search provider that searches all namespaces.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WikiTitleSearchAllNSListProvider(Session session)
+        : base(session)
     {
         SearchPrefix = "all:" + SearchPrefix;
     }
