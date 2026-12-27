@@ -877,43 +877,95 @@ public static class Tools
     }
 
     /// <summary>
-    /// Returns a sorted list of duplicate wikilinks in the input text (links converted to first letter upper) in format: name (count)
+    /// Returns structured results for wikilink targets
+    /// referenced more than once within the supplied text.
     /// </summary>
-    public static List<string> DuplicateWikiLinks(string text)
+    /// <remarks>
+    /// Preserves the existing duplicate detection rules,
+    /// including project-specific capitalization and
+    /// exclusion of wikilinked dates and protected content.
+    /// </remarks>
+    /// <param name="text">
+    /// The article text to analyze.
+    /// </param>
+    /// <returns>
+    /// A read-only collection of duplicate wikilink results.
+    /// </returns>
+    public static IReadOnlyList<DuplicateWikilinkResult>
+        GetDuplicateWikilinks(string text)
     {
-        List<string> allWikiLinks = Parsers.GetAllWikiLinks(text);
+        List<string> allWikiLinks =
+            Parsers.GetAllWikiLinks(text).ToList();
 
-        // If any links in commented out text etc. need to ignore these
-        // For performance, extract all unformatted text, then extract links from these and remove from list of all links
-        List<string> allUnformattedText = (from Match m in WikiRegexes.UnformattedText.Matches(text)
-                                           select m.Value).ToList();
+        // Exclude links within comments and other
+        // unformatted content.
+        List<string> allUnformattedText =
+            (from Match match in
+                 WikiRegexes.UnformattedText.Matches(text)
+             select match.Value).ToList();
 
         List<string> linksInUnformattedText =
-            (from Match m in WikiRegexes.SimpleWikiLink.Matches(string.Join(" ", allUnformattedText.ToArray()))
-             select m.Value).ToList();
+            (from Match match in
+                 WikiRegexes.SimpleWikiLink.Matches(
+                     string.Join(" ", allUnformattedText))
+             select match.Value).ToList();
 
-        foreach (string l in linksInUnformattedText)
-            allWikiLinks.Remove(l);
+        foreach (string link in linksInUnformattedText)
+        {
+            allWikiLinks.Remove(link);
+        }
 
-        // Make first character uppercase so that [[proton]] and [[Proton]] are marked as duplicate
-        allWikiLinks = allWikiLinks.Select(l =>
-            Tools.TurnFirstToUpper(
-                (l.Contains('|') ? l.Substring(0, l.IndexOf('|')) : l).Trim("[] ".ToCharArray()))).ToList();
+        // Normalize the target using the existing
+        // project-specific capitalization rules.
+        allWikiLinks = allWikiLinks.Select(link =>
+            TurnFirstToUpper(
+                (link.Contains('|')
+                    ? link[..link.IndexOf('|')]
+                    : link)
+                .Trim("[] ".ToCharArray())))
+            .ToList();
 
-        // Take all links found and generate dictionary of link name and count for those with more than one link
-        Dictionary<string, int> dupeLinks = allWikiLinks.GroupBy(x => x).Where(g => g.Count() > 1)
-            .ToDictionary(x => x.Key, y => y.Count());
+        // Group duplicate targets and exclude dates
+        // and targetless links.
+        List<DuplicateWikilinkResult> results =
+            allWikiLinks
+                .GroupBy(target => target)
+                .Where(group =>
+                    group.Count() > 1 &&
+                    !string.IsNullOrWhiteSpace(group.Key) &&
+                    !WikiRegexes.Dates.IsMatch(group.Key) &&
+                    !WikiRegexes.Dates2.IsMatch(group.Key))
+                .Select(group =>
+                    new DuplicateWikilinkResult(
+                        group.Key,
+                        group.Count()))
+                .OrderBy(result =>
+                    result.TargetTitle)
+                .ToList();
 
-        // create list of "Name (count)" from Dictionary
-        // don't count wikilinked dates or targetless links as duplicate links
-        List<string> dupeWikiLinks = dupeLinks
-            .Where(x => x.Key.Length > 0 && !WikiRegexes.Dates.IsMatch(x.Key) && !WikiRegexes.Dates2.IsMatch(x.Key))
-            .Select(x => x.Key + @" (" + x.Value + @")").ToList();
+        return results.AsReadOnly();
+    }
 
-        // ensure list is sorted
-        dupeWikiLinks.Sort();
+    /// <summary>
+    /// Returns a sorted list of duplicate wikilinks
+    /// in the legacy name (count) format.
+    /// </summary>
+    /// <remarks>
+    /// Retained for compatibility with existing callers.
+    /// New consumers should use
+    /// <see cref="GetDuplicateWikilinks"/>.
+    /// </remarks>
+    public static List<string> DuplicateWikiLinks(string text)
+    {
+        List<string> results =
+            GetDuplicateWikilinks(text)
+                .Select(result =>
+                    $"{result.TargetTitle} ({result.OccurrenceCount})")
+                .ToList();
 
-        return dupeWikiLinks;
+        results.Sort();
+
+        return results;
     }
 
     /// <summary>
@@ -929,19 +981,13 @@ public static class Tools
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(target))
             return locations;
 
-        // Use the existing detection logic to confirm that the
-        // requested target is actually duplicated.
-        if (!DuplicateWikiLinks(text).Any(entry =>
-        {
-            int countIndex = entry.LastIndexOf(
-                " (", StringComparison.Ordinal);
-
-            return countIndex > 0 &&
+        // Confirm that the requested target is duplicated
+        // using structured detection results.
+        if (!GetDuplicateWikilinks(text).Any(result =>
                 string.Equals(
-                    entry[..countIndex],
+                    result.TargetTitle,
                     target,
-                    StringComparison.Ordinal);
-        }))
+                    StringComparison.Ordinal)))
         {
             return locations;
         }
