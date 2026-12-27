@@ -930,58 +930,53 @@ public static class Tools
     /// Returns the original text positions and lengths of wikilinks
     /// pointing to a duplicated target.
     /// </summary>
+    /// <remarks>
+    /// Uses structured duplicate wikilink occurrences to ensure
+    /// that detection and navigation use the same extraction rules.
+    ///
+    /// Positions are zero-based UTF-16 offsets into the supplied
+    /// article text.
+    ///
+    /// The returned locations do not indicate that individual
+    /// occurrences are necessarily safe to delink.
+    /// </remarks>
+    /// <param name="text">
+    /// The original article text.
+    /// </param>
+    /// <param name="target">
+    /// The duplicate wikilink grouping target.
+    /// </param>
+    /// <returns>
+    /// A dictionary containing occurrence offsets and lengths.
+    /// </returns>
     public static Dictionary<int, int> GetDuplicateWikiLinkLocations(
         string text,
         string target)
     {
         Dictionary<int, int> locations = new();
 
-        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(target))
-            return locations;
-
-        // Confirm that the requested target is duplicated
-        // using structured detection results.
-        if (!GetDuplicateWikilinks(text).Any(result =>
-                string.Equals(
-                    result.TargetTitle,
-                    target,
-                    StringComparison.Ordinal)))
+        if (string.IsNullOrEmpty(text) ||
+            string.IsNullOrEmpty(target))
         {
             return locations;
         }
 
-        // Identify regions that must not contribute to link detection.
-        List<Match> excludedRegions = WikiRegexes.UnformattedText
-            .Matches(text)
-            .Cast<Match>()
-            .ToList();
+        DuplicateWikilinkResult? result =
+            GetDuplicateWikilinks(text)
+                .FirstOrDefault(item =>
+                    string.Equals(
+                        item.TargetTitle,
+                        target,
+                        StringComparison.Ordinal));
 
-        foreach (Match match in WikiRegexes.SimpleWikiLink.Matches(text))
+        if (result is null)
+            return locations;
+
+        foreach (WikilinkOccurrence occurrence in result.Occurrences)
         {
-            // Ignore links inside comments and other unformatted regions.
-            if (excludedRegions.Any(region =>
-                    match.Index >= region.Index &&
-                    match.Index < region.Index + region.Length))
-                continue;
-
-            string linkTarget = match.Value;
-
-            // Remove brackets and any piped display text.
-            int pipeIndex = linkTarget.IndexOf('|');
-
-            if (pipeIndex >= 0)
-                linkTarget = linkTarget.Substring(0, pipeIndex);
-
-            linkTarget = TurnFirstToUpper(
-                linkTarget.Trim("[] ".ToCharArray()));
-
-            if (!string.Equals(
-                    linkTarget,
-                    target,
-                    StringComparison.Ordinal))
-                continue;
-
-            locations.Add(match.Index, match.Length);
+            locations.Add(
+                occurrence.StartIndex,
+                occurrence.Length);
         }
 
         return locations;

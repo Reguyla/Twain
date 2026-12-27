@@ -17,6 +17,8 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+using Twain.Core.Parse.Wikilinks;
+
 namespace Twain.Core.Parse;
 
 /// <summary>
@@ -483,13 +485,148 @@ public partial class Parsers
     }
 
     /// <summary>
-    /// Removes wikilink markup from a single selected wikilink,
-    /// preserving its displayed text.
+    /// Applies a previously validated wikilink delinking
+    /// operation while preserving its display text.
     /// </summary>
-    /// <param name="articleText">The complete article text.</param>
-    /// <param name="offset">Starting position of the selected wikilink.</param>
-    /// <param name="length">Length of the selected wikilink.</param>
-    /// <returns>The article text with the selected link delinked.</returns>
+    /// <remarks>
+    /// The occurrence must be validated before calling
+    /// this method.
+    /// </remarks>
+    private static string ApplyWikilinkDelink(
+        string articleText,
+        WikilinkOccurrence occurrence)
+    {
+        int offset = occurrence.StartIndex;
+        int length = occurrence.Length;
+
+        if (offset < 0 ||
+            length < 4 ||
+            offset > articleText.Length - length)
+        {
+            return articleText;
+        }
+
+        // Confirm that the original occurrence still
+        // matches the supplied article text.
+        if (!string.Equals(
+                articleText.Substring(offset, length),
+                occurrence.OriginalText,
+                StringComparison.Ordinal))
+        {
+            return articleText;
+        }
+
+        string content = occurrence.OriginalText[2..^2];
+
+        int pipeIndex = content.IndexOf('|');
+
+        string replacement = pipeIndex >= 0
+            ? content[(pipeIndex + 1)..]
+            : content;
+
+        if (string.IsNullOrWhiteSpace(replacement))
+            return articleText;
+
+        return articleText
+            .Remove(offset, length)
+            .Insert(offset, replacement);
+    }
+
+    /// <summary>
+    /// Determines whether a structured wikilink occurrence
+    /// can be conservatively delinked without modifying
+    /// complex or unsupported markup.
+    /// </summary>
+    /// <param name="occurrence">
+    /// The structured wikilink occurrence.
+    /// </param>
+    /// <returns>
+    /// Whether the occurrence is eligible for delinking.
+    /// </returns>
+    private static bool CanSafelyDelinkWikilink(
+        WikilinkOccurrence occurrence)
+    {
+        if (occurrence.IsNested ||
+            occurrence.HasNestedLinks ||
+            occurrence.HasEmptyPipe ||
+            occurrence.HasLeadingColon ||
+            occurrence.HasSectionFragment ||
+            occurrence.IsCategoryMembership ||
+            occurrence.IsFileEmbedding ||
+            occurrence.IsInterwiki ||
+            occurrence.IsRelative ||
+            occurrence.IsSpecialPage ||
+            occurrence.IsMediaLink)
+        {
+            return false;
+        }
+
+        if (occurrence.LinkKind != WikilinkKind.Local &&
+            occurrence.LinkKind != WikilinkKind.Unknown)
+        {
+            return false;
+        }
+
+        string target = occurrence.OriginalTarget.Trim();
+
+        if (string.IsNullOrWhiteSpace(target) ||
+            target.Contains(':') ||
+            target.Contains('#') ||
+            target.StartsWith("/", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string link = occurrence.OriginalText;
+
+        if (link.Length < 4 ||
+            !link.StartsWith("[[", StringComparison.Ordinal) ||
+            !link.EndsWith("]]", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string content = link[2..^2];
+
+        // Exclude complex or ambiguous markup.
+        if (content.IndexOfAny(
+                new[] { '[', ']', '{', '}', '<', '>' }) >= 0 ||
+            content.Count(character => character == '|') > 1)
+        {
+            return false;
+        }
+
+        int pipeIndex = content.IndexOf('|');
+
+        string displayText = pipeIndex >= 0
+            ? content[(pipeIndex + 1)..]
+            : content;
+
+        return !string.IsNullOrWhiteSpace(displayText);
+    }
+
+    /// <summary>
+    /// Removes wikilink markup from a single selected
+    /// supported wikilink, preserving its displayed text.
+    /// </summary>
+    /// <remarks>
+    /// Validates the selected range against structured
+    /// wikilink extraction before modifying article text.
+    /// Unsupported or protected occurrences remain unchanged.
+    /// </remarks>
+    /// <param name="articleText">
+    /// The complete article text.
+    /// </param>
+    /// <param name="offset">
+    /// Starting position of the selected wikilink.
+    /// </param>
+    /// <param name="length">
+    /// Length of the selected wikilink.
+    /// </param>
+    /// <returns>
+    /// The article text with the selected link delinked,
+    /// or the original text if delinking is unsupported.
+    /// </returns>
     public static string DelinkSelectedWikiLink(
         string articleText,
         int offset,
@@ -503,131 +640,131 @@ public partial class Parsers
             return articleText;
         }
 
-        string link = articleText.Substring(offset, length);
+        WikilinkExtractor extractor = new();
 
-        if (!link.StartsWith("[[", StringComparison.Ordinal) ||
-            !link.EndsWith("]]", StringComparison.Ordinal))
+        WikilinkOccurrence? occurrence =
+            extractor.Extract(articleText)
+                .FirstOrDefault(item =>
+                    item.StartIndex == offset &&
+                    item.Length == length);
+
+        if (occurrence is null ||
+            !CanSafelyDelinkWikilink(occurrence))
         {
             return articleText;
         }
 
-        string content = link.Substring(2, link.Length - 4);
-
-        int pipeIndex = content.IndexOf('|');
-
-        string replacement = pipeIndex >= 0
-            ? content[(pipeIndex + 1)..]
-            : content;
-
-        // Do not alter empty or unsupported pipe-trick links.
-        if (string.IsNullOrEmpty(replacement))
-            return articleText;
-
-        return articleText.Remove(offset, length)
-            .Insert(offset, replacement);
+        return ApplyWikilinkDelink(
+            articleText,
+            occurrence);
     }
 
     /// <summary>
-    /// Removes redundant occurrences of selected duplicate wikilinks,
-    /// preserving the first occurrence of each target.
+    /// Removes redundant eligible occurrences of selected
+    /// duplicate wikilinks.
     /// </summary>
-    /// <param name="articleText">The complete article text.</param>
-    /// <param name="targets">The duplicate wikilink targets to process.</param>
-    /// <returns>The article text with supported duplicate links delinked.</returns>
+    /// <remarks>
+    /// Preserves the first eligible occurrence of each
+    /// selected target. Nested, protected, complex and
+    /// unsupported occurrences remain unchanged.
+    ///
+    /// All replacements are derived from the original
+    /// article text and applied in reverse offset order.
+    /// </remarks>
+    /// <param name="articleText">
+    /// The complete article text.
+    /// </param>
+    /// <param name="targets">
+    /// The duplicate wikilink targets to process.
+    /// </param>
+    /// <returns>
+    /// The article text with supported duplicate links
+    /// delinked.
+    /// </returns>
     public static string DelinkDuplicateWikiLinks(
         string articleText,
         IEnumerable<string> targets)
     {
-        if (string.IsNullOrEmpty(articleText) || targets is null)
-            return articleText;
-
-        List<(int Offset, int Length)> replacements = new();
-
-        foreach (string target in targets.Distinct(StringComparer.Ordinal))
+        if (string.IsNullOrEmpty(articleText) ||
+            targets is null)
         {
-            if (string.IsNullOrWhiteSpace(target))
-                continue;
-
-            // Conservatively exclude namespace, interwiki,
-            // section and relative link targets.
-            if (target.Contains(':') ||
-                target.Contains('#') ||
-                target.StartsWith("/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var locations = Tools
-                .GetDuplicateWikiLinkLocations(articleText, target)
-                .OrderBy(location => location.Key)
-                .Skip(1);
-
-            foreach (var location in locations)
-            {
-                int offset = location.Key;
-                int length = location.Value;
-
-                if (offset < 0 ||
-                    length < 4 ||
-                    offset > articleText.Length - length)
-                {
-                    continue;
-                }
-
-                string link = articleText.Substring(offset, length);
-
-                if (!link.StartsWith("[[", StringComparison.Ordinal) ||
-                    !link.EndsWith("]]", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                string content = link[2..^2];
-
-                // Leave complex or ambiguous markup unchanged.
-                if (content.IndexOfAny(
-                        new[] { '[', ']', '{', '}', '<', '>' }) >= 0 ||
-                    content.Count(character => character == '|') > 1)
-                {
-                    continue;
-                }
-
-                int pipeIndex = content.IndexOf('|');
-
-                string displayText = pipeIndex >= 0
-                    ? content[(pipeIndex + 1)..]
-                    : content;
-
-                if (string.IsNullOrWhiteSpace(displayText))
-                    continue;
-
-                replacements.Add((offset, length));
-            }
+            return articleText;
         }
 
-        // Validate ranges and reject overlapping replacements.
-        var orderedReplacements = replacements
-            .Distinct()
-            .OrderByDescending(replacement => replacement.Offset)
-            .ToList();
+        HashSet<string> selectedTargets =
+            new(
+                targets.Where(target =>
+                    !string.IsNullOrWhiteSpace(target)),
+                StringComparer.Ordinal);
 
+        if (selectedTargets.Count == 0)
+            return articleText;
+
+        IReadOnlyList<DuplicateWikilinkResult> results =
+            Tools.GetDuplicateWikilinks(articleText);
+
+        List<WikilinkOccurrence> replacements = new();
+
+        foreach (DuplicateWikilinkResult result in results)
+        {
+            if (!selectedTargets.Contains(result.TargetTitle))
+                continue;
+
+            // Preserve the first eligible occurrence,
+            // rather than simply the first detected occurrence.
+            IEnumerable<WikilinkOccurrence> eligibleOccurrences =
+                result.Occurrences
+                    .Where(CanSafelyDelinkWikilink)
+                    .OrderBy(occurrence => occurrence.StartIndex)
+                    .Skip(1);
+
+            replacements.AddRange(eligibleOccurrences);
+        }
+
+        if (replacements.Count == 0)
+            return articleText;
+
+        List<WikilinkOccurrence> orderedReplacements =
+            replacements
+                .OrderByDescending(
+                    occurrence => occurrence.StartIndex)
+                .ToList();
+
+        // Validate every replacement before changing text.
         int previousOffset = articleText.Length;
 
-        foreach (var replacement in orderedReplacements)
+        foreach (WikilinkOccurrence occurrence
+                 in orderedReplacements)
         {
-            if (replacement.Offset + replacement.Length > previousOffset)
+            if (occurrence.StartIndex < 0 ||
+                occurrence.Length < 4 ||
+                occurrence.StartIndex >
+                    articleText.Length - occurrence.Length ||
+                occurrence.EndIndex > previousOffset)
+            {
                 return articleText;
+            }
 
-            previousOffset = replacement.Offset;
+            if (!string.Equals(
+                    articleText.Substring(
+                        occurrence.StartIndex,
+                        occurrence.Length),
+                    occurrence.OriginalText,
+                    StringComparison.Ordinal))
+            {
+                return articleText;
+            }
+
+            previousOffset = occurrence.StartIndex;
         }
 
         // Work backwards so earlier offsets remain valid.
-        foreach (var replacement in orderedReplacements)
+        foreach (WikilinkOccurrence occurrence
+                 in orderedReplacements)
         {
-            articleText = DelinkSelectedWikiLink(
+            articleText = ApplyWikilinkDelink(
                 articleText,
-                replacement.Offset,
-                replacement.Length);
+                occurrence);
         }
 
         return articleText;

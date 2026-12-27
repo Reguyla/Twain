@@ -1286,4 +1286,138 @@ http://example.com }}");
                 new[] { "London", "London" }),
             Is.EqualTo("[[London]] and London"));
     }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_PreservesNestedOccurrences()
+    {
+        const string text =
+            "[[Example]] " +
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]]";
+
+        const string expected =
+            "[[Example]] " +
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "Example";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                text,
+                new[] { "Example" }),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_PreservesFirstEligibleOccurrence()
+    {
+        const string text =
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]] [[Example]]";
+
+        const string expected =
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]] Example";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                text,
+                new[] { "Example" }),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DelinkDuplicateWikiLinks_OnlyOneEligibleOccurrence()
+    {
+        const string text =
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]]";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                text,
+                new[] { "Example" }),
+            Is.EqualTo(text));
+    }
+
+    [TestCase("<!-- [[Example]] -->")]
+    [TestCase("<nowiki>[[Example]]</nowiki>")]
+    [TestCase("<source>[[Example]]</source>")]
+    [TestCase("<syntaxhighlight>[[Example]]</syntaxhighlight>")]
+    [TestCase("<imagemap>[[Example]]</imagemap>")]
+    public void DelinkDuplicateWikiLinks_PreservesProtectedContent(
+        string protectedContent)
+    {
+        string text =
+            "[[Example]] " +
+            protectedContent +
+            " [[Example]]";
+
+        string expected =
+            "[[Example]] " +
+            protectedContent +
+            " Example";
+
+        Assert.That(
+            Parsers.DelinkDuplicateWikiLinks(
+                text,
+                new[] { "Example" }),
+            Is.EqualTo(expected));
+    }
+
+    [TestCase("[[Example|]]")]
+    [TestCase("[[Example| ]]")]
+    [TestCase("[[Example|One|Two]]")]
+    [TestCase("[[Example|{{Example}}]]")]
+    [TestCase("[[Example|<small>Example</small>]]")]
+    [TestCase("[[Category:Example]]")]
+    [TestCase("[[File:Example.jpg]]")]
+    [TestCase("[[:Category:Example]]")]
+    [TestCase("[[Example#History]]")]
+    [TestCase("[[/Example]]")]
+    [TestCase("[[w:Example]]")]
+    public void DelinkSelectedWikiLink_UnsupportedLinkRemainsUnchanged(
+        string text)
+    {
+        Assert.That(
+            Parsers.DelinkSelectedWikiLink(
+                text,
+                0,
+                text.Length),
+            Is.EqualTo(text));
+    }
+
+    [TestCase("<!-- [[Example]] -->")]
+    [TestCase("<nowiki>[[Example]]</nowiki>")]
+    [TestCase("<source>[[Example]]</source>")]
+    [TestCase("<syntaxhighlight>[[Example]]</syntaxhighlight>")]
+    [TestCase("<imagemap>[[Example]]</imagemap>")]
+    [TestCase("[[File:Example.jpg|thumb|[[Example]]]]")]
+    public void DelinkSelectedWikiLink_ProtectedOrNestedLinkRemainsUnchanged(
+        string text)
+    {
+        int offset = text.IndexOf(
+            "[[Example]]",
+            System.StringComparison.Ordinal);
+
+        Assert.That(
+            Parsers.DelinkSelectedWikiLink(
+                text,
+                offset,
+                "[[Example]]".Length),
+            Is.EqualTo(text));
+    }
+
+    [Test]
+    public void DelinkSelectedWikiLink_RejectsCombinedLinkRange()
+    {
+        const string text =
+            "[[Example]] [[Another]]";
+
+        Assert.That(
+            Parsers.DelinkSelectedWikiLink(
+                text,
+                0,
+                text.Length),
+            Is.EqualTo(text));
+    }
 }

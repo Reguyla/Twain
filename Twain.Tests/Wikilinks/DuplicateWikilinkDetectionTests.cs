@@ -287,4 +287,159 @@ public sealed class DuplicateWikilinkDetectionTests
             Tools.GetDuplicateWikilinks(text),
             Is.Empty);
     }
+
+    [Test]
+    public void GetDuplicateWikiLinkLocations_IncludesNestedOccurrences()
+    {
+        const string text =
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]]";
+
+        Dictionary<int, int> locations =
+            Tools.GetDuplicateWikiLinkLocations(
+                text,
+                "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(locations, Has.Count.EqualTo(2));
+
+            Assert.That(
+                locations.Keys,
+                Is.EquivalentTo(new[]
+                {
+                text.IndexOf(
+                    "[[Example]]",
+                    System.StringComparison.Ordinal),
+
+                text.LastIndexOf(
+                    "[[Example]]",
+                    System.StringComparison.Ordinal)
+                }));
+
+            Assert.That(
+                locations.Values,
+                Is.All.EqualTo("[[Example]]".Length));
+        });
+    }
+
+    [TestCase("<!-- [[Example]] -->")]
+    [TestCase("<nowiki>[[Example]]</nowiki>")]
+    [TestCase("<source>[[Example]]</source>")]
+    [TestCase("<syntaxhighlight>[[Example]]</syntaxhighlight>")]
+    [TestCase("<imagemap>[[Example]]</imagemap>")]
+    public void GetDuplicateWikiLinkLocations_ExcludesProtectedContent(
+        string protectedContent)
+    {
+        string text =
+            "[[Example]] " +
+            protectedContent +
+            " [[Example]]";
+
+        Dictionary<int, int> locations =
+            Tools.GetDuplicateWikiLinkLocations(
+                text,
+                "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(locations, Has.Count.EqualTo(2));
+
+            Assert.That(
+                locations.Keys,
+                Is.EquivalentTo(new[]
+                {
+                0,
+                text.LastIndexOf(
+                    "[[Example]]",
+                    System.StringComparison.Ordinal)
+                }));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase("Article without wikilinks.")]
+    [TestCase("[[Example]]")]
+    [TestCase("[[Another]] [[Another]]")]
+    public void GetDuplicateWikiLinkLocations_NoMatchingDuplicate_ReturnsEmpty(
+        string text)
+    {
+        Assert.That(
+            Tools.GetDuplicateWikiLinkLocations(
+                text,
+                "Example"),
+            Is.Empty);
+    }
+
+    [TestCase("")]
+    [TestCase(null)]
+    public void GetDuplicateWikiLinkLocations_InvalidTarget_ReturnsEmpty(
+        string? target)
+    {
+        Assert.That(
+            Tools.GetDuplicateWikiLinkLocations(
+                "[[Example]] [[Example]]",
+                target!),
+            Is.Empty);
+    }
+
+    [Test]
+    public void GetDuplicateWikiLinkLocations_PreservesUtf16Offsets()
+    {
+        const string text =
+            "😀 [[Example]] and 😀 [[Example|Display]]";
+
+        Dictionary<int, int> locations =
+            Tools.GetDuplicateWikiLinkLocations(
+                text,
+                "Example");
+
+        Assert.That(locations, Has.Count.EqualTo(2));
+
+        string[] extractedLinks =
+            locations
+                .OrderBy(location => location.Key)
+                .Select(location =>
+                    text.Substring(
+                        location.Key,
+                        location.Value))
+                .ToArray();
+
+        Assert.That(
+            extractedLinks,
+            Is.EqualTo(new[]
+            {
+            "[[Example]]",
+            "[[Example|Display]]"
+            }));
+    }
+
+    [Test]
+    public void GetDuplicateWikiLinkLocations_PreservesSectionGrouping()
+    {
+        const string text =
+            "[[Example#History]] " +
+            "[[Example#Geography]] " +
+            "[[Example#History|History]]";
+
+        Dictionary<int, int> locations =
+            Tools.GetDuplicateWikiLinkLocations(
+                text,
+                "Example#History");
+
+        Assert.That(locations, Has.Count.EqualTo(2));
+
+        Assert.That(
+            locations
+                .OrderBy(location => location.Key)
+                .Select(location =>
+                    text.Substring(
+                        location.Key,
+                        location.Value)),
+            Is.EqualTo(new[]
+            {
+            "[[Example#History]]",
+            "[[Example#History|History]]"
+            }));
+    }
 }
