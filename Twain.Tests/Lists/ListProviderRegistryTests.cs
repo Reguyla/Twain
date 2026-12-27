@@ -512,4 +512,81 @@ public class ListProviderRegistryTests
         Assert.That(method, Is.Null);
     }
 
+    /// <summary>
+    /// Retrieves all concrete API list provider types defined
+    /// in Twain.Core.
+    /// </summary>
+    private static IEnumerable<Type> GetApiProviderTypes()
+    {
+        return typeof(ApiListProviderBase)
+            .Assembly
+            .GetTypes()
+            .Where(type =>
+                type.IsClass &&
+                !type.IsAbstract &&
+                (typeof(ApiListProviderBase).IsAssignableFrom(type) ||
+                 typeof(ApiJsonListProviderBase).IsAssignableFrom(type)));
+    }
+
+    [TestCaseSource(nameof(GetApiProviderTypes))]
+    public void ApiProvider_AllPublicConstructorsRequireSession(
+    Type providerType)
+    {
+        var constructors = providerType.GetConstructors();
+
+        Assert.That(
+            constructors,
+            Is.Not.Empty,
+            $"{providerType.Name} has no public constructors.");
+
+        foreach (var constructor in constructors)
+        {
+            var parameters = constructor.GetParameters();
+
+            Assert.That(
+                parameters.Any(parameter =>
+                    parameter.ParameterType == typeof(Session) &&
+                    !parameter.IsOptional),
+                Is.True,
+                $"{providerType.Name} exposes a constructor " +
+                "that does not require a session.");
+        }
+    }
+
+    [TestCaseSource(nameof(GetApiProviderTypes))]
+    public void ApiProvider_RejectsNullSession(
+    Type providerType)
+    {
+        var constructor = providerType.GetConstructor(
+            new[] { typeof(Session) });
+
+        Assert.That(
+            constructor,
+            Is.Not.Null,
+            $"{providerType.Name} does not expose " +
+            "a session-based constructor.");
+
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => constructor!.Invoke(new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [TestCaseSource(nameof(GetApiProviderTypes))]
+    public void ApiProvider_AcceptsValidSession(
+    Type providerType)
+    {
+        var session = new Session();
+
+        var provider = Activator.CreateInstance(
+            providerType,
+            session);
+
+        Assert.That(
+            provider,
+            Is.InstanceOf<IListProvider>());
+    }
 }
