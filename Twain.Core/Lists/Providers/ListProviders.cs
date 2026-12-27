@@ -1416,7 +1416,13 @@ public class MyWatchlistListProvider : ApiListProviderBase
 public class RandomPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
     protected string Extra;
-    public RandomPagesSpecialPageProvider()
+
+    /// <summary>
+    /// Initializes a provider that retrieves random wiki pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public RandomPagesSpecialPageProvider(Session session)
+        : base(session)
     {
         Limit = 100;
     }
@@ -1478,7 +1484,12 @@ public class RandomPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageP
 /// </summary>
 public class RandomRedirectsSpecialPageProvider : RandomPagesSpecialPageProvider
 {
-    public RandomRedirectsSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves random redirects.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public RandomRedirectsSpecialPageProvider(Session session)
+        : base(session)
     {
         Extra = "&rnredirect";
     }
@@ -1801,6 +1812,15 @@ public class PrefixIndexSpecialPageProvider : AllPagesSpecialPageProvider
 /// </summary>
 public class RecentChangesSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves recent wiki changes.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public RecentChangesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <recentchanges>/<rc>
     static readonly List<string> pe = new(["rc"]);
     protected override ICollection<string> PageElements
@@ -1860,7 +1880,12 @@ public class RecentChangesSpecialPageProvider : ApiListProviderBase, ISpecialPag
 /// </summary>
 public class AllUsersSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
-    public AllUsersSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves registered wiki users.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllUsersSpecialPageProvider(Session session)
+        : base(session)
     {
         WantedAttribute = "name";
     }
@@ -1925,7 +1950,12 @@ public class AllUsersSpecialPageProvider : ApiListProviderBase, ISpecialPageProv
 /// </remarks>
 public class NewPagesListProvider : ApiListProviderBase, ISpecialPageProvider
 {
-    public NewPagesListProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves recently created pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public NewPagesListProvider(Session session)
+        : base(session)
     {
         Limit = 500;
     }
@@ -1988,6 +2018,16 @@ public class NewPagesListProvider : ApiListProviderBase, ISpecialPageProvider
 /// </summary>
 public class LinkSearchSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// containing specified external links.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public LinkSearchSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <exturlusage>/<eu>
     static readonly List<string> pe = new(["eu"]);
     protected override ICollection<string> PageElements
@@ -2117,7 +2157,12 @@ public class GalleryNewFilesSpecialPageProvider : ApiListProviderBase, ISpecialP
     }
     #endregion
 
-    public GalleryNewFilesSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves recently uploaded files.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public GalleryNewFilesSpecialPageProvider(Session session)
+        : base(session)
     {
         Limit = 1000; // slow query
     }

@@ -19,23 +19,15 @@ public sealed class SpecialPageListService
         _providers.Add(new AllCategoriesSpecialPageProvider(session));
         _providers.Add(new AllFilesSpecialPageProvider(session));
         _providers.Add(new AllRedirectsSpecialPageProvider(session));
-        _providers.Add(new RecentChangesSpecialPageProvider());
-        _providers.Add(new LinkSearchSpecialPageProvider());
-        _providers.Add(new RandomRedirectsSpecialPageProvider());
+        _providers.Add(new RecentChangesSpecialPageProvider(session));
+        _providers.Add(new LinkSearchSpecialPageProvider(session));
+        _providers.Add(new RandomRedirectsSpecialPageProvider(session));
         _providers.Add(new PagesWithoutLanguageLinksSpecialPageProvider(session));
         _providers.Add(new PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider(session));
         _providers.Add(new ProtectedPagesSpecialPageProvider(session));
-        _providers.Add(new GalleryNewFilesSpecialPageProvider());
+        _providers.Add(new GalleryNewFilesSpecialPageProvider(session));
         _providers.Add(new DisambiguationPagesSpecialPageProvider(session));
-        _providers.Add(new AllUsersSpecialPageProvider());
-
-        foreach (ISpecialPageProvider provider in _providers)
-        {
-            if (provider is ApiListProviderBase apiProvider)
-            {
-                apiProvider.SetSession(session);
-            }
-        }
+        _providers.Add(new AllUsersSpecialPageProvider(session));
     }
 
     /// <summary>

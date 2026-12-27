@@ -385,4 +385,44 @@ public class ListProviderRegistryTests
         });
     }
 
+
+    [TestCase(typeof(RandomPagesSpecialPageProvider))]
+    [TestCase(typeof(RandomRedirectsSpecialPageProvider))]
+    [TestCase(typeof(RecentChangesSpecialPageProvider))]
+    [TestCase(typeof(NewPagesListProvider))]
+    [TestCase(typeof(AllUsersSpecialPageProvider))]
+    [TestCase(typeof(LinkSearchSpecialPageProvider))]
+    [TestCase(typeof(GalleryNewFilesSpecialPageProvider))]
+    public void SpecialPageProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [TestCase(typeof(RandomPagesSpecialPageProvider), 100)]
+    [TestCase(typeof(RandomRedirectsSpecialPageProvider), 100)]
+    [TestCase(typeof(NewPagesListProvider), 500)]
+    [TestCase(typeof(GalleryNewFilesSpecialPageProvider), 1000)]
+    public void SpecialPageProvider_PreservesDefaultLimit(
+        Type providerType,
+        int expectedLimit)
+    {
+        var provider = (ApiListProviderBase)
+            Activator.CreateInstance(
+                providerType,
+                new Session())!;
+
+        Assert.That(
+            provider.Limit,
+            Is.EqualTo(expectedLimit));
+    }
+
 }
