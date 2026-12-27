@@ -1071,7 +1071,7 @@ public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvide
     /// <param name="namespace">The contribution namespace filter.</param>
     /// <param name="searchCriteria">The usernames to query.</param>
     /// <returns>Articles edited by the specified users.</returns>
-    public List<Article> MakeList(
+    public virtual List<Article> MakeList(
         string @namespace,
         string[] searchCriteria)
     {
@@ -1184,14 +1184,15 @@ public class UserContribUserDefinedNumberListProvider
 
     /// <inheritdoc />
     public override List<Article> MakeList(
-        params string[] searchCriteria)
+        string @namespace,
+        string[] searchCriteria)
     {
         Limit = ContributionCount;
 
         uclimit = ContributionCount.ToString(
             System.Globalization.CultureInfo.InvariantCulture);
 
-        return base.MakeList(searchCriteria);
+        return base.MakeList(@namespace, searchCriteria);
     }
 
     /// <inheritdoc />
