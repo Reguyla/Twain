@@ -218,4 +218,73 @@ public sealed class DuplicateWikilinkDetectionTests
 
         Assert.That(locations, Has.Count.EqualTo(2));
     }
+
+    [Test]
+    public void GetDuplicateWikilinks_IncludesOccurrenceDetails()
+    {
+        const string text =
+            "[[Example]] and [[Example|Display]]";
+
+        DuplicateWikilinkResult result =
+            Tools.GetDuplicateWikilinks(text).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.HasOccurrenceDetails,
+                Is.True);
+
+            Assert.That(
+                result.Occurrences,
+                Has.Count.EqualTo(2));
+
+            Assert.That(
+                result.Occurrences[0].OriginalText,
+                Is.EqualTo("[[Example]]"));
+
+            Assert.That(
+                result.Occurrences[1].OriginalText,
+                Is.EqualTo("[[Example|Display]]"));
+        });
+    }
+
+    [Test]
+    public void GetDuplicateWikilinks_IncludesNestedOccurrences()
+    {
+        const string text =
+            "[[File:Example.jpg|thumb|[[Example]]]] " +
+            "[[Example]]";
+
+        DuplicateWikilinkResult result =
+            Tools.GetDuplicateWikilinks(text)
+                .Single(item => item.TargetTitle == "Example");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.OccurrenceCount,
+                Is.EqualTo(2));
+
+            Assert.That(
+                result.Occurrences[0].IsNested,
+                Is.True);
+
+            Assert.That(
+                result.Occurrences[1].IsNested,
+                Is.False);
+        });
+    }
+
+    [TestCase("<source>[[Example]]</source>")]
+    [TestCase("<syntaxhighlight>[[Example]]</syntaxhighlight>")]
+    [TestCase("<imagemap>[[Example]]</imagemap>")]
+    public void GetDuplicateWikilinks_ExcludesAdditionalProtectedContent(
+        string protectedContent)
+    {
+        string text = "[[Example]] " + protectedContent;
+
+        Assert.That(
+            Tools.GetDuplicateWikilinks(text),
+            Is.Empty);
+    }
 }

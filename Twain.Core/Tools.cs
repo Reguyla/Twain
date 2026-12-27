@@ -882,9 +882,12 @@ public static class Tools
     /// referenced more than once within the supplied text.
     /// </summary>
     /// <remarks>
-    /// Preserves the existing duplicate detection rules,
-    /// including project-specific capitalization and
-    /// exclusion of wikilinked dates and protected content.
+    /// Uses the structured wikilink analyzer to identify
+    /// duplicate targets and preserve their original
+    /// occurrence information.
+    ///
+    /// This method does not modify article text or
+    /// perform API requests.
     /// </remarks>
     /// <param name="text">
     /// The article text to analyze.
@@ -895,56 +898,10 @@ public static class Tools
     public static IReadOnlyList<DuplicateWikilinkResult>
         GetDuplicateWikilinks(string text)
     {
-        List<string> allWikiLinks =
-            Parsers.GetAllWikiLinks(text).ToList();
+        DuplicateWikilinkAnalyzer analyzer =
+            new(new WikilinkExtractor());
 
-        // Exclude links within comments and other
-        // unformatted content.
-        List<string> allUnformattedText =
-            (from Match match in
-                 WikiRegexes.UnformattedText.Matches(text)
-             select match.Value).ToList();
-
-        List<string> linksInUnformattedText =
-            (from Match match in
-                 WikiRegexes.SimpleWikiLink.Matches(
-                     string.Join(" ", allUnformattedText))
-             select match.Value).ToList();
-
-        foreach (string link in linksInUnformattedText)
-        {
-            allWikiLinks.Remove(link);
-        }
-
-        // Normalize the target using the existing
-        // project-specific capitalization rules.
-        allWikiLinks = allWikiLinks.Select(link =>
-            TurnFirstToUpper(
-                (link.Contains('|')
-                    ? link[..link.IndexOf('|')]
-                    : link)
-                .Trim("[] ".ToCharArray())))
-            .ToList();
-
-        // Group duplicate targets and exclude dates
-        // and targetless links.
-        List<DuplicateWikilinkResult> results =
-            allWikiLinks
-                .GroupBy(target => target)
-                .Where(group =>
-                    group.Count() > 1 &&
-                    !string.IsNullOrWhiteSpace(group.Key) &&
-                    !WikiRegexes.Dates.IsMatch(group.Key) &&
-                    !WikiRegexes.Dates2.IsMatch(group.Key))
-                .Select(group =>
-                    new DuplicateWikilinkResult(
-                        group.Key,
-                        group.Count()))
-                .OrderBy(result =>
-                    result.TargetTitle)
-                .ToList();
-
-        return results.AsReadOnly();
+        return analyzer.Analyze(text);
     }
 
     /// <summary>
