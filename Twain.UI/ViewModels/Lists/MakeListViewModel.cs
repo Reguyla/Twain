@@ -416,7 +416,7 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         Articles.CollectionChanged += Articles_CollectionChanged;
 
         foreach (IListProvider provider in
-                 ListProviderRegistry.Providers
+                 ListProviderRegistry.CreateProviders()
                      .OrderBy(provider => provider.DisplayText,
                          StringComparer.CurrentCultureIgnoreCase))
         {
@@ -465,12 +465,17 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnProviderAdded(IListProvider provider)
+    /// <summary>
+    /// Creates and configures an independent provider instance
+    /// when a new provider factory is registered.
+    /// </summary>
+    private void OnProviderAdded(Func<IListProvider> factory)
     {
+        IListProvider provider = factory();
+
         ConfigureProvider(provider);
 
-        if (!Providers.Contains(provider))
-            Providers.Add(provider);
+        Providers.Add(provider);
 
         OnPropertyChanged(nameof(AddFromSelectedProviders));
     }
