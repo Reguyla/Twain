@@ -12,18 +12,19 @@ public sealed class SpecialPageListService
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        _providers.Add(new PrefixIndexSpecialPageProvider());
-        _providers.Add(new AllPagesSpecialPageProvider());
-        _providers.Add(new AllPagesNoRedirectsSpecialPageProvider());
-        _providers.Add(new AllCategoriesSpecialPageProvider());
-        _providers.Add(new AllFilesSpecialPageProvider());
-        _providers.Add(new AllRedirectsSpecialPageProvider());
+
+        _providers.Add(new PrefixIndexSpecialPageProvider(session));
+        _providers.Add(new AllPagesSpecialPageProvider(session));
+        _providers.Add(new AllPagesNoRedirectsSpecialPageProvider(session));
+        _providers.Add(new AllCategoriesSpecialPageProvider(session));
+        _providers.Add(new AllFilesSpecialPageProvider(session));
+        _providers.Add(new AllRedirectsSpecialPageProvider(session));
         _providers.Add(new RecentChangesSpecialPageProvider());
         _providers.Add(new LinkSearchSpecialPageProvider());
         _providers.Add(new RandomRedirectsSpecialPageProvider());
-        _providers.Add(new PagesWithoutLanguageLinksSpecialPageProvider());
-        _providers.Add(new PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider());
-        _providers.Add(new ProtectedPagesSpecialPageProvider());
+        _providers.Add(new PagesWithoutLanguageLinksSpecialPageProvider(session));
+        _providers.Add(new PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider(session));
+        _providers.Add(new ProtectedPagesSpecialPageProvider(session));
         _providers.Add(new GalleryNewFilesSpecialPageProvider());
         _providers.Add(new DisambiguationPagesSpecialPageProvider(session));
         _providers.Add(new AllUsersSpecialPageProvider());

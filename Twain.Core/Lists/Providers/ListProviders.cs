@@ -1492,6 +1492,16 @@ public class RandomRedirectsSpecialPageProvider : RandomPagesSpecialPageProvider
 /// </summary>
 public class AllPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// within a specified namespace.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllPagesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <allpages>/<p>
     static readonly List<string> pe = new(["p"]);
     protected override ICollection<string> PageElements
@@ -1555,6 +1565,15 @@ public class AllPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProv
 /// </summary>
 public class AllCategoriesSpecialPageProvider : AllPagesSpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves categories.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllCategoriesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return MakeList(Namespace.Category, searchCriteria);
@@ -1575,6 +1594,15 @@ public class AllCategoriesSpecialPageProvider : AllPagesSpecialPageProvider
 /// </summary>
 public class AllFilesSpecialPageProvider : AllPagesSpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves files.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllFilesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return MakeList(Namespace.File, searchCriteria);
@@ -1595,7 +1623,12 @@ public class AllFilesSpecialPageProvider : AllPagesSpecialPageProvider
 /// </summary>
 public class AllRedirectsSpecialPageProvider : AllPagesSpecialPageProvider
 {
-    public AllRedirectsSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves redirect pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllRedirectsSpecialPageProvider(Session session)
+        : base(session)
     {
         Extra = "&apfilterredir=redirects";
     }
@@ -1612,7 +1645,13 @@ public class AllRedirectsSpecialPageProvider : AllPagesSpecialPageProvider
 /// </summary>
 public class AllPagesNoRedirectsSpecialPageProvider : AllPagesSpecialPageProvider
 {
-    public AllPagesNoRedirectsSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves pages,
+    /// excluding redirects.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public AllPagesNoRedirectsSpecialPageProvider(Session session)
+        : base(session)
     {
         Extra = "&apfilterredir=nonredirects";
     }
@@ -1635,6 +1674,16 @@ public class AllPagesNoRedirectsSpecialPageProvider : AllPagesSpecialPageProvide
 public class ProtectedPagesSpecialPageProvider
     : AllPagesSpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// matching configured protection criteria.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public ProtectedPagesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     /// <summary>
     /// Gets or sets the protection types used to filter pages.
     /// Multiple types may be separated by a pipe character.
@@ -1686,7 +1735,13 @@ public class ProtectedPagesSpecialPageProvider
 /// </summary>
 public class PagesWithoutLanguageLinksSpecialPageProvider : AllPagesSpecialPageProvider
 {
-    public PagesWithoutLanguageLinksSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// without language links.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public PagesWithoutLanguageLinksSpecialPageProvider(Session session)
+        : base(session)
     {
         Extra = "&apfilterlanglinks=withoutlanglinks";
     }
@@ -1703,7 +1758,13 @@ public class PagesWithoutLanguageLinksSpecialPageProvider : AllPagesSpecialPageP
 /// </summary>
 public class PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider : PagesWithoutLanguageLinksSpecialPageProvider
 {
-    public PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// without language links, excluding redirects.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider(Session session)
+        : base(session)
     {
         Extra += "&apfilterredir=nonredirects";
     }
@@ -1717,7 +1778,13 @@ public class PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider : PagesWith
 /// </summary>
 public class PrefixIndexSpecialPageProvider : AllPagesSpecialPageProvider
 {
-    public PrefixIndexSpecialPageProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// matching a specified title prefix.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public PrefixIndexSpecialPageProvider(Session session)
+        : base(session)
     {
         From = "apprefix";
     }

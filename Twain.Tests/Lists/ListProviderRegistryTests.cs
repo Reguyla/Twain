@@ -343,4 +343,46 @@ public class ListProviderRegistryTests
         Assert.That(provider.Limit, Is.EqualTo(1000));
     }
 
+
+    [TestCase(typeof(AllPagesSpecialPageProvider))]
+    [TestCase(typeof(AllCategoriesSpecialPageProvider))]
+    [TestCase(typeof(AllFilesSpecialPageProvider))]
+    [TestCase(typeof(AllRedirectsSpecialPageProvider))]
+    [TestCase(typeof(AllPagesNoRedirectsSpecialPageProvider))]
+    [TestCase(typeof(ProtectedPagesSpecialPageProvider))]
+    [TestCase(typeof(PagesWithoutLanguageLinksSpecialPageProvider))]
+    [TestCase(typeof(PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider))]
+    [TestCase(typeof(PrefixIndexSpecialPageProvider))]
+    public void AllPagesProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
+    public void ProtectedPagesProvider_PreservesDefaultProtectionSettings()
+    {
+        var provider =
+            new ProtectedPagesSpecialPageProvider(new Session());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                provider.ProtectionType,
+                Is.EqualTo("edit"));
+
+            Assert.That(
+                provider.ProtectionLevel,
+                Is.EqualTo("autoconfirmed"));
+        });
+    }
+
 }
