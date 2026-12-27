@@ -414,11 +414,10 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         Articles.CollectionChanged += Articles_CollectionChanged;
 
         foreach (IListProvider provider in
-            ListProviderRegistry.CreateProviders(_session)
+                 ListProviderRegistry.CreateProviders(_session)
                      .OrderBy(provider => provider.DisplayText,
                          StringComparer.CurrentCultureIgnoreCase))
         {
-            ConfigureProvider(provider);
             Providers.Add(provider);
         }
 
@@ -440,33 +439,20 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Configures XML-based API providers with the active
-    /// wiki session pending their constructor modernization.
+    /// Creates and registers a provider from a newly added factory.
     /// </summary>
-    private void ConfigureProvider(IListProvider provider)
-    {
-        if (provider is ApiListProviderBase apiProvider)
-        {
-            apiProvider.SetSession(_session);
-        }
-    }
-
-    /// <summary>
-    /// Creates and configures an independent provider instance
-    /// when a new provider factory is registered.
-    /// </summary>
+    /// <param name="factory">
+    /// The factory used to create the provider for this workspace.
+    /// </param>
     private void OnProviderAdded(
         Func<Session, IListProvider> factory)
     {
         IListProvider provider = factory(_session);
 
-        ConfigureProvider(provider);
-
         Providers.Add(provider);
 
         OnPropertyChanged(nameof(AddFromSelectedProviders));
     }
-
 
     /// <summary>
     /// Releases event subscriptions held by this view model.
@@ -930,8 +916,6 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
 
         try
         {
-            ConfigureProvider(provider);
-
             if (!await PrepareProviderAsync(provider))
                 return;
 

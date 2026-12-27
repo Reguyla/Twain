@@ -56,18 +56,7 @@ public abstract class ApiListProviderBase : IListProvider
     /// <summary>
     /// Stores the wiki session used to execute API requests.
     /// </summary>
-    private Session? _session;
-
-    /// <summary>
-    /// Initializes a legacy API list provider.
-    /// </summary>
-    /// <remarks>
-    /// Retained temporarily while API list providers are migrated
-    /// to mandatory session dependencies.
-    /// </remarks>
-    protected ApiListProviderBase()
-    {
-    }
+    private readonly Session _session;
 
     /// <summary>
     /// Initializes an API list provider with its required wiki session.
@@ -76,22 +65,6 @@ public abstract class ApiListProviderBase : IListProvider
     /// The wiki session associated with the provider.
     /// </param>
     protected ApiListProviderBase(Session session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-
-        _session = session;
-    }
-
-    /// <summary>
-    /// Sets the wiki session used for API requests.
-    /// </summary>
-    /// <param name="session">
-    /// The active wiki session associated with the list generation operation.
-    /// </param>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="session"/> is <see langword="null"/>.
-    /// </exception>
-    public void SetSession(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -119,16 +92,8 @@ public abstract class ApiListProviderBase : IListProvider
 
         List<Article> articles = new();
 
-        Session? session = _session;
-
-        if (session == null)
-        {
-            throw new InvalidOperationException(
-                "A wiki session is required to generate API lists.");
-        }
-
         ApiEdit editor =
-            session.Editor.SynchronousEditor;
+            _session.Editor.SynchronousEditor;
 
         string continuationPostfix = string.Empty;
 

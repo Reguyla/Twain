@@ -458,4 +458,58 @@ public class ListProviderRegistryTests
     }
 
 
+    [TestCase(typeof(ApiListProviderBase))]
+    [TestCase(typeof(ApiJsonListProviderBase))]
+    public void ApiProviderBase_RequiresSessionConstructor(
+        Type providerType)
+    {
+        var constructors = providerType.GetConstructors(
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic);
+
+        Assert.That(constructors, Has.Length.EqualTo(1));
+
+        var parameters = constructors[0].GetParameters();
+
+        Assert.That(parameters, Has.Length.EqualTo(1));
+
+        Assert.That(
+            parameters[0].ParameterType,
+            Is.EqualTo(typeof(Session)));
+    }
+
+    [TestCase(typeof(ApiListProviderBase))]
+    [TestCase(typeof(ApiJsonListProviderBase))]
+    public void ApiProviderBase_SessionFieldIsReadOnly(
+        Type providerType)
+    {
+        var field = providerType.GetField(
+            "_session",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic);
+
+        Assert.That(field, Is.Not.Null);
+
+        Assert.That(
+            field!.FieldType,
+            Is.EqualTo(typeof(Session)));
+
+        Assert.That(field.IsInitOnly, Is.True);
+    }
+
+    [TestCase(typeof(ApiListProviderBase))]
+    [TestCase(typeof(ApiJsonListProviderBase))]
+    public void ApiProviderBase_DoesNotExposeSetSession(
+        Type providerType)
+    {
+        var method = providerType.GetMethod(
+            "SetSession",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic);
+
+        Assert.That(method, Is.Null);
+    }
+
 }

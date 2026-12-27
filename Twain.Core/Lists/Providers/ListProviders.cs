@@ -1254,11 +1254,6 @@ public class WikiSearchListProvider : ApiListProviderBase, ISpecialPageProvider
     }
     #endregion
 
-    public WikiSearchListProvider()
-    {
-        Limit = 1000; // slow query
-    }
-
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return MakeList(0, searchCriteria);
