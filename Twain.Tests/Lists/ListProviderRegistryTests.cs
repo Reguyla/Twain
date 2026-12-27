@@ -183,4 +183,42 @@ public class ListProviderRegistryTests
             () => new CategoryRecursiveUserDefinedLevelListProvider(null!));
     }
 
+
+    [TestCase(typeof(WhatLinksHereListProvider))]
+    [TestCase(typeof(WhatLinksHereAllNSListProvider))]
+    [TestCase(typeof(WhatLinksHereAndToRedirectsListProvider))]
+    [TestCase(typeof(WhatLinksHereAndToRedirectsAllNSListProvider))]
+    [TestCase(typeof(WhatLinksHereExcludingPageRedirectsListProvider))]
+    [TestCase(typeof(WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider))]
+    [TestCase(typeof(RedirectsListProvider))]
+    [TestCase(typeof(RedirectsAllNSListProvider))]
+    public void BacklinksProvider_RejectsNullSession(Type providerType)
+    {
+        var exception = Assert.Throws<System.Reflection.TargetInvocationException>(
+            () => Activator.CreateInstance(
+                providerType,
+                new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [TestCase(typeof(WhatLinksHereListProvider))]
+    [TestCase(typeof(WhatLinksHereAndToRedirectsListProvider))]
+    [TestCase(typeof(WhatLinksHereAndToRedirectsAllNSListProvider))]
+    [TestCase(typeof(WhatLinksHereExcludingPageRedirectsListProvider))]
+    [TestCase(typeof(WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider))]
+    public void BacklinksProvider_PreservesConfiguredLimit(Type providerType)
+    {
+        const int expectedLimit = 250;
+
+        var provider = (ApiListProviderBase)Activator.CreateInstance(
+            providerType,
+            new Session(),
+            expectedLimit)!;
+
+        Assert.That(provider.Limit, Is.EqualTo(expectedLimit));
+    }
+
 }

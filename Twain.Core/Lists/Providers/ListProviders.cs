@@ -273,10 +273,22 @@ public class CategoriesOnPageOnlyHiddenListProvider : CategoriesOnPageListProvid
 /// </summary>
 public class WhatLinksHereListProvider : ApiListProviderBase, ISpecialPageProvider
 {
-    public WhatLinksHereListProvider()
-    { }
+    /// <summary>
+    /// Initializes a backlinks provider with its required wiki session.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WhatLinksHereListProvider(Session session)
+        : base(session)
+    {
+    }
 
-    public WhatLinksHereListProvider(int limit)
+    /// <summary>
+    /// Initializes a backlinks provider with a specified result limit.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    /// <param name="limit">The maximum number of results.</param>
+    public WhatLinksHereListProvider(Session session, int limit)
+        : this(session)
     {
         Limit = limit;
     }
@@ -380,11 +392,21 @@ public class WhatLinksHereListProvider : ApiListProviderBase, ISpecialPageProvid
     #endregion
 }
 
+
 /// <summary>
-/// Gets a list of pages (all ns's) from which link to the Named Pages
+/// Gets a list of pages from all namespaces that link to the named pages.
 /// </summary>
 public class WhatLinksHereAllNSListProvider : WhatLinksHereListProvider
 {
+    /// <summary>
+    /// Initializes a backlinks provider covering all namespaces.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WhatLinksHereAllNSListProvider(Session session)
+        : base(session)
+    {
+    }
+
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return MakeList("", searchCriteria);
@@ -397,18 +419,32 @@ public class WhatLinksHereAllNSListProvider : WhatLinksHereListProvider
 }
 
 /// <summary>
-/// Gets a list of pages (all ns's) from which link to the Named Pages
-/// (If linking page is a redirect, get pages which link to that also)
+/// Gets a list of pages from all namespaces that link to the named pages,
+/// including pages that link through redirects.
 /// </summary>
-public class WhatLinksHereAndToRedirectsAllNSListProvider : WhatLinksHereAllNSListProvider
+public class WhatLinksHereAndToRedirectsAllNSListProvider
+    : WhatLinksHereAllNSListProvider
 {
-    public WhatLinksHereAndToRedirectsAllNSListProvider(int limit)
-        : this()
+    /// <summary>
+    /// Initializes an all-namespace backlinks provider including redirects,
+    /// with a specified result limit.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    /// <param name="limit">The maximum number of results.</param>
+    public WhatLinksHereAndToRedirectsAllNSListProvider(
+        Session session,
+        int limit)
+        : this(session)
     {
         Limit = limit;
     }
 
-    public WhatLinksHereAndToRedirectsAllNSListProvider()
+    /// <summary>
+    /// Initializes an all-namespace backlinks provider including redirects.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WhatLinksHereAndToRedirectsAllNSListProvider(Session session)
+        : base(session)
     {
         IncludeWhatLinksToRedirects = true;
     }
@@ -417,19 +453,30 @@ public class WhatLinksHereAndToRedirectsAllNSListProvider : WhatLinksHereAllNSLi
     { get { return base.DisplayText + " (and to redirects)"; } }
 }
 
+
 /// <summary>
 /// Gets a list of pages which link to the Named Pages
 /// (If linking page is a redirect, get pages which link to that also)
 /// </summary>
 public class WhatLinksHereAndToRedirectsListProvider : WhatLinksHereListProvider
 {
-    public WhatLinksHereAndToRedirectsListProvider(int limit)
-        : this()
+    /// <summary>
+    /// Initializes a backlinks provider including redirects,
+    /// with a specified result limit.
+    /// </summary>
+    public WhatLinksHereAndToRedirectsListProvider(
+        Session session,
+        int limit)
+        : this(session)
     {
         Limit = limit;
     }
 
-    public WhatLinksHereAndToRedirectsListProvider()
+    /// <summary>
+    /// Initializes a backlinks provider including redirects.
+    /// </summary>
+    public WhatLinksHereAndToRedirectsListProvider(Session session)
+        : base(session)
     {
         IncludeWhatLinksToRedirects = true;
     }
@@ -444,13 +491,23 @@ public class WhatLinksHereAndToRedirectsListProvider : WhatLinksHereListProvider
 /// </summary>
 public class WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider : WhatLinksHereListProvider
 {
-    public WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(int limit)
-        : this()
+    /// <summary>
+    /// Initializes a direct backlinks provider with a specified result limit.
+    /// </summary>
+    public WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
+        Session session,
+        int limit)
+        : this(session)
     {
         Limit = limit;
     }
 
-    public WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider()
+    /// <summary>
+    /// Initializes a direct backlinks provider excluding redirect pages.
+    /// </summary>
+    public WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
+        Session session)
+        : base(session)
     {
         Blfilterredir = "nonredirects";
         IncludeWhatLinksToRedirects = true;
@@ -470,13 +527,23 @@ public class WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider : Wh
 /// </summary>
 public class WhatLinksHereExcludingPageRedirectsListProvider : WhatLinksHereListProvider
 {
-    public WhatLinksHereExcludingPageRedirectsListProvider(int limit)
-        : this()
+    /// <summary>
+    /// Initializes a backlinks provider excluding redirects,
+    /// with a specified result limit.
+    /// </summary>
+    public WhatLinksHereExcludingPageRedirectsListProvider(
+        Session session,
+        int limit)
+        : this(session)
     {
         Limit = limit;
     }
 
-    public WhatLinksHereExcludingPageRedirectsListProvider()
+    /// <summary>
+    /// Initializes a backlinks provider excluding redirects.
+    /// </summary>
+    public WhatLinksHereExcludingPageRedirectsListProvider(Session session)
+        : base(session)
     {
         Blfilterredir = "nonredirects";
     }
@@ -490,7 +557,12 @@ public class WhatLinksHereExcludingPageRedirectsListProvider : WhatLinksHereList
 /// </summary>
 public class RedirectsListProvider : WhatLinksHereListProvider
 {
-    public RedirectsListProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves redirects to specified pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public RedirectsListProvider(Session session)
+        : base(session)
     {
         Blfilterredir = "redirects";
     }
@@ -507,7 +579,12 @@ public class RedirectsListProvider : WhatLinksHereListProvider
 /// </summary>
 public class RedirectsAllNSListProvider : WhatLinksHereAllNSListProvider
 {
-    public RedirectsAllNSListProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves redirects across all namespaces.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public RedirectsAllNSListProvider(Session session)
+        : base(session)
     {
         Blfilterredir = "redirects";
     }

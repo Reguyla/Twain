@@ -861,7 +861,9 @@ public partial class Parsers
     /// <param name="articleText">The wiki text of the article.</param>
     /// <param name="articleTitle">Title of the article</param>
     /// <param name="restrictOrphanTagging">Whether to restrict the addition of the orphan tag to pages with zero incoming links only.</param>
-    /// /// <param name="session">The active wiki session used to retrieve incoming page links.</param>
+    /// <param name="session">
+    /// The active wiki session used to retrieve incoming page links.
+    /// </param>
     /// <returns>The updated article text</returns>
     private string TagOrphans(
         string articleText,
@@ -869,9 +871,11 @@ public partial class Parsers
         bool restrictOrphanTagging,
         Session? session)
     {
+
         // check if not orphaned
         bool orphaned, orphaned2;
         int incomingLinks = 0;
+
         if (Globals.UnitTestMode && OrphanIncomingLinkResolver is null)
         {
             orphaned = orphaned2 = Globals.UnitTestBoolValue;
@@ -888,18 +892,20 @@ public partial class Parsers
                 }
                 else
                 {
+                    if (session is null)
+                    {
+                        throw new InvalidOperationException(
+                            "A wiki session is required to retrieve incoming page links.");
+                    }
+
                     var provider =
                         new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(
+                            session,
                             MinIncomingLinksToBeConsideredAnOrphan)
                         {
                             ForceQueryLimit = "10",
                             Limit = 10
                         };
-
-                    if (session is not null)
-                    {
-                        provider.SetSession(session);
-                    }
 
                     incomingLinks = provider.MakeList(
                         Namespace.Article,
@@ -931,12 +937,21 @@ public partial class Parsers
             }
         }
 
-        if (Variables.LangCode.Equals("ru") && incomingLinks == 0 && Rq.Matches(articleText).Count == 1)
+
+        if (Variables.LangCode.Equals("ru")
+            && incomingLinks == 0
+            && Rq.Matches(articleText).Count == 1)
         {
             string rqText = Rq.Match(articleText).Value;
+
             if (!rqText.Contains("linkless"))
-                return articleText.Replace(rqText, rqText.Replace(@"}}", @"|linkless}}"));
+            {
+                return articleText.Replace(
+                    rqText,
+                    rqText.Replace(@"}}", @"|linkless}}"));
+            }
         }
+
 
         // add orphan tag if applicable, and no disambig nor SIA
         if (!Variables.LangCode.Equals("sv") && orphaned2 && !WikiRegexes.Orphan.IsMatch(articleText) && Tools.GetTemplateParameterValue(WikiRegexes.MultipleIssues.Match(articleText).Value, "orphan").Length == 0
