@@ -329,6 +329,7 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         RefreshWatchlistHighlight();
     }
 
+
     /// <summary>
     /// Loads the current user's watched article titles
     /// using the active wiki session.
@@ -342,13 +343,10 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
 
         try
         {
-            MyWatchlistListProvider provider = new();
-
-            provider.SetSession(_session);
+            var provider = new MyWatchlistListProvider(_session);
 
             // Run the synchronous API provider without
             // blocking the Avalonia UI thread.
-
             List<Article> watchedArticles =
                 await Task.Run(() => provider.MakeList());
 
@@ -363,13 +361,13 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
                     "Watchlist retrieval reached the current limit of " +
                     "25,000 pages. Some watched articles may not be highlighted.";
             }
-
         }
         finally
         {
             IsWatchlistLoading = false;
         }
     }
+
 
     /// <summary>
     /// Gets the list providers that can generate additional articles

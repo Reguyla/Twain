@@ -1009,6 +1009,15 @@ public class TransclusionsOnPageListProvider : ApiListProviderBase
 /// </summary>
 public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves user contributions.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public UserContribsListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <usercontribs>/<item>
     static readonly List<string> pe = new(["item"]);
     protected override ICollection<string> PageElements
@@ -1121,9 +1130,12 @@ public class UserContribUserDefinedNumberListProvider
     }
 
     /// <summary>
-    /// Initializes a provider with a default contribution count of one.
+    /// Initializes a provider that retrieves a configurable
+    /// number of user contributions.
     /// </summary>
-    public UserContribUserDefinedNumberListProvider()
+    /// <param name="session">The associated wiki session.</param>
+    public UserContribUserDefinedNumberListProvider(Session session)
+        : base(session)
     {
         Limit = ContributionCount;
     }
@@ -1330,6 +1342,15 @@ public class WikiTitleSearchAllNSListProvider : WikiTitleSearchListProvider
 /// </summary>
 public class MyWatchlistListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves the active user's watchlist.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public MyWatchlistListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <watchlistraw>/<wr>
     static readonly List<string> pe = new(["wr"]);
     protected override ICollection<string> PageElements

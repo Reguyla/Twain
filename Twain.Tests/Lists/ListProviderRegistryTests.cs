@@ -280,4 +280,33 @@ public class ListProviderRegistryTests
         Assert.That(provider.Limit, Is.EqualTo(5000));
     }
 
+
+    [TestCase(typeof(UserContribsListProvider))]
+    [TestCase(typeof(UserContribUserDefinedNumberListProvider))]
+    [TestCase(typeof(MyWatchlistListProvider))]
+    public void AccountRelatedProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
+    public void UserDefinedContributionProvider_PreservesDefaultLimit()
+    {
+        var provider =
+            new UserContribUserDefinedNumberListProvider(new Session());
+
+        Assert.That(
+            provider.Limit,
+            Is.EqualTo(provider.ContributionCount));
+    }
+
 }
