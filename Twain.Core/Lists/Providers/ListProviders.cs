@@ -1010,6 +1010,31 @@ public class TransclusionsOnPageListProvider : ApiListProviderBase
 public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvider
 {
     /// <summary>
+    /// Removes the specified user namespace prefix from a username.
+    /// </summary>
+    /// <param name="username">The supplied username.</param>
+    /// <param name="userNamespace">
+    /// The localized user namespace prefix, including its colon.
+    /// </param>
+    /// <returns>The username without its user namespace prefix.</returns>
+    public static string NormalizeUsername(
+        string username,
+        string userNamespace)
+    {
+        ArgumentNullException.ThrowIfNull(username);
+        ArgumentException.ThrowIfNullOrEmpty(userNamespace);
+
+        if (username.StartsWith(
+            userNamespace,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return username[userNamespace.Length..].TrimStart();
+        }
+
+        return username;
+    }
+
+    /// <summary>
     /// Initializes a provider that retrieves user contributions.
     /// </summary>
     /// <param name="session">The associated wiki session.</param>
@@ -1039,25 +1064,42 @@ public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvide
         return MakeList("", searchCriteria);
     }
 
-    public List<Article> MakeList(string @namespace, string[] searchCriteria)
+    /// <summary>
+    /// Retrieves contributions from the specified users,
+    /// optionally restricted to a namespace.
+    /// </summary>
+    /// <param name="namespace">The contribution namespace filter.</param>
+    /// <param name="searchCriteria">The usernames to query.</param>
+    /// <returns>Articles edited by the specified users.</returns>
+    public List<Article> MakeList(
+        string @namespace,
+        string[] searchCriteria)
     {
-        searchCriteria = Tools.FirstToUpperAndRemoveHashOnArray(searchCriteria);
+        searchCriteria =
+            Tools.FirstToUpperAndRemoveHashOnArray(searchCriteria);
 
         List<Article> list = new();
 
+        string userNamespace =
+            Variables.Namespaces[Namespace.User];
+
         foreach (string page in searchCriteria)
         {
-            string url = "list=usercontribs&ucuser=" +
-                         Tools.WikiEncode(
-                             Regex.Replace(page, Variables.NamespacesCaseInsensitive[Namespace.Category], ""))
-                         + "&uclimit=" + uclimit
-                         + "&ucnamespace=" + @namespace;
+            string username =
+                NormalizeUsername(page, userNamespace);
+
+            string url =
+                "list=usercontribs&ucuser=" +
+                Tools.WikiEncode(username) +
+                "&uclimit=" + uclimit +
+                "&ucnamespace=" + @namespace;
 
             list.AddRange(ApiMakeList(url, list.Count));
         }
 
         return list;
     }
+
 
     #region ListMaker properties
     public override string DisplayText
