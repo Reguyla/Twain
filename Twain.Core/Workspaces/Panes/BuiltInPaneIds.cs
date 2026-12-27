@@ -24,4 +24,10 @@ public static class BuiltInPaneIds
     /// Identifies the options pane.
     /// </summary>
     public static PaneId Options { get; } = new("options");
+
+    /// <summary>
+    /// Identifies the wikilink management pane.
+    /// </summary>
+    public static PaneId WikilinkManagement { get; } =
+        new("wikilink-management");
 }

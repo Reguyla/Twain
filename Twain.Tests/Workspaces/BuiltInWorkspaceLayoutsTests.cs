@@ -24,27 +24,19 @@ public sealed class BuiltInWorkspaceLayoutsTests
         PaneId[] paneIds =
         [
             .. layout.Panes.Select(
-                pane => pane.DefinitionId)
+            pane => pane.DefinitionId)
         ];
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                paneIds,
-                Does.Contain(BuiltInPaneIds.ArticleList));
-
-            Assert.That(
-                paneIds,
-                Does.Contain(BuiltInPaneIds.Options));
-
-            Assert.That(
-                paneIds,
-                Does.Contain(BuiltInPaneIds.ArticleEditor));
-
-            Assert.That(
-                paneIds,
-                Does.Contain(BuiltInPaneIds.Diff));
-        });
+        Assert.That(
+            paneIds,
+            Is.EquivalentTo(new[]
+            {
+            BuiltInPaneIds.ArticleList,
+            BuiltInPaneIds.Options,
+            BuiltInPaneIds.WikilinkManagement,
+            BuiltInPaneIds.ArticleEditor,
+            BuiltInPaneIds.Diff
+            }));
     }
 
     /// <summary>
@@ -52,14 +44,12 @@ public sealed class BuiltInWorkspaceLayoutsTests
     /// each expected pane.
     /// </summary>
     [Test]
-    public void CreateDefaultEditing_ContainsFourPaneStates()
+    public void CreateDefaultEditing_ContainsFivePaneStates()
     {
         WorkspaceLayout layout =
             BuiltInWorkspaceLayouts.CreateDefaultEditing();
 
-        Assert.That(
-            layout.Panes,
-            Has.Count.EqualTo(4));
+        Assert.That(layout.Panes, Has.Count.EqualTo(5));
     }
 
     /// <summary>
@@ -180,6 +170,10 @@ public sealed class BuiltInWorkspaceLayoutsTests
             Assert.That(
                 BuiltInPaneIds.Options.Value,
                 Is.EqualTo("options"));
+
+            Assert.That(
+                BuiltInPaneIds.WikilinkManagement.Value,
+                Is.EqualTo("wikilink-management"));
         });
     }
 
@@ -216,5 +210,98 @@ public sealed class BuiltInWorkspaceLayoutsTests
     {
         return layout.Panes.Single(
             pane => pane.DefinitionId == definitionId);
+    }
+
+    /// <summary>
+    /// Verifies that the wikilink management pane defaults
+    /// to the center tools area.
+    /// </summary>
+    [Test]
+    public void CreateDefaultEditing_PlacesWikilinkManagementInCenterArea()
+    {
+        WorkspaceLayout layout =
+            BuiltInWorkspaceLayouts.CreateDefaultEditing();
+
+        PaneState wikilinkState = FindPaneState(
+            layout,
+            BuiltInPaneIds.WikilinkManagement);
+
+        Assert.That(
+            wikilinkState.Placement,
+            Is.EqualTo(PanePlacement.Center));
+    }
+
+    /// <summary>
+    /// Verifies that wikilink management is visible by default
+    /// in a newly created editing workspace.
+    /// </summary>
+    [Test]
+    public void CreateDefaultEditing_WikilinkManagementIsVisibleByDefault()
+    {
+        WorkspaceLayout layout =
+            BuiltInWorkspaceLayouts.CreateDefaultEditing();
+
+        PaneState wikilinkState = FindPaneState(
+            layout,
+            BuiltInPaneIds.WikilinkManagement);
+
+        Assert.That(
+            wikilinkState.IsVisible,
+            Is.True);
+    }
+
+    /// <summary>
+    /// Verifies that wikilink management has its own pane
+    /// definition and is classified as a workspace tool.
+    /// </summary>
+    [Test]
+    public void BuiltInPaneDefinitions_WikilinkManagementHasExpectedDefinition()
+    {
+        PaneDefinition definition =
+            BuiltInPaneDefinitions.WikilinkManagement;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                definition.Id,
+                Is.EqualTo(BuiltInPaneIds.WikilinkManagement));
+
+            Assert.That(
+                definition.Title,
+                Is.EqualTo("Wikilink Management"));
+
+            Assert.That(
+                definition.Kind,
+                Is.EqualTo(PaneKind.Tool));
+
+            Assert.That(
+                definition.PreferredRegion,
+                Is.EqualTo(WorkspaceRegion.Center));
+
+            Assert.That(
+                definition.IsVisibleByDefault,
+                Is.True);
+        });
+    }
+
+    /// <summary>
+    /// Verifies that wikilink management declares the expected
+    /// workspace pane capabilities.
+    /// </summary>
+    [Test]
+    public void BuiltInPaneDefinitions_WikilinkManagementHasExpectedCapabilities()
+    {
+        PaneDefinition definition =
+            BuiltInPaneDefinitions.WikilinkManagement;
+
+        PaneCapabilities expected =
+            PaneCapabilities.Closable |
+            PaneCapabilities.Movable |
+            PaneCapabilities.Resizable |
+            PaneCapabilities.Floatable;
+
+        Assert.That(
+            definition.Capabilities,
+            Is.EqualTo(expected));
     }
 }

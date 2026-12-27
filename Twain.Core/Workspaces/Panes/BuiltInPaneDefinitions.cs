@@ -60,4 +60,18 @@ public static class BuiltInPaneDefinitions
         PaneCapabilities.Resizable |
         PaneCapabilities.Floatable,
         true);
+
+    /// <summary>
+    /// Gets the built-in wikilink management pane definition.
+    /// </summary>
+    public static PaneDefinition WikilinkManagement { get; } = new(
+        BuiltInPaneIds.WikilinkManagement,
+        "Wikilink Management",
+        PaneKind.Tool,
+        WorkspaceRegion.Center,
+        PaneCapabilities.Closable |
+        PaneCapabilities.Movable |
+        PaneCapabilities.Resizable |
+        PaneCapabilities.Floatable,
+        true);
 }

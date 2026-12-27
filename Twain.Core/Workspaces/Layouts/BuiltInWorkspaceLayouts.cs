@@ -19,36 +19,44 @@ public static class BuiltInWorkspaceLayouts
             "Default Editing",
             [
                 new PaneState(
-                    Guid.NewGuid(),
-                    BuiltInPaneIds.ArticleList,
-                    true,
-                    PanePlacement.Left,
-                    "navigation",
-                    0),
+                Guid.NewGuid(),
+                BuiltInPaneIds.ArticleList,
+                true,
+                PanePlacement.Left,
+                "navigation",
+                0),
 
-                new PaneState(
-                    Guid.NewGuid(),
-                    BuiltInPaneIds.Options,
-                    true,
-                    PanePlacement.Center,
-                    "options",
-                    0),
+            new PaneState(
+                Guid.NewGuid(),
+                BuiltInPaneIds.Options,
+                true,
+                PanePlacement.Center,
+                "options",
+                0),
 
-                new PaneState(
-                    Guid.NewGuid(),
-                    BuiltInPaneIds.ArticleEditor,
-                    true,
-                    PanePlacement.DocumentArea,
-                    "documents",
-                    0),
+            new PaneState(
+                Guid.NewGuid(),
+                BuiltInPaneIds.WikilinkManagement,
+                true,
+                PanePlacement.Center,
+                "wikilinks",
+                0),
 
-                new PaneState(
-                    Guid.NewGuid(),
-                    BuiltInPaneIds.Diff,
-                    true,
-                    PanePlacement.Bottom,
-                    "results",
-                    0)
+            new PaneState(
+                Guid.NewGuid(),
+                BuiltInPaneIds.ArticleEditor,
+                true,
+                PanePlacement.DocumentArea,
+                "documents",
+                0),
+
+            new PaneState(
+                Guid.NewGuid(),
+                BuiltInPaneIds.Diff,
+                true,
+                PanePlacement.Bottom,
+                "results",
+                0)
             ]);
     }
 }
