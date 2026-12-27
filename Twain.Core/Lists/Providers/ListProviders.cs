@@ -623,6 +623,16 @@ public class RedirectsAllNSListProvider : WhatLinksHereAllNSListProvider
 /// </summary>
 public class WhatTranscludesPageListProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages transcluding
+    /// the specified pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WhatTranscludesPageListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <embeddedin>/<ei>
     static readonly List<string> pe = new(["ei"]);
     protected override ICollection<string> PageElements
@@ -689,10 +699,21 @@ public class WhatTranscludesPageListProvider : ApiListProviderBase, ISpecialPage
 }
 
 /// <summary>
-/// Gets a list of pages (all ns's) which transclude the Named Pages
+/// Retrieves pages from all namespaces that transclude
+/// the specified pages.
 /// </summary>
-public class WhatTranscludesPageAllNSListProvider : WhatTranscludesPageListProvider
+public class WhatTranscludesPageAllNSListProvider
+    : WhatTranscludesPageListProvider
 {
+    /// <summary>
+    /// Initializes an all-namespace transclusion provider.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public WhatTranscludesPageAllNSListProvider(Session session)
+        : base(session)
+    {
+    }
+
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return MakeList("", searchCriteria);
@@ -703,10 +724,20 @@ public class WhatTranscludesPageAllNSListProvider : WhatTranscludesPageListProvi
 }
 
 /// <summary>
-/// Gets a list of all (red && blue) links on the Named Pages
+/// Retrieves all outgoing page links, including redlinks and bluelinks,
+/// from the specified pages.
 /// </summary>
 public class LinksOnPageListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves outgoing page links.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public LinksOnPageListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <links>/<pl>
     static readonly List<string> pe = new(["pl"]);
     protected override ICollection<string> PageElements
@@ -759,9 +790,14 @@ public class LinksOnPageListProvider : ApiListProviderBase
 /// </summary>
 public class LinksOnPageOnlyRedListProvider : ApiListProviderBase
 {
-    public LinksOnPageOnlyRedListProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves only missing page links.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public LinksOnPageOnlyRedListProvider(Session session)
+        : base(session)
     {
-        Limit = 5000; // Cant imagine a page having more than 5000 links...
+        Limit = 5000;
     }
 
     #region Tags: <pages>/<page>
@@ -821,11 +857,20 @@ public class LinksOnPageOnlyRedListProvider : ApiListProviderBase
 }
 
 /// <summary>
-/// Gets a list of all blue links on the Named Pages
+/// Retrieves links to existing pages from the specified pages.
 /// </summary>
 public class LinksOnPageOnlyBlueListProvider
     : LinksOnPageOnlyRedListProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves only existing page links.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public LinksOnPageOnlyBlueListProvider(Session session)
+        : base(session)
+    {
+    }
+
     protected override bool EvaluateXmlElement(XmlReader xml)
     {
         return !base.EvaluateXmlElement(xml);
@@ -837,11 +882,21 @@ public class LinksOnPageOnlyBlueListProvider
     }
 }
 
+
 /// <summary>
 /// Gets a list of all Images on the Named Pages
 /// </summary>
 public class FilesOnPageListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves files used on pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public FilesOnPageListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <images>/<im>
     static readonly List<string> pe = new(["im"]);
     protected override ICollection<string> PageElements
@@ -893,6 +948,16 @@ public class FilesOnPageListProvider : ApiListProviderBase
 /// </summary>
 public class TransclusionsOnPageListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves transclusions
+    /// used on the specified pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public TransclusionsOnPageListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <templates>/<tl>
     static readonly List<string> pe = new(["tl"]);
     protected override ICollection<string> PageElements
@@ -1888,6 +1953,15 @@ public class LinkSearchSpecialPageProvider : ApiListProviderBase, ISpecialPagePr
 /// </summary>
 public class DisambiguationPagesSpecialPageProvider : WhatTranscludesPageListProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves disambiguation pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public DisambiguationPagesSpecialPageProvider(Session session)
+        : base(session)
+    {
+    }
+
     public override List<Article> MakeList(params string[] searchCriteria)
     {
         return base.MakeList(Namespace.Article, new[] { "Template:Disambiguation" });

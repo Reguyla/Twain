@@ -1,4 +1,5 @@
-﻿using Twain.Core.Lists.Providers;
+﻿
+using Twain.Core.Lists.Providers;
 
 namespace Twain.Core.Disambiguation;
 
@@ -61,6 +62,15 @@ public static class DisambiguationLinkHelper
     /// Loads disambiguation links using the active wiki session
     /// and formats the resulting article titles.
     /// </summary>
+    /// <param name="text">
+    /// The disambiguation-page input text.
+    /// </param>
+    /// <param name="session">
+    /// The active wiki session used to retrieve page links.
+    /// </param>
+    /// <returns>
+    /// The disambiguation variants formatted as newline-separated text.
+    /// </returns>
     public static string LoadVariantsText(
         string text,
         Session session)
@@ -70,27 +80,10 @@ public static class DisambiguationLinkHelper
         string[] linkTitles =
             ParseLinkTitles(text);
 
-        LinksOnPageListProvider provider = new();
-
-        provider.SetSession(session);
+        LinksOnPageListProvider provider = new(session);
 
         IEnumerable<Article> articles =
             provider.MakeList(linkTitles);
-
-        return BuildVariantsText(articles);
-    }
-
-    /// <summary>
-    /// Loads disambiguation variants using the legacy
-    /// list-provider session resolution.
-    /// </summary>
-    public static string LoadVariantsText(string text)
-    {
-        string[] linkTitles =
-            ParseLinkTitles(text);
-
-        IEnumerable<Article> articles =
-            new LinksOnPageListProvider().MakeList(linkTitles);
 
         return BuildVariantsText(articles);
     }

@@ -25,7 +25,7 @@ public sealed class SpecialPageListService
         _providers.Add(new PagesWithoutLanguageLinksNoRedirectsSpecialPageProvider());
         _providers.Add(new ProtectedPagesSpecialPageProvider());
         _providers.Add(new GalleryNewFilesSpecialPageProvider());
-        _providers.Add(new DisambiguationPagesSpecialPageProvider());
+        _providers.Add(new DisambiguationPagesSpecialPageProvider(session));
         _providers.Add(new AllUsersSpecialPageProvider());
 
         foreach (ISpecialPageProvider provider in _providers)

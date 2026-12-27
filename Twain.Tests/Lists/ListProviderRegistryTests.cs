@@ -239,4 +239,45 @@ public class ListProviderRegistryTests
             Is.TypeOf<ArgumentNullException>());
     }
 
+
+    [TestCase(typeof(WhatTranscludesPageListProvider))]
+    [TestCase(typeof(WhatTranscludesPageAllNSListProvider))]
+    [TestCase(typeof(DisambiguationPagesSpecialPageProvider))]
+    [TestCase(typeof(LinksOnPageListProvider))]
+    [TestCase(typeof(LinksOnPageOnlyRedListProvider))]
+    [TestCase(typeof(LinksOnPageOnlyBlueListProvider))]
+    [TestCase(typeof(FilesOnPageListProvider))]
+    [TestCase(typeof(TransclusionsOnPageListProvider))]
+    public void PageRelationshipProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
+    public void RedLinkProvider_PreservesDefaultLimit()
+    {
+        var provider =
+            new LinksOnPageOnlyRedListProvider(new Session());
+
+        Assert.That(provider.Limit, Is.EqualTo(5000));
+    }
+
+    [Test]
+    public void BlueLinkProvider_PreservesDefaultLimit()
+    {
+        var provider =
+            new LinksOnPageOnlyBlueListProvider(new Session());
+
+        Assert.That(provider.Limit, Is.EqualTo(5000));
+    }
+
 }

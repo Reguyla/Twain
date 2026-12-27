@@ -45,8 +45,6 @@ public partial class Parsers
         return newText;
     }
 
-    private static readonly LinksOnPageListProvider LinksOnPageProv = new();
-
     private readonly List<string> tagsRemoved = new();
     private readonly List<string> tagsAdded = new();
     private static readonly Regex ImproveCategories = Tools.NestedTemplateRegex("improve categories");
@@ -216,7 +214,6 @@ public partial class Parsers
                     categoryProvider.MakeList(articleTitle)).Count;
             }
         }
-
 
         // remove dead end if > 0 explicit wikilinks on page (don't count any links transcluded from templates)
         if (wikiLinkCount > 0 && WikiRegexes.DeadEnd.IsMatch(templates))
@@ -483,28 +480,20 @@ public partial class Parsers
             !Variables.IsWikia // no dead end tag for wikia
         )
         {
+
             int apilinks = 0;
 
-            if (!Globals.UnitTestMode)
+            if (!Globals.UnitTestMode && session is not null)
             {
-                if (session is not null)
-                {
-                    var linksProvider = new LinksOnPageListProvider();
+                var linksProvider = new LinksOnPageListProvider(session);
 
-                    linksProvider.SetSession(session);
-
-                    apilinks = linksProvider.MakeList(articleTitle)
-                        .Count(l => l.NameSpaceKey == Namespace.Mainspace);
-                }
-                else
-                {
-                    apilinks = LinksOnPageProv.MakeList(articleTitle)
-                        .Count(l => l.NameSpaceKey == Namespace.Mainspace);
-                }
+                apilinks = linksProvider.MakeList(articleTitle)
+                    .Count(l => l.NameSpaceKey == Namespace.Mainspace);
             }
 
             // for dead end addition, use API call to get wikilink count (filter to mainspace links only), so we do count any links transcluded from templates
-            if (apilinks == 0)
+            if (apilinks == 0 &&
+                (Globals.UnitTestMode || session is not null))
             {
                 // add dead-end tag
                 // no blank line between dead end and orphan tags for ar/arz
