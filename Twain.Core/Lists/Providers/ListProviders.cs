@@ -1100,7 +1100,6 @@ public class UserContribsListProvider : ApiListProviderBase, ISpecialPageProvide
         return list;
     }
 
-
     #region ListMaker properties
     public override string DisplayText
     { get { return "User contribs"; } }
@@ -1564,6 +1563,29 @@ public class RandomRedirectsSpecialPageProvider : RandomPagesSpecialPageProvider
 public class AllPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider
 {
     /// <summary>
+    /// Prepares search criteria according to whether
+    /// the provider requires user input.
+    /// </summary>
+    /// <param name="searchCriteria">The supplied search criteria.</param>
+    /// <returns>The criteria to use for list generation.</returns>
+    protected string[] PrepareSearchCriteria(
+        string[] searchCriteria)
+    {
+        ArgumentNullException.ThrowIfNull(searchCriteria);
+
+        string[] criteria = searchCriteria
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .ToArray();
+
+        if (criteria.Length == 0 && !PagesNeeded)
+        {
+            return new[] { string.Empty };
+        }
+
+        return criteria;
+    }
+
+    /// <summary>
     /// Initializes a provider that retrieves pages
     /// within a specified namespace.
     /// </summary>
@@ -1596,17 +1618,40 @@ public class AllPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProv
         return MakeList(Namespace.Article, searchCriteria);
     }
 
-    public virtual List<Article> MakeList(int Namespace, params string[] searchCriteria)
+    /// <summary>
+    /// Retrieves pages within the specified namespace,
+    /// optionally beginning at a specified title.
+    /// </summary>
+    /// <param name="Namespace">The namespace to query.</param>
+    /// <param name="searchCriteria">
+    /// Optional starting titles or required title prefixes,
+    /// depending on the provider.
+    /// </param>
+    /// <returns>The retrieved pages.</returns>
+    public virtual List<Article> MakeList(
+        int Namespace,
+        params string[] searchCriteria)
     {
         List<Article> list = new();
 
-        foreach (string page in searchCriteria)
+        foreach (string page in PrepareSearchCriteria(searchCriteria))
         {
-            string url = "list=allpages&" + From + "=" +
-                         WebUtility.UrlEncode(page) + "&apnamespace=" + Namespace + "&aplimit=max" + Extra;
+            string url = "list=allpages";
+
+            if (!string.IsNullOrEmpty(page))
+            {
+                url += "&" + From + "=" +
+                       WebUtility.UrlEncode(page);
+            }
+
+            url += "&apnamespace=" +
+                   Namespace.ToString(
+                       System.Globalization.CultureInfo.InvariantCulture) +
+                   "&aplimit=max" + Extra;
 
             list.AddRange(ApiMakeList(url, list.Count));
         }
+
         return list;
     }
 
