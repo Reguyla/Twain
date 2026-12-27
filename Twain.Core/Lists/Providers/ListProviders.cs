@@ -183,11 +183,22 @@ public class CategoryRecursiveUserDefinedLevelListProvider
         "Category (recurse user defined level)";
 }
 
+
 /// <summary>
-/// Gets a list of Categories on the specified pages
+/// Retrieves categories associated with the specified pages.
 /// </summary>
 public class CategoriesOnPageListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves categories
+    /// associated with the specified pages.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public CategoriesOnPageListProvider(Session session)
+        : base(session)
+    {
+    }
+
     protected string clshow;
 
     #region Tags: <categories>/<cl>
@@ -240,12 +251,18 @@ public class CategoriesOnPageListProvider : ApiListProviderBase
     #endregion
 }
 
+
 /// <summary>
 /// Gets a List of Categories on a page, excluding hidden categories, includes categories provided to page by a template
 /// </summary>
 public class CategoriesOnPageNoHiddenListProvider : CategoriesOnPageListProvider
 {
-    public CategoriesOnPageNoHiddenListProvider()
+    /// <summary>
+    /// Initializes a provider that excludes hidden categories.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public CategoriesOnPageNoHiddenListProvider(Session session)
+        : base(session)
     {
         clshow = "!hidden";
     }
@@ -259,7 +276,12 @@ public class CategoriesOnPageNoHiddenListProvider : CategoriesOnPageListProvider
 /// </summary>
 public class CategoriesOnPageOnlyHiddenListProvider : CategoriesOnPageListProvider
 {
-    public CategoriesOnPageOnlyHiddenListProvider()
+    /// <summary>
+    /// Initializes a provider that retrieves only hidden categories.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public CategoriesOnPageOnlyHiddenListProvider(Session session)
+        : base(session)
     {
         clshow = "hidden";
     }

@@ -45,12 +45,6 @@ public partial class Parsers
         return newText;
     }
 
-    private static readonly CategoriesOnPageNoHiddenListProvider CategoryProv =
-        new CategoriesOnPageNoHiddenListProvider
-        {
-            Limit = 10
-        };
-
     private static readonly LinksOnPageListProvider LinksOnPageProv = new();
 
     private readonly List<string> tagsRemoved = new();
@@ -196,36 +190,33 @@ public partial class Parsers
         if (Variables.IsWikipediaEN)
             underlinked = false;
 
+
         if (Globals.UnitTestMode)
         {
             totalCategories = Globals.UnitTestIntValue;
         }
         else
         {
-            // stubs add non-hidden stub categories, don't count these in categories count
-            // also don't count "Proposed deletion..." cats
-            // limitation: in the unlikely event that the article has only redlinked cats then it is {{uncat}} but we won't tag it as such
-            totalCategories = RegularCategories(commentsStripped, false).Count;
+            // Count regular categories explicitly present in the article.
+            totalCategories = RegularCategories(
+                commentsStripped,
+                false).Count;
 
-            // templates may add categories to page that are not [[Category...]] links, so use API call for accurate Category count
+            // Templates may introduce additional categories.
+            // Use the active wiki session for a more accurate count.
             if (session is not null)
             {
-                var categoryProvider = new CategoriesOnPageNoHiddenListProvider
-                {
-                    Limit = 10
-                };
-
-                categoryProvider.SetSession(session);
+                var categoryProvider =
+                    new CategoriesOnPageNoHiddenListProvider(session)
+                    {
+                        Limit = 10
+                    };
 
                 totalCategories = RegularCategories(
-                    categoryProvider.MakeList(new[] { articleTitle })).Count;
-            }
-            else
-            {
-                totalCategories = RegularCategories(
-                    CategoryProv.MakeList(new[] { articleTitle })).Count;
+                    categoryProvider.MakeList(articleTitle)).Count;
             }
         }
+
 
         // remove dead end if > 0 explicit wikilinks on page (don't count any links transcluded from templates)
         if (wikiLinkCount > 0 && WikiRegexes.DeadEnd.IsMatch(templates))

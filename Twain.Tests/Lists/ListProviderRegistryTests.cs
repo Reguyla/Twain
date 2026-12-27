@@ -221,4 +221,22 @@ public class ListProviderRegistryTests
         Assert.That(provider.Limit, Is.EqualTo(expectedLimit));
     }
 
+
+    [TestCase(typeof(CategoriesOnPageListProvider))]
+    [TestCase(typeof(CategoriesOnPageOnlyHiddenListProvider))]
+    [TestCase(typeof(CategoriesOnPageNoHiddenListProvider))]
+    public void CategoriesOnPageProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
 }
