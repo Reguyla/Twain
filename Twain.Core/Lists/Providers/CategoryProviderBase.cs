@@ -24,7 +24,20 @@ namespace Twain.Core.Lists.Providers;
 /// </summary>
 public abstract class CategoryProviderBase : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a category-based list provider with
+    /// its required wiki session.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
+    protected CategoryProviderBase(Session session)
+        : base(session)
+    {
+    }
+
     private readonly List<string> _pageElements = new() { "cm" };
+
     private readonly List<string> _actions = new() { "categorymembers" };
 
     /// <summary>

@@ -55,10 +55,10 @@ public static class ListProviderRegistry
         return
         [
             static session => new PagesWithPropJsonListProvider(session),
-            static _ => new CategoryListProvider(),
-            static _ => new CategoryRecursiveListProvider(),
-            static _ => new CategoryRecursiveOneLevelListProvider(),
-            static _ => new CategoryRecursiveUserDefinedLevelListProvider(),
+            static session => new CategoryListProvider(session),
+            static session => new CategoryRecursiveListProvider(session),
+            static session => new CategoryRecursiveOneLevelListProvider(session),
+            static session => new CategoryRecursiveUserDefinedLevelListProvider(session),
             static _ => new CategoriesOnPageListProvider(),
             static _ => new CategoriesOnPageOnlyHiddenListProvider(),
             static _ => new CategoriesOnPageNoHiddenListProvider(),

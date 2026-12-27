@@ -153,4 +153,34 @@ public class ListProviderRegistryTests
         Assert.DoesNotThrow(
             () => new PagesWithPropJsonListProvider(session));
     }
+
+
+    [Test]
+    public void CategoryProvider_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new CategoryListProvider(null!));
+    }
+
+    [Test]
+    public void CategoryRecursiveProvider_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new CategoryRecursiveListProvider(null!));
+    }
+
+    [Test]
+    public void CategoryRecursiveOneLevelProvider_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new CategoryRecursiveOneLevelListProvider(null!));
+    }
+
+    [Test]
+    public void CategoryRecursiveUserDefinedProvider_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new CategoryRecursiveUserDefinedLevelListProvider(null!));
+    }
+
 }

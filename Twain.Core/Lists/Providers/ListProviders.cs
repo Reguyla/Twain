@@ -13,6 +13,17 @@ namespace Twain.Core.Lists.Providers;
 /// </summary>
 public class CategoryListProvider : CategoryProviderBase
 {
+    /// <summary>
+    /// Initializes a category list provider with its required wiki session.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
+    public CategoryListProvider(Session session)
+        : base(session)
+    {
+    }
+
     /// <inheritdoc />
     public override List<Article> MakeList(
         params string[] searchCriteria)
@@ -58,18 +69,27 @@ public class CategoryRecursiveListProvider : CategoryProviderBase
     /// <summary>
     /// Initializes a provider using the maximum recursion depth.
     /// </summary>
-    public CategoryRecursiveListProvider()
-        : this(MaxDepth)
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
+    public CategoryRecursiveListProvider(Session session)
+        : this(session, MaxDepth)
     {
     }
 
     /// <summary>
     /// Initializes a provider using the specified recursion depth.
     /// </summary>
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
     /// <param name="depth">
     /// The number of subcategory levels to traverse.
     /// </param>
-    public CategoryRecursiveListProvider(int depth)
+    public CategoryRecursiveListProvider(
+        Session session,
+        int depth)
+        : base(session)
     {
         Depth = depth;
         Limit = 200000;
@@ -121,8 +141,11 @@ public class CategoryRecursiveOneLevelListProvider
     /// <summary>
     /// Initializes a provider configured to traverse one subcategory level.
     /// </summary>
-    public CategoryRecursiveOneLevelListProvider()
-        : base(1)
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
+    public CategoryRecursiveOneLevelListProvider(Session session)
+        : base(session, 1)
     {
     }
 
@@ -130,6 +153,7 @@ public class CategoryRecursiveOneLevelListProvider
     public override string DisplayText =>
         "Category (recurse 1 level)";
 }
+
 
 /// <summary>
 /// Retrieves pages from named categories using a recursion depth selected
@@ -146,8 +170,11 @@ public class CategoryRecursiveUserDefinedLevelListProvider
     /// <summary>
     /// Initializes a provider with a default recursion depth of one level.
     /// </summary>
-    public CategoryRecursiveUserDefinedLevelListProvider()
-        : base(1)
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
+    public CategoryRecursiveUserDefinedLevelListProvider(Session session)
+        : base(session, 1)
     {
     }
 

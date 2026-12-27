@@ -59,6 +59,30 @@ public abstract class ApiListProviderBase : IListProvider
     private Session? _session;
 
     /// <summary>
+    /// Initializes a legacy API list provider.
+    /// </summary>
+    /// <remarks>
+    /// Retained temporarily while API list providers are migrated
+    /// to mandatory session dependencies.
+    /// </remarks>
+    protected ApiListProviderBase()
+    {
+    }
+
+    /// <summary>
+    /// Initializes an API list provider with its required wiki session.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session associated with the provider.
+    /// </param>
+    protected ApiListProviderBase(Session session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        _session = session;
+    }
+
+    /// <summary>
     /// Sets the wiki session used for API requests.
     /// </summary>
     /// <param name="session">

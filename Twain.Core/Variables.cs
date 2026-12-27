@@ -639,15 +639,23 @@ public static partial class Variables
         while (true);
     }
 
+
     /// <summary>
     /// Begins loading pages whose titles contain underscores from the supplied
     /// category names.
     /// </summary>
+    /// <param name="session">
+    /// The wiki session used to retrieve category members.
+    /// </param>
     /// <param name="categories">
     /// The category names used to populate <see cref="UnderscoredTitles"/>.
     /// </param>
-    internal static void LoadUnderscores(params string[] categories)
+    internal static void LoadUnderscores(
+        Session session,
+        params string[] categories)
     {
+        ArgumentNullException.ThrowIfNull(session);
+
         if (categories.Length == 0)
         {
             return;
@@ -662,9 +670,10 @@ public static partial class Variables
         }
 
         request.GetList(
-            new CategoryListProvider(),
+            new CategoryListProvider(session),
             categories);
     }
+
 
     /// <summary>
     /// Applies the result of a completed underscore-title background request.

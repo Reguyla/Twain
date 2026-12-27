@@ -1168,6 +1168,7 @@ public class Session
         TypoLink(configJson);
 
         Variables.LoadUnderscores(
+            this,
             ReadStringArray(
                     configJson,
                     "underscoretitles")
