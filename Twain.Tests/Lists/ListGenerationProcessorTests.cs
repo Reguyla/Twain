@@ -1,7 +1,7 @@
 ﻿using NUnit.Framework;
 using Twain.Core.Lists;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Lists;
 
 [TestFixture]
 public class ListGenerationProcessorTests : RequiresInitialization
