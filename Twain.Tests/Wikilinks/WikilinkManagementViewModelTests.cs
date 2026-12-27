@@ -1,5 +1,8 @@
-﻿using NUnit.Framework;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using NUnit.Framework;
+using Twain.Core.Parse;
 using Twain.UI.Wikilinks;
 
 namespace Twain.Tests.Wikilinks;
@@ -18,9 +21,17 @@ public sealed class WikilinkManagementViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
-            Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
-            Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
+            Assert.That(
+                viewModel.DuplicateWikilinks,
+                Is.Empty);
+
+            Assert.That(
+                viewModel.DuplicateWikilinkCount,
+                Is.Zero);
+
+            Assert.That(
+                viewModel.HasDuplicateWikilinks,
+                Is.False);
         });
     }
 
@@ -29,17 +40,20 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        string[] duplicates =
+        viewModel.UpdateDuplicateWikilinks(
         [
-            "Example (3)",
-            "Another article (2)"
-        ];
-
-        viewModel.UpdateDuplicateWikilinks(duplicates);
+            new("Example", 3),
+            new("Another article", 2)
+        ]);
 
         Assert.That(
-            viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
-            Is.EqualTo(duplicates));
+            viewModel.DuplicateWikilinks
+                .Select(item => item.DisplayText),
+            Is.EqualTo(new[]
+            {
+                "Example (3)",
+                "Another article (2)"
+            }));
     }
 
     [Test]
@@ -49,9 +63,9 @@ public sealed class WikilinkManagementViewModelTests
 
         viewModel.UpdateDuplicateWikilinks(
         [
-            "Example (5)",
-            "Another article (3)",
-            "Third article (2)"
+            new("Example", 5),
+            new("Another article", 3),
+            new("Third article", 2)
         ]);
 
         Assert.That(
@@ -64,7 +78,10 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        viewModel.UpdateDuplicateWikilinks(["Example (2)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example", 2)
+        ]);
 
         Assert.That(
             viewModel.HasDuplicateWikilinks,
@@ -78,20 +95,24 @@ public sealed class WikilinkManagementViewModelTests
 
         viewModel.UpdateDuplicateWikilinks(
         [
-            "Example (3)",
-            "Another article (2)"
+            new("Example", 3),
+            new("Another article", 2)
         ]);
 
         viewModel.UpdateDuplicateWikilinks(
         [
-            "Replacement article (4)"
+            new("Replacement article", 4)
         ]);
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
-                Is.EqualTo(new[] { "Replacement article (4)" }));
+                viewModel.DuplicateWikilinks
+                    .Select(item => item.DisplayText),
+                Is.EqualTo(new[]
+                {
+                    "Replacement article (4)"
+                }));
 
             Assert.That(
                 viewModel.DuplicateWikilinkCount,
@@ -108,15 +129,27 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        viewModel.UpdateDuplicateWikilinks(["Example (2)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example", 2)
+        ]);
 
-        viewModel.UpdateDuplicateWikilinks([]);
+        viewModel.UpdateDuplicateWikilinks(
+            Array.Empty<DuplicateWikilinkResult>());
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
-            Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
-            Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
+            Assert.That(
+                viewModel.DuplicateWikilinks,
+                Is.Empty);
+
+            Assert.That(
+                viewModel.DuplicateWikilinkCount,
+                Is.Zero);
+
+            Assert.That(
+                viewModel.HasDuplicateWikilinks,
+                Is.False);
         });
     }
 
@@ -125,18 +158,22 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        string[] duplicates =
+        viewModel.UpdateDuplicateWikilinks(
         [
-            "Zulu (2)",
-            "Alpha (4)",
-            "Bravo (3)"
-        ];
-
-        viewModel.UpdateDuplicateWikilinks(duplicates);
+            new("Zulu", 2),
+            new("Alpha", 4),
+            new("Bravo", 3)
+        ]);
 
         Assert.That(
-            viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
-            Is.EqualTo(duplicates));
+            viewModel.DuplicateWikilinks
+                .Select(item => item.DisplayText),
+            Is.EqualTo(new[]
+            {
+                "Zulu (2)",
+                "Alpha (4)",
+                "Bravo (3)"
+            }));
     }
 
     [Test]
@@ -146,17 +183,25 @@ public sealed class WikilinkManagementViewModelTests
 
         viewModel.UpdateDuplicateWikilinks(
         [
-            "Example (3)",
-            "Another article (2)"
+            new("Example", 3),
+            new("Another article", 2)
         ]);
 
         viewModel.Clear();
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
-            Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
-            Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
+            Assert.That(
+                viewModel.DuplicateWikilinks,
+                Is.Empty);
+
+            Assert.That(
+                viewModel.DuplicateWikilinkCount,
+                Is.Zero);
+
+            Assert.That(
+                viewModel.HasDuplicateWikilinks,
+                Is.False);
         });
     }
 
@@ -169,9 +214,17 @@ public sealed class WikilinkManagementViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
-            Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
-            Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
+            Assert.That(
+                viewModel.DuplicateWikilinks,
+                Is.Empty);
+
+            Assert.That(
+                viewModel.DuplicateWikilinkCount,
+                Is.Zero);
+
+            Assert.That(
+                viewModel.HasDuplicateWikilinks,
+                Is.False);
         });
     }
 
@@ -185,19 +238,24 @@ public sealed class WikilinkManagementViewModelTests
         viewModel.PropertyChanged += (_, args) =>
             changedProperties.Add(args.PropertyName);
 
-        viewModel.UpdateDuplicateWikilinks(["Example (2)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example", 2)
+        ]);
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 changedProperties,
                 Does.Contain(
-                    nameof(WikilinkManagementViewModel.DuplicateWikilinkCount)));
+                    nameof(WikilinkManagementViewModel
+                        .DuplicateWikilinkCount)));
 
             Assert.That(
                 changedProperties,
                 Does.Contain(
-                    nameof(WikilinkManagementViewModel.HasDuplicateWikilinks)));
+                    nameof(WikilinkManagementViewModel
+                        .HasDuplicateWikilinks)));
         });
     }
 
@@ -206,7 +264,10 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        viewModel.UpdateDuplicateWikilinks(["Example (2)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example", 2)
+        ]);
 
         List<string?> changedProperties = [];
 
@@ -220,12 +281,14 @@ public sealed class WikilinkManagementViewModelTests
             Assert.That(
                 changedProperties,
                 Does.Contain(
-                    nameof(WikilinkManagementViewModel.DuplicateWikilinkCount)));
+                    nameof(WikilinkManagementViewModel
+                        .DuplicateWikilinkCount)));
 
             Assert.That(
                 changedProperties,
                 Does.Contain(
-                    nameof(WikilinkManagementViewModel.HasDuplicateWikilinks)));
+                    nameof(WikilinkManagementViewModel
+                        .HasDuplicateWikilinks)));
         });
     }
 
@@ -234,16 +297,24 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        viewModel.UpdateDuplicateWikilinks(["Example (2)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example", 2)
+        ]);
 
         Assert.Throws<ArgumentNullException>(
-            () => viewModel.UpdateDuplicateWikilinks(null!));
+            () => viewModel.UpdateDuplicateWikilinks(
+                (IEnumerable<DuplicateWikilinkResult>)null!));
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                viewModel.DuplicateWikilinks.Select(item => item.DisplayText),
-                Is.EqualTo(new[] { "Example (2)" }));
+                viewModel.DuplicateWikilinks
+                    .Select(item => item.DisplayText),
+                Is.EqualTo(new[]
+                {
+                    "Example (2)"
+                }));
 
             Assert.That(
                 viewModel.DuplicateWikilinkCount,
@@ -260,60 +331,108 @@ public sealed class WikilinkManagementViewModelTests
     {
         WikilinkManagementViewModel viewModel = new();
 
-        viewModel.UpdateDuplicateWikilinks(["Example article (5)"]);
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Example article", 5)
+        ]);
 
         DuplicateWikilinkItem item =
             viewModel.DuplicateWikilinks.Single();
 
         Assert.Multiple(() =>
         {
-            Assert.That(item.TargetTitle, Is.EqualTo("Example article"));
-            Assert.That(item.OccurrenceCount, Is.EqualTo(5));
-            Assert.That(item.RedundantOccurrenceCount, Is.EqualTo(4));
-            Assert.That(item.DisplayText, Is.EqualTo("Example article (5)"));
+            Assert.That(
+                item.TargetTitle,
+                Is.EqualTo("Example article"));
+
+            Assert.That(
+                item.OccurrenceCount,
+                Is.EqualTo(5));
+
+            Assert.That(
+                item.RedundantOccurrenceCount,
+                Is.EqualTo(4));
+
+            Assert.That(
+                item.DisplayText,
+                Is.EqualTo("Example article (5)"));
         });
     }
 
-    [Test]
-    public void UpdateDuplicateWikilinks_PreservesParenthesesInTitle()
-    {
-        WikilinkManagementViewModel viewModel = new();
-
-        viewModel.UpdateDuplicateWikilinks(["Mercury (planet) (3)"]);
-
-        DuplicateWikilinkItem item =
-            viewModel.DuplicateWikilinks.Single();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(item.TargetTitle, Is.EqualTo("Mercury (planet)"));
-            Assert.That(item.OccurrenceCount, Is.EqualTo(3));
-        });
-    }
-
-    [TestCase("")]
-    [TestCase("Example")]
-    [TestCase("Example (invalid)")]
-    [TestCase("Example (1)")]
-    [TestCase("Example (0)")]
-    public void UpdateDuplicateWikilinks_IgnoresMalformedEntries(
-        string entry)
+    [TestCase("Mercury (planet)", 3)]
+    [TestCase("Example (2)", 4)]
+    [TestCase("Example (article) (2)", 5)]
+    public void UpdateDuplicateWikilinks_PreservesParenthesesInTitle(
+        string targetTitle,
+        int occurrenceCount)
     {
         WikilinkManagementViewModel viewModel = new();
 
         viewModel.UpdateDuplicateWikilinks(
         [
-            entry,
-        "Valid article (3)"
+            new(targetTitle, occurrenceCount)
         ]);
+
+        DuplicateWikilinkItem item =
+            viewModel.DuplicateWikilinks.Single();
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.DuplicateWikilinkCount, Is.EqualTo(1));
+            Assert.That(
+                item.TargetTitle,
+                Is.EqualTo(targetTitle));
 
             Assert.That(
-                viewModel.DuplicateWikilinks.Single().TargetTitle,
-                Is.EqualTo("Valid article"));
+                item.OccurrenceCount,
+                Is.EqualTo(occurrenceCount));
+
+            Assert.That(
+                item.DisplayText,
+                Is.EqualTo(
+                    $"{targetTitle} ({occurrenceCount})"));
+        });
+    }
+
+    [Test]
+    public void UpdateDuplicateWikilinks_StructuredResults_PopulatesItems()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Mercury (planet)", 3),
+            new("Example (2)", 4)
+        ]);
+
+        Assert.That(
+            viewModel.DuplicateWikilinks,
+            Has.Count.EqualTo(2));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.DuplicateWikilinks[0].TargetTitle,
+                Is.EqualTo("Mercury (planet)"));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks[0].OccurrenceCount,
+                Is.EqualTo(3));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks[0].DisplayText,
+                Is.EqualTo("Mercury (planet) (3)"));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks[1].TargetTitle,
+                Is.EqualTo("Example (2)"));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks[1].OccurrenceCount,
+                Is.EqualTo(4));
+
+            Assert.That(
+                viewModel.DuplicateWikilinks[1].DisplayText,
+                Is.EqualTo("Example (2) (4)"));
         });
     }
 }

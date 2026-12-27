@@ -1,4 +1,6 @@
-﻿namespace Twain.Core;
+﻿using Twain.Core.Parse;
+
+namespace Twain.Core;
 
 /// <summary>
 /// Contains basic statistics calculated from article text.
@@ -46,8 +48,12 @@ public sealed class ArticleStatistics
     public int AmericanDateCount { get; init; }
 
     /// <summary>
-    /// Gets the duplicate wikilinks found in the article.
+    /// Gets the structured duplicate wikilink results
+    /// calculated from the article text.
     /// </summary>
-    public IReadOnlyList<string> DuplicateWikilinks { get; init; } =
-        Array.Empty<string>();
+    public IReadOnlyList<DuplicateWikilinkResult> DuplicateWikilinks
+    {
+        get;
+        init;
+    } = Array.Empty<DuplicateWikilinkResult>();
 }

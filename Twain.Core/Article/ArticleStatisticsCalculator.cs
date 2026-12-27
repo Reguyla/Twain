@@ -59,7 +59,7 @@ public static class ArticleStatisticsCalculator
                 dateCounts[Parsers.DateLocale.American],
 
             DuplicateWikilinks =
-                Tools.DuplicateWikiLinks(articleText).ToArray()
+                Tools.GetDuplicateWikilinks(articleText)
         };
     }
 }

@@ -1,8 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
+using Twain.Core.Parse;
 
 namespace Twain.UI.Wikilinks;
 
@@ -43,22 +42,25 @@ public sealed class WikilinkManagementViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Updates the duplicate wikilinks for the current article.
+    /// Updates the duplicate wikilinks displayed for
+    /// the current article using structured Core results.
     /// </summary>
+    /// <param name="results">
+    /// The duplicate wikilink results calculated by Core.
+    /// </param>
     public void UpdateDuplicateWikilinks(
-        IEnumerable<string> duplicateWikilinks)
+        IEnumerable<DuplicateWikilinkResult> results)
     {
-        ArgumentNullException.ThrowIfNull(duplicateWikilinks);
+        ArgumentNullException.ThrowIfNull(results);
 
-        List<DuplicateWikilinkItem> items = [];
+        List<DuplicateWikilinkItem> items = new();
 
-        foreach (string entry in duplicateWikilinks)
+        foreach (DuplicateWikilinkResult result in results)
         {
-            DuplicateWikilinkItem? item =
-                ParseDuplicateWikilink(entry);
-
-            if (item is not null)
-                items.Add(item);
+            items.Add(
+                new DuplicateWikilinkItem(
+                    result.TargetTitle,
+                    result.OccurrenceCount));
         }
 
         DuplicateWikilinks.Clear();
