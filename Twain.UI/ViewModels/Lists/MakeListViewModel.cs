@@ -416,7 +416,7 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
         Articles.CollectionChanged += Articles_CollectionChanged;
 
         foreach (IListProvider provider in
-                 ListProviderRegistry.CreateProviders()
+            ListProviderRegistry.CreateProviders(_session)
                      .OrderBy(provider => provider.DisplayText,
                          StringComparer.CurrentCultureIgnoreCase))
         {
@@ -442,26 +442,14 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Configures a list provider with the active wiki session
-    /// when the provider requires access to the MediaWiki API.
+    /// Configures XML-based API providers with the active
+    /// wiki session pending their constructor modernization.
     /// </summary>
-    /// <param name="provider">
-    /// The list provider to configure.
-    /// </param>
-    /// <remarks>
-    /// Both XML-based and JSON-based API list providers require
-    /// an explicitly assigned wiki session. Providers that do not
-    /// require API access are left unchanged.
-    /// </remarks>
     private void ConfigureProvider(IListProvider provider)
     {
         if (provider is ApiListProviderBase apiProvider)
         {
             apiProvider.SetSession(_session);
-        }
-        else if (provider is ApiJsonListProviderBase jsonProvider)
-        {
-            jsonProvider.SetSession(_session);
         }
     }
 
@@ -469,9 +457,10 @@ public partial class MakeListViewModel : ObservableObject, IDisposable
     /// Creates and configures an independent provider instance
     /// when a new provider factory is registered.
     /// </summary>
-    private void OnProviderAdded(Func<IListProvider> factory)
+    private void OnProviderAdded(
+        Func<Session, IListProvider> factory)
     {
-        IListProvider provider = factory();
+        IListProvider provider = factory(_session);
 
         ConfigureProvider(provider);
 

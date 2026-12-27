@@ -561,12 +561,11 @@ public static class PluginManager
         // Register a factory rather than sharing the plugin instance
         // between list-generation workspaces.
         Twain.Core.Lists.ListProviderRegistry.Add(
-            () => (IListMakerPlugin)Activator.CreateInstance(pluginType)!);
+            _ => (IListMakerPlugin)Activator.CreateInstance(pluginType)!);
 
         ListMakerPlugins.Add(
             listMakerPlugin.Name,
             listMakerPlugin);
-
     }
 
     /// <summary>

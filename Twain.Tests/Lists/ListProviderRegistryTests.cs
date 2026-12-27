@@ -1,6 +1,5 @@
-﻿
-using System.Linq;
-using NUnit.Framework;
+﻿using NUnit.Framework;
+using Twain.Core;
 using Twain.Core.Lists;
 using Twain.Core.Lists.Providers;
 
@@ -12,7 +11,7 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_ReturnsProviders()
     {
-        var providers = ListProviderRegistry.CreateProviders();
+        var providers = ListProviderRegistry.CreateProviders(new Session());
 
         Assert.That(providers, Is.Not.Empty);
         Assert.That(providers, Has.None.Null);
@@ -21,8 +20,8 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_ReturnsIndependentCollections()
     {
-        var first = ListProviderRegistry.CreateProviders();
-        var second = ListProviderRegistry.CreateProviders();
+        var first = ListProviderRegistry.CreateProviders(new Session());
+        var second = ListProviderRegistry.CreateProviders(new Session());
 
         Assert.That(first, Is.Not.SameAs(second));
         Assert.That(first.Count, Is.EqualTo(second.Count));
@@ -31,8 +30,8 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_PreservesProviderTypesAndOrder()
     {
-        var first = ListProviderRegistry.CreateProviders();
-        var second = ListProviderRegistry.CreateProviders();
+        var first = ListProviderRegistry.CreateProviders(new Session());
+        var second = ListProviderRegistry.CreateProviders(new Session());
 
         Assert.That(
             second.Select(provider => provider.GetType()),
@@ -43,8 +42,8 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_ReturnsIndependentProviderInstances()
     {
-        var first = ListProviderRegistry.CreateProviders();
-        var second = ListProviderRegistry.CreateProviders();
+        var first = ListProviderRegistry.CreateProviders(new Session());
+        var second = ListProviderRegistry.CreateProviders(new Session());
 
         Assert.That(first.Count, Is.EqualTo(second.Count));
 
@@ -60,11 +59,11 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_XmlProviderLimitsAreIndependent()
     {
-        var first = ListProviderRegistry.CreateProviders()
+        var first = ListProviderRegistry.CreateProviders(new Session())
             .OfType<CategoryListProvider>()
             .Single();
 
-        var second = ListProviderRegistry.CreateProviders()
+        var second = ListProviderRegistry.CreateProviders(new Session())
             .OfType<CategoryListProvider>()
             .Single();
 
@@ -78,11 +77,11 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_JsonProviderLimitsAreIndependent()
     {
-        var first = ListProviderRegistry.CreateProviders()
+        var first = ListProviderRegistry.CreateProviders(new Session())
             .OfType<PagesWithPropJsonListProvider>()
             .Single();
 
-        var second = ListProviderRegistry.CreateProviders()
+        var second = ListProviderRegistry.CreateProviders(new Session())
             .OfType<PagesWithPropJsonListProvider>()
             .Single();
 
@@ -96,11 +95,11 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_CategoryDepthIsIndependent()
     {
-        var first = ListProviderRegistry.CreateProviders()
+        var first = ListProviderRegistry.CreateProviders(new Session())
             .OfType<CategoryRecursiveUserDefinedLevelListProvider>()
             .Single();
 
-        var second = ListProviderRegistry.CreateProviders()
+        var second = ListProviderRegistry.CreateProviders(new Session())
             .OfType<CategoryRecursiveUserDefinedLevelListProvider>()
             .Single();
 
@@ -114,11 +113,11 @@ public class ListProviderRegistryTests
     [Test]
     public void CreateProviders_ContributionCountIsIndependent()
     {
-        var first = ListProviderRegistry.CreateProviders()
+        var first = ListProviderRegistry.CreateProviders(new Session())
             .OfType<UserContribUserDefinedNumberListProvider>()
             .Single();
 
-        var second = ListProviderRegistry.CreateProviders()
+        var second = ListProviderRegistry.CreateProviders(new Session())
             .OfType<UserContribUserDefinedNumberListProvider>()
             .Single();
 
@@ -130,5 +129,28 @@ public class ListProviderRegistryTests
         Assert.That(
             second.ContributionCount,
             Is.EqualTo(originalCount));
+    }
+
+    [Test]
+    public void CreateProviders_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => ListProviderRegistry.CreateProviders(null!));
+    }
+
+    [Test]
+    public void JsonProvider_RejectsNullSession()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new PagesWithPropJsonListProvider(null!));
+    }
+
+    [Test]
+    public void JsonProvider_AcceptsValidSession()
+    {
+        Session session = new();
+
+        Assert.DoesNotThrow(
+            () => new PagesWithPropJsonListProvider(session));
     }
 }

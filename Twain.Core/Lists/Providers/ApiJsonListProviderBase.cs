@@ -16,18 +16,19 @@ public abstract class ApiJsonListProviderBase : IListProvider
     /// <summary>
     /// Stores the wiki session used to execute API requests.
     /// </summary>
-    private Session? _session;
+    private readonly Session _session;
 
     /// <summary>
-    /// Sets the wiki session used for API requests.
+    /// Initializes a JSON-based API list provider with
+    /// its required wiki session.
     /// </summary>
     /// <param name="session">
-    /// The active wiki session associated with the list generation operation.
+    /// The wiki session associated with the provider.
     /// </param>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="session"/> is <see langword="null"/>.
+    /// The supplied session is null.
     /// </exception>
-    public void SetSession(Session session)
+    protected ApiJsonListProviderBase(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -54,8 +55,7 @@ public abstract class ApiJsonListProviderBase : IListProvider
     /// parsed.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    /// API access is prohibited during unit testing, or no wiki session
-    /// has been assigned to the provider.
+    /// API access is prohibited during unit testing.
     /// </exception>
     // TODO: Determine whether haveSoFar is still required by the list-provider
     // contract. It is currently unused by ApiMakeList.
@@ -69,16 +69,8 @@ public abstract class ApiJsonListProviderBase : IListProvider
                 "Wikipedia should not be accessed during unit tests.");
         }
 
-        Session? session = _session;
-
-        if (session == null)
-        {
-            throw new InvalidOperationException(
-                "A wiki session is required to generate API lists.");
-        }
-
         ApiEdit editor =
-            session.Editor.SynchronousEditor;
+            _session.Editor.SynchronousEditor;
 
         string responseJson =
             editor.QueryApiJson(url);
@@ -237,6 +229,17 @@ public abstract class ApiJsonListProviderBase : IListProvider
 public sealed class PagesWithPropJsonListProvider
     : ApiJsonListProviderBase
 {
+    /// <summary>
+    /// Initializes the page-property list provider.
+    /// </summary>
+    /// <param name="session">
+    /// The wiki session used to retrieve page properties.
+    /// </param>
+    public PagesWithPropJsonListProvider(Session session)
+        : base(session)
+    {
+    }
+
     /// <summary>
     /// Retrieves pages associated with the specified MediaWiki page-property
     /// names.

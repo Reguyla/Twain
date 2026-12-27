@@ -12,16 +12,23 @@ namespace Twain.Core.Lists;
 /// </remarks>
 public static class ListProviderRegistry
 {
-    private static readonly List<Func<IListProvider>> RegisteredFactories =
+    private static readonly List<Func<Session, IListProvider>> RegisteredFactories =
         CreateBuiltInFactories();
 
     /// <summary>
-    /// Creates an independent collection of registered list providers.
+    /// Creates an independent collection of registered list
+    /// providers for the supplied wiki session.
     /// </summary>
-    public static IReadOnlyList<IListProvider> CreateProviders()
+    /// <param name="session">
+    /// The wiki session associated with the providers.
+    /// </param>
+    public static IReadOnlyList<IListProvider> CreateProviders(
+        Session session)
     {
+        ArgumentNullException.ThrowIfNull(session);
+
         return RegisteredFactories
-            .Select(factory => factory())
+            .Select(factory => factory(session))
             .ToList();
     }
 
@@ -29,10 +36,10 @@ public static class ListProviderRegistry
     /// Registers a factory for an additional list provider.
     /// </summary>
     /// <param name="factory">
-    /// A factory that creates a new provider instance each time
-    /// it is invoked.
+    /// A factory that accepts a wiki session and creates
+    /// a new provider instance each time it is invoked.
     /// </param>
-    public static void Add(Func<IListProvider> factory)
+    public static void Add(Func<Session, IListProvider> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
 
@@ -43,53 +50,53 @@ public static class ListProviderRegistry
     /// <summary>
     /// Creates the factories for Twain's built-in list providers.
     /// </summary>
-    private static List<Func<IListProvider>> CreateBuiltInFactories()
+    private static List<Func<Session, IListProvider>> CreateBuiltInFactories()
     {
         return
         [
-            static () => new PagesWithPropJsonListProvider(),
-            static () => new CategoryListProvider(),
-            static () => new CategoryRecursiveListProvider(),
-            static () => new CategoryRecursiveOneLevelListProvider(),
-            static () => new CategoryRecursiveUserDefinedLevelListProvider(),
-            static () => new CategoriesOnPageListProvider(),
-            static () => new CategoriesOnPageOnlyHiddenListProvider(),
-            static () => new CategoriesOnPageNoHiddenListProvider(),
-            static () => new WhatLinksHereListProvider(),
-            static () => new WhatLinksHereAllNSListProvider(),
-            static () => new WhatLinksHereAndToRedirectsListProvider(),
-            static () => new WhatLinksHereAndToRedirectsAllNSListProvider(),
-            static () => new WhatLinksHereExcludingPageRedirectsListProvider(),
-            static () => new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(),
-            static () => new WhatTranscludesPageListProvider(),
-            static () => new WhatTranscludesPageAllNSListProvider(),
-            static () => new LinksOnPageListProvider(),
-            static () => new LinksOnPageOnlyBlueListProvider(),
-            static () => new LinksOnPageOnlyRedListProvider(),
-            static () => new FilesOnPageListProvider(),
-            static () => new TransclusionsOnPageListProvider(),
-            static () => new TextFileListProviderUFT8(),
-            static () => new TextFileListProviderWindows1252(),
-            static () => new GoogleSearchListProvider(),
-            static () => new UserContribsListProvider(),
-            static () => new UserContribUserDefinedNumberListProvider(),
-            static () => new SpecialPageListAdapter(),
-            static () => new ImageFileLinksListProvider(),
-            static () => new MyWatchlistListProvider(),
-            static () => new WikiSearchListProvider(),
-            static () => new WikiSearchAllNSListProvider(),
-            static () => new WikiTitleSearchListProvider(),
-            static () => new WikiTitleSearchAllNSListProvider(),
-            static () => new RandomPagesSpecialPageProvider(),
-            static () => new RedirectsListProvider(),
-            static () => new RedirectsAllNSListProvider(),
-            static () => new NewPagesListProvider(),
-            static () => new PagesWithPropListProvider()
+            static session => new PagesWithPropJsonListProvider(session),
+            static _ => new CategoryListProvider(),
+            static _ => new CategoryRecursiveListProvider(),
+            static _ => new CategoryRecursiveOneLevelListProvider(),
+            static _ => new CategoryRecursiveUserDefinedLevelListProvider(),
+            static _ => new CategoriesOnPageListProvider(),
+            static _ => new CategoriesOnPageOnlyHiddenListProvider(),
+            static _ => new CategoriesOnPageNoHiddenListProvider(),
+            static _ => new WhatLinksHereListProvider(),
+            static _ => new WhatLinksHereAllNSListProvider(),
+            static _ => new WhatLinksHereAndToRedirectsListProvider(),
+            static _ => new WhatLinksHereAndToRedirectsAllNSListProvider(),
+            static _ => new WhatLinksHereExcludingPageRedirectsListProvider(),
+            static _ => new WhatLinksHereAndPageRedirectsExcludingTheRedirectsListProvider(),
+            static _ => new WhatTranscludesPageListProvider(),
+            static _ => new WhatTranscludesPageAllNSListProvider(),
+            static _ => new LinksOnPageListProvider(),
+            static _ => new LinksOnPageOnlyBlueListProvider(),
+            static _ => new LinksOnPageOnlyRedListProvider(),
+            static _ => new FilesOnPageListProvider(),
+            static _ => new TransclusionsOnPageListProvider(),
+            static _ => new TextFileListProviderUFT8(),
+            static _ => new TextFileListProviderWindows1252(),
+            static _ => new GoogleSearchListProvider(),
+            static _ => new UserContribsListProvider(),
+            static _ => new UserContribUserDefinedNumberListProvider(),
+            static _ => new SpecialPageListAdapter(),
+            static _ => new ImageFileLinksListProvider(),
+            static _ => new MyWatchlistListProvider(),
+            static _ => new WikiSearchListProvider(),
+            static _ => new WikiSearchAllNSListProvider(),
+            static _ => new WikiTitleSearchListProvider(),
+            static _ => new WikiTitleSearchAllNSListProvider(),
+            static _ => new RandomPagesSpecialPageProvider(),
+            static _ => new RedirectsListProvider(),
+            static _ => new RedirectsAllNSListProvider(),
+            static _ => new NewPagesListProvider(),
+            static _ => new PagesWithPropListProvider()
         ];
     }
 
     /// <summary>
     /// Occurs when a list provider factory is registered at runtime.
     /// </summary>
-    public static event Action<Func<IListProvider>>? ProviderAdded;
+    public static event Action<Func<Session, IListProvider>>? ProviderAdded;
 }
