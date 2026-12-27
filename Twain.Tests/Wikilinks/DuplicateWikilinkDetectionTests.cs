@@ -2,7 +2,7 @@
 using System.Linq;
 using NUnit.Framework;
 using Twain.Core;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.Tests.Wikilinks;
 

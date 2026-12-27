@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.Generic;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.UI.Wikilinks;
 

@@ -1,7 +1,6 @@
 ﻿using Twain.Core.API;
-using Twain.Core.Parse;
 
-namespace Twain.Core.Editing;
+namespace Twain.Core.Parse.Wikilinks;
 
 /// <summary>
 /// Identifies the analysis status of an individual

@@ -1,6 +1,6 @@
 ﻿using System.Threading;
 
-namespace Twain.Core.Parse;
+namespace Twain.Core.Parse.Wikilinks;
 
 /// <summary>
 /// Extracts individual wikilink occurrences from article

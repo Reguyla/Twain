@@ -1,8 +1,8 @@
 ﻿using System.Threading;
 using Twain.Core.API;
-using Twain.Core.Parse;
+using Twain.Core.Editing;
 
-namespace Twain.Core.Editing;
+namespace Twain.Core.Parse.Wikilinks;
 
 /// <summary>
 /// Performs read-only analysis of wikilink occurrences

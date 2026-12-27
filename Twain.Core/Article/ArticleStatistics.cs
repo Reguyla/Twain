@@ -1,4 +1,4 @@
-﻿using Twain.Core.Parse;
+﻿using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.Core;
 

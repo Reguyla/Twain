@@ -25,7 +25,7 @@ using Twain.Core.API;
 using Twain.Core.API.Authentication;
 using Twain.Core.Configuration;
 using Twain.Core.Editing;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 using Twain.Core.Versioning;
 
 namespace Twain.Core;

@@ -26,6 +26,7 @@ using System.Threading;
 using Twain.Core.API;
 using Twain.Core.Networking;
 using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 using Twain.Core.Plugin;
 using Twain.Core.Versioning;
 

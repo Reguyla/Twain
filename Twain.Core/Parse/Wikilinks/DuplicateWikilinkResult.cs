@@ -1,4 +1,4 @@
-﻿namespace Twain.Core.Parse;
+﻿namespace Twain.Core.Parse.Wikilinks;
 
 /// <summary>
 /// Represents a wikilink target referenced more than

@@ -1,6 +1,6 @@
 ﻿using System.Threading;
 using Twain.Core.API;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.Core.Editing;
 

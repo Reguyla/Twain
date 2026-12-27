@@ -2,7 +2,7 @@
 using Twain.Core;
 using Twain.Core.API;
 using Twain.Core.Editing;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.Tests.Editing;
 

@@ -1,7 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Twain.Core.API;
 
-namespace Twain.Core.Parse;
+namespace Twain.Core.Parse.Wikilinks;
 
 /// <summary>
 /// Represents an immutable snapshot of wiki-specific

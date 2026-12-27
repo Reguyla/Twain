@@ -1,4 +1,6 @@
-﻿namespace Twain.Core.Editing;
+﻿using Twain.Core.Parse.Wikilinks;
+
+namespace Twain.Core.Editing;
 
 /// <summary>
 /// Represents the complete wikilink analysis of an article.

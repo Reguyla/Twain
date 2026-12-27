@@ -22,7 +22,7 @@ using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Serialization;
 using Twain.Core.API;
-using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.Core;
 
