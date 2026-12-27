@@ -29,7 +29,7 @@ using System.Text.RegularExpressions;
 using Twain.Core;
 using Twain.Core.Parse;
 
-namespace Twain.Tests;
+namespace Twain.Tests.Parsing.Tagger;
 
 [TestFixture]
 public class TaggerTests : RequiresParser
