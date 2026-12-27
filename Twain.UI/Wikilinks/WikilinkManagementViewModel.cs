@@ -1,6 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.Generic;
-using System.Globalization;
 using Twain.Core.Parse;
 
 namespace Twain.UI.Wikilinks;
@@ -69,47 +68,6 @@ public sealed class WikilinkManagementViewModel : ObservableObject
         {
             DuplicateWikilinks.Add(item);
         }
-    }
-
-    /// <summary>
-    /// Converts a legacy formatted duplicate wikilink entry
-    /// into a structured item.
-    /// </summary>
-    private static DuplicateWikilinkItem? ParseDuplicateWikilink(
-        string entry)
-    {
-        if (string.IsNullOrWhiteSpace(entry))
-            return null;
-
-        int countIndex = entry.LastIndexOf(
-            " (", StringComparison.Ordinal);
-
-        if (countIndex <= 0 ||
-            !entry.EndsWith(")", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        string targetTitle = entry[..countIndex];
-
-        string countText = entry[(countIndex + 2)..^1];
-
-        if (string.IsNullOrWhiteSpace(targetTitle))
-            return null;
-
-        if (!int.TryParse(
-                countText,
-                NumberStyles.Integer,
-                CultureInfo.CurrentCulture,
-                out int occurrenceCount) ||
-            occurrenceCount < 2)
-        {
-            return null;
-        }
-
-        return new DuplicateWikilinkItem(
-            targetTitle,
-            occurrenceCount);
     }
 
     /// <summary>
