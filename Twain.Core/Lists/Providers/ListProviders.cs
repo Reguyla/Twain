@@ -1901,17 +1901,37 @@ public class RecentChangesSpecialPageProvider : ApiListProviderBase, ISpecialPag
         return MakeList(Namespace.Article, searchCriteria);
     }
 
-    public List<Article> MakeList(int Namespace, params string[] searchCriteria)
+    /// <summary>
+    /// Retrieves recent changes within the specified namespace.
+    /// </summary>
+    /// <param name="Namespace">The namespace to query.</param>
+    /// <param name="searchCriteria">
+    /// Unused because this provider does not require search criteria.
+    /// </param>
+    /// <returns>Recently changed pages.</returns>
+    public List<Article> MakeList(
+        int Namespace,
+        params string[] searchCriteria)
     {
-        List<Article> list = new();
+        return ApiMakeList(
+            BuildRecentChangesQuery(Namespace),
+            0);
+    }
 
-        foreach (string page in searchCriteria)
-        {
-            string url = "list=recentchanges&rctitles=" + WebUtility.UrlEncode(page) + "&rcnamespace=" + Namespace + "&rclimit=max";
-
-            list.AddRange(ApiMakeList(url, list.Count));
-        }
-        return list;
+    /// <summary>
+    /// Builds a MediaWiki API query for recent changes
+    /// within the specified namespace.
+    /// </summary>
+    /// <param name="namespaceId">The namespace to query.</param>
+    /// <returns>The API query.</returns>
+    protected static string BuildRecentChangesQuery(
+        int namespaceId)
+    {
+        return "list=recentchanges" +
+               "&rcnamespace=" +
+               namespaceId.ToString(
+                   System.Globalization.CultureInfo.InvariantCulture) +
+               "&rclimit=max";
     }
 
     public override string DisplayText
