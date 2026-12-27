@@ -1162,6 +1162,16 @@ public class UserContribUserDefinedNumberListProvider
 /// </summary>
 public class ImageFileLinksListProvider : ApiListProviderBase
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// using specified image or media files.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public ImageFileLinksListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <imageusage>/<iu>
     static readonly List<string> pe = new(["iu"]);
     protected override ICollection<string> PageElements
@@ -2205,6 +2215,16 @@ public class GalleryNewFilesSpecialPageProvider : ApiListProviderBase, ISpecialP
 
 public class PagesWithPropListProvider : ApiListProviderBase, ISpecialPageProvider
 {
+    /// <summary>
+    /// Initializes a provider that retrieves pages
+    /// with specified MediaWiki page properties.
+    /// </summary>
+    /// <param name="session">The associated wiki session.</param>
+    public PagesWithPropListProvider(Session session)
+        : base(session)
+    {
+    }
+
     #region Tags: <pageswithprop>/<page>
     protected override ICollection<string> PageElements
     {

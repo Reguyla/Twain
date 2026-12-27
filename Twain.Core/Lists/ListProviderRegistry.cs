@@ -90,8 +90,8 @@ public static class ListProviderRegistry
             static _ => new TextFileListProviderWindows1252(),
             static _ => new GoogleSearchListProvider(),
             static _ => new SpecialPageListAdapter(),
-            static _ => new ImageFileLinksListProvider(),
-            static _ => new PagesWithPropListProvider()
+            static session => new ImageFileLinksListProvider(session),
+            static session => new PagesWithPropListProvider(session)
         ];
     }
 

@@ -425,4 +425,37 @@ public class ListProviderRegistryTests
             Is.EqualTo(expectedLimit));
     }
 
+
+    [TestCase(typeof(ImageFileLinksListProvider))]
+    [TestCase(typeof(PagesWithPropListProvider))]
+    public void RemainingXmlProvider_RejectsNullSession(
+        Type providerType)
+    {
+        var exception =
+            Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    providerType,
+                    new object[] { null! }));
+
+        Assert.That(
+            exception!.InnerException,
+            Is.TypeOf<ArgumentNullException>());
+    }
+
+    [TestCase(typeof(ImageFileLinksListProvider))]
+    [TestCase(typeof(PagesWithPropListProvider))]
+    public void RemainingXmlProvider_PreservesDefaultLimit(
+        Type providerType)
+    {
+        var provider = (ApiListProviderBase)
+            Activator.CreateInstance(
+                providerType,
+                new Session())!;
+
+        Assert.That(
+            provider.Limit,
+            Is.EqualTo(25000));
+    }
+
+
 }
