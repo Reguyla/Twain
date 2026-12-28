@@ -11,7 +11,9 @@ using Twain.Core;
 using Twain.Core.Alerts;
 using Twain.Core.API;
 using Twain.Core.Controls;
+using Twain.Core.Editing;
 using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 using Twain.Core.TwainSettings;
 using Twain.CustomModules;
 using Twain.UI.BotSettings;
@@ -113,6 +115,9 @@ public partial class WorkspaceView : UserControl
 
         WikilinkManagementPanel.DuplicateWikilinksBatchDelinkRequested +=
             WikilinkManagementPanel_DuplicateWikilinksBatchDelinkRequested;
+
+        WikilinkManagementPanel.WikilinkOccurrenceActivated +=
+            WikilinkManagementPanel_WikilinkOccurrenceActivated;
 
         OptionsView.RegexTypoPreferencesRequested +=
             OptionsView_RegexTypoPreferencesRequested;
@@ -846,6 +851,89 @@ public partial class WorkspaceView : UserControl
             $"[ArticleAlerts] Navigated: {alertId}, " +
             $"offset {location.Value.Offset}, " +
             $"length {location.Value.Length}");
+    }
+
+    /// <summary>
+    /// Navigates to an individual structured wikilink occurrence
+    /// within the current article.
+    /// </summary>
+    private async void WikilinkManagementPanel_WikilinkOccurrenceActivated(
+        object? sender,
+        WikilinkAnalysisResult result)
+    {
+        if (DataContext is not WorkspaceViewModel viewModel ||
+            viewModel.CurrentArticle is null ||
+            viewModel.Options.IsProcessingActive)
+        {
+            return;
+        }
+
+        ArticleWikilinkAnalysis? analysis =
+            viewModel.CurrentWikilinkAnalysis;
+
+        string articleText =
+            viewModel.Editor.Document.CurrentText;
+
+        // Reject results belonging to an outdated analysis.
+        if (analysis is null ||
+            !analysis.MatchesArticleText(articleText) ||
+            !analysis.Results.Any(
+                item => ReferenceEquals(item, result)))
+        {
+            return;
+        }
+
+        WikilinkOccurrence occurrence =
+            result.Occurrence;
+
+        int offset = occurrence.StartIndex;
+        int length = occurrence.Length;
+
+        // Verify that the stored occurrence remains within
+        // the current article boundaries.
+        if (offset < 0 ||
+            length < 4 ||
+            offset > articleText.Length - length)
+        {
+            return;
+        }
+
+        // Verify the exact original wikilink markup.
+        if (!string.Equals(
+                articleText.Substring(offset, length),
+                occurrence.OriginalText,
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ArticleEditorView? editor =
+            this.GetVisualDescendants()
+                .OfType<ArticleEditorView>()
+                .FirstOrDefault();
+
+        if (editor is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // Invalidate the previous duplicate navigation
+            // selection to prevent accidental duplicate delinking.
+            _selectedDuplicateWikilinkOffset = -1;
+            _selectedDuplicateWikilinkLength = 0;
+            _lastDuplicateWikilinkTarget = null;
+            _duplicateWikilinkIndex = 0;
+
+            await editor.NavigateToIssueAsync(
+                offset,
+                length);
+        }
+        catch (Exception ex)
+        {
+            ErrorHandler.HandleException(ex);
+        }
     }
 
     /// <summary>

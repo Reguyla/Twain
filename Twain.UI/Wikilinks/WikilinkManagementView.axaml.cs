@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using System.Collections.Generic;
 using System.Linq;
+using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.UI.Wikilinks;
 
@@ -23,6 +24,13 @@ public partial class WikilinkManagementView : UserControl
     /// Raised when navigation to a duplicate wikilink is requested.
     /// </summary>
     public event EventHandler<string>? DuplicateWikilinkActivated;
+
+    /// <summary>
+    /// Raised when navigation to an individual structured
+    /// wikilink analysis result is requested.
+    /// </summary>
+    public event EventHandler<WikilinkAnalysisResult>?
+        WikilinkOccurrenceActivated;
 
     /// <summary>
     /// Raised when delinking of the currently navigated
@@ -53,6 +61,43 @@ public partial class WikilinkManagementView : UserControl
         DuplicateWikilinkActivated?.Invoke(
             this,
             selected.TargetTitle);
+    }
+
+    /// <summary>
+    /// Requests navigation to the selected redlink occurrence.
+    /// </summary>
+    private void RedlinksListBox_DoubleTapped(
+        object? sender,
+        TappedEventArgs e)
+    {
+        ActivateWikilinkOccurrence(sender);
+    }
+
+    /// <summary>
+    /// Requests navigation to the selected redirect occurrence.
+    /// </summary>
+    private void RedirectsListBox_DoubleTapped(
+        object? sender,
+        TappedEventArgs e)
+    {
+        ActivateWikilinkOccurrence(sender);
+    }
+
+    /// <summary>
+    /// Raises a shared navigation request for an individual
+    /// structured wikilink occurrence.
+    /// </summary>
+    private void ActivateWikilinkOccurrence(object? sender)
+    {
+        if (sender is not ListBox listBox ||
+            listBox.SelectedItem is not WikilinkAnalysisResult selected)
+        {
+            return;
+        }
+
+        WikilinkOccurrenceActivated?.Invoke(
+            this,
+            selected);
     }
 
     /// <summary>

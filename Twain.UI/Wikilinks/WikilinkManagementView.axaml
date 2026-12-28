@@ -126,6 +126,7 @@
 
                 <ListBox x:Name="RedlinksListBox"
                          Margin="6"
+                         DoubleTapped="RedlinksListBox_DoubleTapped"
                          ItemsSource="{Binding Redlinks}"
                          SelectionMode="Multiple"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -155,6 +156,7 @@
 
                 <ListBox x:Name="RedirectsListBox"
                          Margin="6"
+                         DoubleTapped="RedirectsListBox_DoubleTapped"
                          ItemsSource="{Binding Redirects}"
                          SelectionMode="Multiple"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
