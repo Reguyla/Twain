@@ -79,19 +79,19 @@ public sealed partial class ArticleEditorViewModel : ViewModelBase
     { get; set; }
 
     /// <summary>
-    /// Requests highlighting of confirmed redlinks from
-    /// the current article wikilink analysis.
+    /// Requests wikilink highlighting using the current
+    /// article wikilink analysis.
     /// </summary>
     public Func<ArticleWikilinkAnalysis, Task>?
-        SetRedlinkDecorationsRequested
+        SetWikilinkDecorationsRequested
     { get; set; }
 
     /// <summary>
-    /// Requests removal of redlink highlighting
+    /// Requests removal of wikilink highlighting
     /// from the article editor.
     /// </summary>
     public Func<Task>?
-        ClearRedlinkDecorationsRequested
+        ClearWikilinkDecorationsRequested
     { get; set; }
 
     /// <summary>

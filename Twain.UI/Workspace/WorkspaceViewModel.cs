@@ -2641,7 +2641,7 @@ public partial class WorkspaceViewModel : ObservableObject
     {
         InvalidateWikilinkAnalysis();
 
-        _ = RefreshRedlinkDecorationsAsync();
+        _ = RefreshWikilinkDecorationsAsync();
 
         // Cancel an active CAPTCHA verification operation.
         // The retry method owns the cancellation source.
@@ -3947,7 +3947,7 @@ public partial class WorkspaceViewModel : ObservableObject
 
         WikilinkManagement.Clear();
 
-        _ = RefreshRedlinkDecorationsAsync();
+        _ = RefreshWikilinkDecorationsAsync();
     }
 
     /// <summary>
@@ -3966,9 +3966,9 @@ public partial class WorkspaceViewModel : ObservableObject
 
         try
         {
-            if (Editor.ClearRedlinkDecorationsRequested is not null)
+            if (Editor.ClearWikilinkDecorationsRequested is not null)
             {
-                await Editor.ClearRedlinkDecorationsRequested();
+                await Editor.ClearWikilinkDecorationsRequested();
             }
 
             if (CurrentArticle is null ||
@@ -4011,12 +4011,7 @@ public partial class WorkspaceViewModel : ObservableObject
 
             WikilinkManagement.UpdateWikilinkAnalysis(analysis);
 
-            if (Preferences.General.HighlightRedLinks &&
-                Editor.SetRedlinkDecorationsRequested is not null)
-            {
-                await Editor.SetRedlinkDecorationsRequested(
-                    analysis);
-            }
+            await RefreshWikilinkDecorationsAsync();
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
@@ -4034,10 +4029,10 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Refreshes redlink highlighting using the current
+    /// Refreshes wikilink highlighting using the current
     /// wikilink analysis without making additional API requests.
     /// </summary>
-    public async Task RefreshRedlinkDecorationsAsync()
+    public async Task RefreshWikilinkDecorationsAsync()
     {
         try
         {
@@ -4056,25 +4051,25 @@ public partial class WorkspaceViewModel : ObservableObject
                 !analysis.MatchesArticleText(
                     Editor.Document.CurrentText))
             {
-                if (Editor.ClearRedlinkDecorationsRequested
+                if (Editor.ClearWikilinkDecorationsRequested
                     is not null)
                 {
-                    await Editor.ClearRedlinkDecorationsRequested();
+                    await Editor.ClearWikilinkDecorationsRequested();
                 }
 
                 return;
             }
 
-            if (Editor.SetRedlinkDecorationsRequested is not null)
+            if (Editor.SetWikilinkDecorationsRequested is not null)
             {
-                await Editor.SetRedlinkDecorationsRequested(
+                await Editor.SetWikilinkDecorationsRequested(
                     analysis);
             }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(
-                $"Unable to refresh redlink decorations: {ex}");
+                $"Unable to refresh wikilink decorations: {ex}");
         }
     }
 

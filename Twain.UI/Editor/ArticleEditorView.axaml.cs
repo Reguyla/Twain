@@ -505,14 +505,12 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Highlights confirmed redlinks from the current
-    /// article wikilink analysis.
+    /// Displays wikilink decorations for the current
+    /// article analysis.
     /// </summary>
-    public async Task SetRedlinkDecorationsAsync(
+    private async Task SetWikilinkDecorationsAsync(
         ArticleWikilinkAnalysis analysis)
     {
-        ArgumentNullException.ThrowIfNull(analysis);
-
         if (!_monacoReady)
         {
             return;
@@ -530,24 +528,28 @@ public partial class ArticleEditorView : UserControl
         string textJson =
             JsonSerializer.Serialize(analysis.OriginalText);
 
-        string redlinksJson =
+        string wikilinksJson =
             JsonSerializer.Serialize(
                 analysis.Redlinks.Select(result => new
                 {
                     offset = result.Occurrence.StartIndex,
                     length = result.Occurrence.Length,
-                    targetTitle = result.Occurrence.TargetTitle
+                    kind = "redlink",
+
+                    hoverMessage =
+                        "Destination page does not exist: " +
+                        result.Occurrence.TargetTitle
                 }));
 
         await EditorWebView.InvokeScript(
-            $"window.twainEditor.setRedlinkDecorations(" +
-            $"{textJson}, {redlinksJson});");
+            $"window.twainEditor.setWikilinkDecorations(" +
+            $"{textJson}, {wikilinksJson});");
     }
 
     /// <summary>
-    /// Clears confirmed redlink highlighting from the editor.
+    /// Removes wikilink decorations from the article editor.
     /// </summary>
-    public async Task ClearRedlinkDecorationsAsync()
+    private async Task ClearWikilinkDecorationsAsync()
     {
         if (!_monacoReady)
         {
@@ -555,7 +557,7 @@ public partial class ArticleEditorView : UserControl
         }
 
         await EditorWebView.InvokeScript(
-            "window.twainEditor.clearRedlinkDecorations();");
+            "window.twainEditor.clearWikilinkDecorations();");
     }
 
     /// <summary>
@@ -642,11 +644,11 @@ public partial class ArticleEditorView : UserControl
             viewModel.ClearArticleAlertMarkersRequested =
                 ClearArticleAlertMarkersAsync;
 
-            viewModel.SetRedlinkDecorationsRequested =
-                SetRedlinkDecorationsAsync;
+            viewModel.SetWikilinkDecorationsRequested =
+                SetWikilinkDecorationsAsync;
 
-            viewModel.ClearRedlinkDecorationsRequested =
-                ClearRedlinkDecorationsAsync;
+            viewModel.ClearWikilinkDecorationsRequested =
+                ClearWikilinkDecorationsAsync;
         }
 
         base.OnDataContextChanged(e);

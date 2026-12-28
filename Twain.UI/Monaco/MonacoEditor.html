@@ -961,35 +961,6 @@
                             }
                         },
 
-                        // Compatibility wrapper for the existing redlink
-                        // highlighting implementation.
-                        setRedlinkDecorations: function (analyzedText, redlinks) {
-                            if (!Array.isArray(redlinks)) {
-                                return false;
-                            }
-
-                            const wikilinks = redlinks
-                                .filter(redlink => redlink != null)
-                                .map(redlink => ({
-                                    offset: redlink.offset,
-                                    length: redlink.length,
-                                    kind: "redlink",
-
-                                    hoverMessage:
-                                        "Destination page does not exist: " +
-                                        redlink.targetTitle
-                                }));
-
-                            return window.twainEditor.setWikilinkDecorations(
-                                analyzedText,
-                                wikilinks);
-                        },
-
-                        // Compatibility wrapper retained during migration.
-                        clearRedlinkDecorations: function () {
-                            window.twainEditor.clearWikilinkDecorations();
-                        },
-
                         runEditorAction: function (actionId) {
                             if (!editor) {
                                 return;
