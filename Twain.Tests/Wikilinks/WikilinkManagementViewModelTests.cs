@@ -685,20 +685,29 @@ public sealed class WikilinkManagementViewModelTests
 
         viewModel.UpdateWikilinkAnalysis(
             CreateWikilinkAnalysis(
-                ("Missing article", RedirectDestinationStatus.Missing)));
+                ("Missing article", RedirectDestinationStatus.Missing, null),
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
 
         viewModel.Clear();
 
         Assert.Multiple(() =>
         {
+            // Duplicate wikilinks
             Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
             Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
             Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
 
+            // Redlinks
             Assert.That(viewModel.Redlinks, Is.Empty);
             Assert.That(viewModel.RedlinkCount, Is.Zero);
             Assert.That(viewModel.RedlinkOccurrenceCount, Is.Zero);
             Assert.That(viewModel.HasRedlinks, Is.False);
+
+            // Redirects
+            Assert.That(viewModel.Redirects, Is.Empty);
+            Assert.That(viewModel.RedirectCount, Is.Zero);
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedirects, Is.False);
         });
     }
 
@@ -710,6 +719,25 @@ public sealed class WikilinkManagementViewModelTests
     /// </summary>
     private static ArticleWikilinkAnalysis CreateWikilinkAnalysis(
         params (string Title, RedirectDestinationStatus Status)[] links)
+    {
+        return CreateWikilinkAnalysis(
+            links.Select(link =>
+                (
+                    link.Title,
+                    link.Status,
+                    (string?)null
+                )).ToArray());
+    }
+
+    /// <summary>
+    /// Creates deterministic wikilink analysis results with
+    /// optional redirect destinations.
+    /// </summary>
+    private static ArticleWikilinkAnalysis CreateWikilinkAnalysis(
+        params (
+            string Title,
+            RedirectDestinationStatus Status,
+            string? RedirectTarget)[] links)
     {
         List<string> markup = [];
         List<WikilinkAnalysisResult> results = [];
@@ -735,10 +763,20 @@ public sealed class WikilinkManagementViewModelTests
             {
                 OriginalTitle = link.Title,
                 NormalizedTitle = link.Title,
-                TargetTitle = link.Title,
+                TargetTitle = link.RedirectTarget ?? link.Title,
                 SourceNamespace = 0,
                 TargetNamespace = 0,
-                DestinationStatus = link.Status
+                DestinationStatus = link.Status,
+
+                RedirectChain = link.RedirectTarget is null
+                    ? Array.Empty<RedirectStep>()
+                    : new[]
+                    {
+                    new RedirectStep(
+                        link.Title,
+                        link.RedirectTarget,
+                        string.Empty)
+                    }
             };
 
             WikilinkAnalysisStatus analysisStatus =
@@ -761,4 +799,280 @@ public sealed class WikilinkManagementViewModelTests
             string.Join(" ", markup),
             results);
     }
+
+    #region Redirect management
+
+    [Test]
+    public void Redirects_InitiallyEmpty()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redirects, Is.Empty);
+            Assert.That(viewModel.RedirectCount, Is.Zero);
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedirects, Is.False);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_PopulatesRedirects()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("USA", RedirectDestinationStatus.Exists, "United States"),
+            ("UK", RedirectDestinationStatus.Exists, "United Kingdom"));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redirects.Select(
+                    result => result.Occurrence.TargetTitle),
+                Is.EqualTo(new[] { "USA", "UK" }));
+
+            Assert.That(
+                viewModel.Redirects.Select(
+                    result => result.Resolution!.FullTarget),
+                Is.EqualTo(new[]
+                {
+                "United States",
+                "United Kingdom"
+                }));
+
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(2));
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.EqualTo(2));
+            Assert.That(viewModel.HasRedirects, Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_PreservesOriginalRedirectResults()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("USA", RedirectDestinationStatus.Exists, "United States"));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        Assert.That(
+            viewModel.Redirects.Single(),
+            Is.SameAs(analysis.Results[0]));
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_CountsRedirectSourcesAndOccurrences()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("USA", RedirectDestinationStatus.Exists, "United States"),
+                ("US", RedirectDestinationStatus.Exists, "United States"),
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redirects.Count(), Is.EqualTo(3));
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(2));
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.EqualTo(3));
+            Assert.That(viewModel.HasRedirects, Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_ExcludesNonRedirects()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Existing article", RedirectDestinationStatus.Exists, null),
+                ("Missing article", RedirectDestinationStatus.Missing, null),
+                ("Invalid article", RedirectDestinationStatus.Invalid, null),
+                ("Unknown article", RedirectDestinationStatus.Unconfirmed, null),
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redirects.Select(
+                    result => result.Occurrence.TargetTitle),
+                Is.EqualTo(new[] { "USA" }));
+
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_IncludesBrokenRedirects()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Broken redirect",
+                    RedirectDestinationStatus.Missing,
+                    "Missing destination")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(1));
+
+            Assert.That(
+                viewModel.Redirects.Single().Resolution!.IsBrokenRedirect,
+                Is.True);
+
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_ReplacesPreviousRedirects()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("UK", RedirectDestinationStatus.Exists, "United Kingdom")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redirects.Single().Occurrence.TargetTitle,
+                Is.EqualTo("UK"));
+
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.EqualTo(1));
+        });
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Existing article", RedirectDestinationStatus.Exists)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redirects, Is.Empty);
+            Assert.That(viewModel.RedirectCount, Is.Zero);
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedirects, Is.False);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_PopulatesAllCategoriesIndependently()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Duplicate article", 3)
+        ]);
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Missing article", RedirectDestinationStatus.Missing, null),
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.DuplicateWikilinkCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedlinkCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedirectCount, Is.EqualTo(1));
+
+            Assert.That(viewModel.HasDuplicateWikilinks, Is.True);
+            Assert.That(viewModel.HasRedlinks, Is.True);
+            Assert.That(viewModel.HasRedirects, Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_NullClearsDestinationAnalysis()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Duplicate article", 3)
+        ]);
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Missing article", RedirectDestinationStatus.Missing, null),
+                ("USA", RedirectDestinationStatus.Exists, "United States")));
+
+        viewModel.UpdateWikilinkAnalysis(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redirects, Is.Empty);
+            Assert.That(viewModel.RedirectCount, Is.Zero);
+            Assert.That(viewModel.RedirectOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedirects, Is.False);
+
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+
+            Assert.That(viewModel.DuplicateWikilinkCount, Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void UpdateWikilinkAnalysis_RaisesRedirectPropertyChangedNotifications(
+        bool clearAnalysis)
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("USA", RedirectDestinationStatus.Exists, "United States"));
+
+        if (clearAnalysis)
+        {
+            viewModel.UpdateWikilinkAnalysis(analysis);
+        }
+
+        List<string?> changedProperties = [];
+
+        viewModel.PropertyChanged += (_, args) =>
+            changedProperties.Add(args.PropertyName);
+
+        viewModel.UpdateWikilinkAnalysis(
+            clearAnalysis ? null : analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.Redirects)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.RedirectCount)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.RedirectOccurrenceCount)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.HasRedirects)));
+        });
+    }
+
+    #endregion
 }
