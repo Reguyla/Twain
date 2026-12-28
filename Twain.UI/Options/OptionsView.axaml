@@ -92,49 +92,6 @@
                     <!-- Administrative actions -->
                     <processingControls:AdministrativeActionsView />
 
-                    <Border Classes="twain-section">
-                        <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
-                        <TextBlock Classes="twain-section-heading" Text="Page statistics"/>
-
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource TwainSpacingMedium}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{DynamicResource TwainSpacingSmall}">
-
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Words:"/>
-
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding WordCount}"/>
-
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Links:"/>
-
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LinkCount}"/>
-
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Images:"/>
-
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ImageCount}"/>
-
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Categories:"/>
-
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CategoryCount}"/>
-
-                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Interwiki links:"/>
-
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding InterwikiLinkCount}"/>
-
-                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Dates O/I/A:"/>
-
-                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource TwainSpacingSmall}">
-
-                                <TextBlock Text="{Binding IsoDateCount}"/>
-                                <TextBlock Text="/"/>
-                                <TextBlock Text="{Binding InternationalDateCount}"/>
-                                <TextBlock Text="/"/>
-                                <TextBlock Text="{Binding AmericanDateCount}"/>
-
-                            </StackPanel>
-
-                            </Grid>
-
-                        </StackPanel>
-                    </Border>
-
                     <wikilinks:WikilinkManagementView
                         x:Name="WikilinkManagement"
                         DataContext="{Binding $parent[workspace:WorkspaceView].((workspaceVm:WorkspaceViewModel)DataContext).WikilinkManagement}"/>

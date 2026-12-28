@@ -639,29 +639,133 @@
             Margin="12,0,12,8"
             IsVisible="{Binding #WorkspaceRoot.DataContext.IsCustomModulesVisible}" />
 
-        <!--
-        Workspace status bar.
-        -->
+<!-- Workspace status bar. -->
+<Border
+    Grid.Row="1"
+    Grid.Column="2"
+    Padding="12,6"
+    Background="{DynamicResource TwainSurfaceBrush}"
+    BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+    BorderThickness="0,1,0,0">
 
+    <Grid ColumnDefinitions="Auto,Auto,*">
+
+        <!-- Workspace status -->
+        <TextBlock
+            Grid.Column="0"
+            VerticalAlignment="Center"
+            Text="Ready" />
+
+        <!-- Separate workspace status from statistics -->
         <Border
-            Grid.Row="1"
+            Grid.Column="1"
+            Width="1"
+            Margin="12,0"
+            VerticalAlignment="Stretch"
+            Background="{DynamicResource TwainBorderSubtleBrush}" />
+
+        <!-- Separate workspace status from statistics -->
+        <Border
+            Grid.Column="1"
+            Width="1"
+            Margin="12,0"
+            VerticalAlignment="Stretch"
+            Background="{DynamicResource TwainBorderSubtleBrush}" />
+
+        <!-- Current article and session statistics -->
+        <ScrollViewer
             Grid.Column="2"
-            Padding="12,6"
-            Background="{DynamicResource TwainSurfaceBrush}"
-            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-            BorderThickness="0,1,0,0">
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled">
 
-            <Grid ColumnDefinitions="Auto,*,Auto">
+            <StackPanel
+                Orientation="Horizontal"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Right"
+                Spacing="12">
 
-                <TextBlock
-                    Grid.Column="0"
-                    VerticalAlignment="Center"
-                    Text="Ready" />
-
+                <!-- Current article statistics -->
                 <StackPanel
-                    Grid.Column="2"
                     Orientation="Horizontal"
-                    Spacing="20">
+                    Spacing="12">
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        ToolTip.Tip="Number of words in the current article">
+
+                        <TextBlock Text="Words:" />
+                        <TextBlock Text="{Binding Options.WordCount}" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        ToolTip.Tip="Number of links in the current article">
+
+                        <TextBlock Text="Links:" />
+                        <TextBlock Text="{Binding Options.LinkCount}" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        ToolTip.Tip="Number of images in the current article">
+
+                        <TextBlock Text="Images:" />
+                        <TextBlock Text="{Binding Options.ImageCount}" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        ToolTip.Tip="Number of categories in the current article">
+
+                        <TextBlock Text="Categories:" />
+                        <TextBlock Text="{Binding Options.CategoryCount}" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        ToolTip.Tip="Number of interwiki links in the current article">
+
+                        <TextBlock Text="Interwiki:" />
+                        <TextBlock Text="{Binding Options.InterwikiLinkCount}" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="3"
+                        ToolTip.Tip="ISO / International / American date counts">
+
+                        <TextBlock Text="Dates O/I/A:" />
+                        <TextBlock Text="{Binding Options.IsoDateCount}" />
+                        <TextBlock Text="/" />
+                        <TextBlock Text="{Binding Options.InternationalDateCount}" />
+                        <TextBlock Text="/" />
+                        <TextBlock Text="{Binding Options.AmericanDateCount}" />
+
+                    </StackPanel>
+
+                </StackPanel>
+
+                <!-- Separate article and session statistics -->
+                <Border
+                    Width="1"
+                    Margin="4,0"
+                    VerticalAlignment="Stretch"
+                    Background="{DynamicResource TwainBorderSubtleBrush}" />
+
+                <!-- Session statistics -->
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="12">
 
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Text="Pages/min:" />
@@ -672,10 +776,12 @@
                         <TextBlock Text="Edits/min:" />
                         <TextBlock Text="{Binding EditsPerMinute}" />
                     </StackPanel>
+
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Text="Total edits:" />
                         <TextBlock Text="{Binding TotalEdits}" />
                     </StackPanel>
+
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Text="Skipped:" />
                         <TextBlock Text="{Binding SkippedArticles}" />
@@ -683,9 +789,13 @@
 
                 </StackPanel>
 
-            </Grid>
+            </StackPanel>
 
-        </Border>
+        </ScrollViewer>
+
+    </Grid>
+
+</Border>
 
     </Grid>
 
