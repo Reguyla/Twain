@@ -1,7 +1,9 @@
-﻿using System;
+﻿using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using NUnit.Framework;
+using Twain.Core.API;
+using Twain.Core.Editing;
 using Twain.Core.Parse.Wikilinks;
 using Twain.UI.Wikilinks;
 
@@ -434,5 +436,329 @@ public sealed class WikilinkManagementViewModelTests
                 viewModel.DuplicateWikilinks[1].DisplayText,
                 Is.EqualTo("Example (2) (4)"));
         });
+    }
+
+    #region Redlink management
+
+    [Test]
+    public void Redlinks_InitiallyEmpty()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedlinks, Is.False);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_PopulatesRedlinks()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("Missing article", RedirectDestinationStatus.Missing),
+            ("Another article", RedirectDestinationStatus.Missing));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redlinks.Select(
+                    result => result.Occurrence.TargetTitle),
+                Is.EqualTo(new[]
+                {
+                "Missing article",
+                "Another article"
+                }));
+
+            Assert.That(viewModel.RedlinkCount, Is.EqualTo(2));
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.EqualTo(2));
+            Assert.That(viewModel.HasRedlinks, Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_PreservesOriginalResults()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("Missing article", RedirectDestinationStatus.Missing),
+            ("Another article", RedirectDestinationStatus.Missing));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        WikilinkAnalysisResult[] results =
+            viewModel.Redlinks.ToArray();
+
+        Assert.That(results, Has.Length.EqualTo(2));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                results[0],
+                Is.SameAs(analysis.Results[0]));
+
+            Assert.That(
+                results[1],
+                Is.SameAs(analysis.Results[1]));
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_CountsTargetsAndOccurrences()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("Missing article", RedirectDestinationStatus.Missing),
+            ("Another article", RedirectDestinationStatus.Missing),
+            ("Missing article", RedirectDestinationStatus.Missing));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redlinks.Count(), Is.EqualTo(3));
+            Assert.That(viewModel.RedlinkCount, Is.EqualTo(2));
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.EqualTo(3));
+            Assert.That(viewModel.HasRedlinks, Is.True);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_ExcludesNonRedlinks()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("Existing article", RedirectDestinationStatus.Exists),
+            ("Missing article", RedirectDestinationStatus.Missing),
+            ("Invalid article", RedirectDestinationStatus.Invalid),
+            ("Unconfirmed article", RedirectDestinationStatus.Unconfirmed),
+            ("Interwiki article", RedirectDestinationStatus.Interwiki));
+
+        viewModel.UpdateWikilinkAnalysis(analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redlinks.Select(
+                    result => result.Occurrence.TargetTitle),
+                Is.EqualTo(new[] { "Missing article" }));
+
+            Assert.That(viewModel.RedlinkCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_ReplacesPreviousResults()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Previous article", RedirectDestinationStatus.Missing)));
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Replacement article", RedirectDestinationStatus.Missing)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                viewModel.Redlinks.Select(
+                    result => result.Occurrence.TargetTitle),
+                Is.EqualTo(new[] { "Replacement article" }));
+
+            Assert.That(viewModel.RedlinkCount, Is.EqualTo(1));
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.EqualTo(1));
+        });
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Existing article", RedirectDestinationStatus.Exists)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedlinks, Is.False);
+        });
+    }
+
+    [Test]
+    public void UpdateWikilinkAnalysis_NullClearsRedlinksAndPreservesDuplicates()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Duplicate article", 3)
+        ]);
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Missing article", RedirectDestinationStatus.Missing)));
+
+        viewModel.UpdateWikilinkAnalysis(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedlinks, Is.False);
+
+            Assert.That(viewModel.DuplicateWikilinkCount, Is.EqualTo(1));
+            Assert.That(viewModel.HasDuplicateWikilinks, Is.True);
+
+            Assert.That(
+                viewModel.DuplicateWikilinks.Single().TargetTitle,
+                Is.EqualTo("Duplicate article"));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void UpdateWikilinkAnalysis_RaisesPropertyChangedNotifications(
+        bool clearAnalysis)
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        ArticleWikilinkAnalysis analysis = CreateWikilinkAnalysis(
+            ("Missing article", RedirectDestinationStatus.Missing));
+
+        if (clearAnalysis)
+        {
+            viewModel.UpdateWikilinkAnalysis(analysis);
+        }
+
+        List<string?> changedProperties = [];
+
+        viewModel.PropertyChanged += (_, args) =>
+            changedProperties.Add(args.PropertyName);
+
+        viewModel.UpdateWikilinkAnalysis(
+            clearAnalysis ? null : analysis);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.Redlinks)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.RedlinkCount)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.RedlinkOccurrenceCount)));
+
+            Assert.That(
+                changedProperties,
+                Does.Contain(
+                    nameof(WikilinkManagementViewModel.HasRedlinks)));
+        });
+    }
+
+    [Test]
+    public void Clear_RemovesAllWikilinkInformation()
+    {
+        WikilinkManagementViewModel viewModel = new();
+
+        viewModel.UpdateDuplicateWikilinks(
+        [
+            new("Duplicate article", 3)
+        ]);
+
+        viewModel.UpdateWikilinkAnalysis(
+            CreateWikilinkAnalysis(
+                ("Missing article", RedirectDestinationStatus.Missing)));
+
+        viewModel.Clear();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.DuplicateWikilinks, Is.Empty);
+            Assert.That(viewModel.DuplicateWikilinkCount, Is.Zero);
+            Assert.That(viewModel.HasDuplicateWikilinks, Is.False);
+
+            Assert.That(viewModel.Redlinks, Is.Empty);
+            Assert.That(viewModel.RedlinkCount, Is.Zero);
+            Assert.That(viewModel.RedlinkOccurrenceCount, Is.Zero);
+            Assert.That(viewModel.HasRedlinks, Is.False);
+        });
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Creates deterministic wikilink analysis results without
+    /// performing MediaWiki API requests.
+    /// </summary>
+    private static ArticleWikilinkAnalysis CreateWikilinkAnalysis(
+        params (string Title, RedirectDestinationStatus Status)[] links)
+    {
+        List<string> markup = [];
+        List<WikilinkAnalysisResult> results = [];
+
+        int startIndex = 0;
+
+        foreach (var link in links)
+        {
+            string originalText = $"[[{link.Title}]]";
+
+            WikilinkOccurrence occurrence = new()
+            {
+                OriginalText = originalText,
+                OriginalTarget = link.Title,
+                TargetTitle = link.Title,
+                StartIndex = startIndex,
+                TargetStartIndex = startIndex + 2,
+                LinkKind = WikilinkKind.Local,
+                NamespaceId = 0
+            };
+
+            RedirectResolution resolution = new()
+            {
+                OriginalTitle = link.Title,
+                NormalizedTitle = link.Title,
+                TargetTitle = link.Title,
+                SourceNamespace = 0,
+                TargetNamespace = 0,
+                DestinationStatus = link.Status
+            };
+
+            WikilinkAnalysisStatus analysisStatus =
+                resolution.IsResolved
+                    ? WikilinkAnalysisStatus.Resolved
+                    : WikilinkAnalysisStatus.Unconfirmed;
+
+            results.Add(
+                new WikilinkAnalysisResult(
+                    occurrence,
+                    analysisStatus,
+                    resolution));
+
+            markup.Add(originalText);
+
+            startIndex += originalText.Length + 1;
+        }
+
+        return new ArticleWikilinkAnalysis(
+            string.Join(" ", markup),
+            results);
     }
 }
