@@ -17,8 +17,12 @@ using Twain.CustomModules;
 using Twain.UI.BotSettings;
 using Twain.UI.Controls;
 using Twain.UI.Editor;
+using Twain.UI.FindReplace;
+using Twain.UI.Options;
+using Twain.UI.ReplaceSpecial;
 using Twain.UI.Settings;
 using Twain.UI.Shell;
+using Twain.UI.Templates;
 using Twain.UI.Themes;
 using Twain.UI.ViewModels.Workspaces;
 using Twain.UI.Views.Shell;
@@ -30,6 +34,11 @@ namespace Twain.UI.Views.Workspaces;
 /// </summary>
 public partial class WorkspaceView : UserControl
 {
+    /// <summary>
+    /// Holds the active advanced Find and Replace configuration window.
+    /// </summary>
+    private ReplaceSpecialWindow? _replaceSpecialWindow;
+
     private BotSettingsViewModel? _editingBotSettings;
     private CustomModule? _customModuleView;
     private WorkspaceViewModel? _navigationViewModel;
@@ -1475,5 +1484,176 @@ public partial class WorkspaceView : UserControl
         }
 
         await shell.OpenBotSettingsAsync();
+    }
+
+    /// <summary>
+    /// Opens the find and replace configuration dialog
+    /// using an independent working copy of the active settings.
+    /// </summary>
+    /// <param name="sender">
+    /// The object that raised the event.
+    /// </param>
+    /// <param name="e">
+    /// The event data associated with the click.
+    /// </param>
+    private async void FindReplaceNormalSettingsButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is not WorkspaceViewModel workspace ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        OptionsViewModel viewModel = workspace.Options;
+
+        FindReplaceViewModel activeSettings =
+            viewModel.FindReplace;
+
+        // Create an independent working copy of the configuration.
+        FindReplaceViewModel workingSettings = new()
+        {
+            IgnoreLinks = activeSettings.IgnoreLinks,
+            IgnoreMore = activeSettings.IgnoreMore,
+            AppendToSummary = activeSettings.AppendToSummary
+        };
+
+        workingSettings.LoadRows(
+            activeSettings.GetRows());
+
+        FindReplaceWindow window =
+            new(workingSettings);
+
+        bool accepted =
+            await window.ShowDialog<bool>(owner);
+
+        if (!accepted)
+        {
+            return;
+        }
+
+        // Apply the configuration only after explicit acceptance.
+        activeSettings.LoadRows(
+            workingSettings.GetRows());
+
+        activeSettings.IgnoreLinks =
+            workingSettings.IgnoreLinks;
+
+        activeSettings.IgnoreMore =
+            workingSettings.IgnoreMore;
+
+        activeSettings.AppendToSummary =
+            workingSettings.AppendToSummary;
+    }
+
+    /// <summary>
+    /// Shows or hides the Replace Special configuration window.
+    /// </summary>
+    /// <param name="sender">
+    /// The object that raised the event.
+    /// </param>
+    /// <param name="e">
+    /// The event data associated with the click.
+    /// </param>
+    private void FindReplaceAdvancedSettingsButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is not WorkspaceViewModel workspace)
+        {
+            return;
+        }
+
+        OptionsViewModel viewModel = workspace.Options;
+
+        if (_replaceSpecialWindow is null)
+        {
+            _replaceSpecialWindow = new ReplaceSpecialWindow();
+
+            _replaceSpecialWindow.LoadRules(
+                viewModel.AdvancedFindReplaceRules);
+
+            _replaceSpecialWindow.Closed +=
+                ReplaceSpecialWindow_Closed;
+
+            _replaceSpecialWindow.Show();
+            return;
+        }
+
+        if (_replaceSpecialWindow.IsVisible)
+        {
+            _replaceSpecialWindow.Hide();
+            return;
+        }
+
+        _replaceSpecialWindow.Show();
+    }
+
+    /// <summary>
+    /// Saves the advanced Find and Replace rules and clears
+    /// the cached configuration window.
+    /// </summary>
+    private void ReplaceSpecialWindow_Closed(
+        object? sender,
+        EventArgs e)
+    {
+        if (_replaceSpecialWindow is not null &&
+            DataContext is WorkspaceViewModel workspace)
+        {
+            workspace.Options.AdvancedFindReplaceRules =
+                _replaceSpecialWindow.GetRules();
+        }
+
+        _replaceSpecialWindow = null;
+    }
+
+    /// <summary>
+    /// Opens the template substitution configuration dialog.
+    /// </summary>
+    /// <param name="sender">
+    /// The object that raised the event.
+    /// </param>
+    /// <param name="e">
+    /// The event data associated with the click.
+    /// </param>
+    private async void TemplateSubstitutionButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is not WorkspaceViewModel workspace ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        OptionsViewModel viewModel = workspace.Options;
+
+        SubstTemplatesWindow window =
+            new(
+                viewModel.TemplateSubstitutionTemplates,
+                viewModel.TemplateSubstitutionExpandRecursively,
+                viewModel.TemplateSubstitutionIgnoreUnformatted,
+                viewModel.TemplateSubstitutionIncludeComments);
+
+        bool accepted =
+            await window.ShowDialog<bool>(owner);
+
+        if (!accepted)
+        {
+            return;
+        }
+
+        viewModel.TemplateSubstitutionTemplates =
+            [.. window.TemplateList];
+
+        viewModel.TemplateSubstitutionExpandRecursively =
+            window.ExpandRecursively;
+
+        viewModel.TemplateSubstitutionIgnoreUnformatted =
+            window.IgnoreUnformatted;
+
+        viewModel.TemplateSubstitutionIncludeComments =
+            window.IncludeComments;
     }
 }

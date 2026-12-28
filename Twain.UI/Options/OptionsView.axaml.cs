@@ -2,13 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using System.Collections.Generic;
-using System.Linq;
 using Twain.Core;
 using Twain.Core.Disambiguation;
-using Twain.UI.FindReplace;
-using Twain.UI.ReplaceSpecial;
 using Twain.UI.SkipOptions;
-using Twain.UI.Templates;
 
 namespace Twain.UI.Options;
 
@@ -22,8 +18,6 @@ namespace Twain.UI.Options;
 /// </remarks>
 public partial class OptionsView : UserControl
 {
-    private ReplaceSpecialWindow? _replaceSpecialWindow;
-
     private SkipOptionsWindow? _skipOptionsWindow;
 
     /// <summary>
@@ -161,171 +155,6 @@ public partial class OptionsView : UserControl
 
         viewModel.SelectedAutoChangeSkipOptions =
             [.. _skipOptionsWindow.SelectedItems];
-    }
-
-    /// <summary>
-    /// Opens the find and replace configuration dialog
-    /// using an independent working copy of the active settings.
-    /// </summary>
-    /// <param name="sender">
-    /// The object that raised the event.
-    /// </param>
-    /// <param name="e">
-    /// The event data associated with the click.
-    /// </param>
-    private async void FindReplaceNormalSettingsButton_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        if (DataContext is not OptionsViewModel viewModel ||
-            TopLevel.GetTopLevel(this) is not Window owner)
-        {
-            return;
-        }
-
-        FindReplaceViewModel activeSettings =
-            viewModel.FindReplace;
-
-        // Create an independent working copy of the configuration.
-        FindReplaceViewModel workingSettings = new()
-        {
-            IgnoreLinks = activeSettings.IgnoreLinks,
-            IgnoreMore = activeSettings.IgnoreMore,
-            AppendToSummary = activeSettings.AppendToSummary
-        };
-
-        workingSettings.LoadRows(
-            activeSettings.GetRows());
-
-        FindReplaceWindow window =
-            new(workingSettings);
-
-        bool accepted =
-            await window.ShowDialog<bool>(owner);
-
-        if (!accepted)
-        {
-            return;
-        }
-
-        // Apply the configuration only after explicit acceptance.
-        activeSettings.LoadRows(
-            workingSettings.GetRows());
-
-        activeSettings.IgnoreLinks =
-            workingSettings.IgnoreLinks;
-
-        activeSettings.IgnoreMore =
-            workingSettings.IgnoreMore;
-
-        activeSettings.AppendToSummary =
-            workingSettings.AppendToSummary;
-    }
-
-    /// <summary>
-    /// Shows or hides the Replace Special configuration window.
-    /// </summary>
-    /// <param name="sender">
-    /// The object that raised the event.
-    /// </param>
-    /// <param name="e">
-    /// The event data associated with the click.
-    /// </param>
-    private void FindReplaceAdvancedSettingsButton_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        if (DataContext is not OptionsViewModel viewModel)
-        {
-            return;
-        }
-
-        if (_replaceSpecialWindow is null)
-        {
-            _replaceSpecialWindow = new ReplaceSpecialWindow();
-
-            _replaceSpecialWindow.LoadRules(
-                viewModel.AdvancedFindReplaceRules);
-
-            _replaceSpecialWindow.Closed +=
-                ReplaceSpecialWindow_Closed;
-
-            _replaceSpecialWindow.Show();
-            return;
-        }
-
-        if (_replaceSpecialWindow.IsVisible)
-        {
-            _replaceSpecialWindow.Hide();
-            return;
-        }
-
-        _replaceSpecialWindow.Show();
-    }
-
-    /// <summary>
-    /// Clears the cached Replace Special window after it is closed.
-    /// </summary>
-    private void ReplaceSpecialWindow_Closed(
-        object? sender,
-        EventArgs e)
-    {
-        if (_replaceSpecialWindow is not null &&
-            DataContext is OptionsViewModel viewModel)
-        {
-            viewModel.AdvancedFindReplaceRules =
-                _replaceSpecialWindow.GetRules();
-        }
-
-        _replaceSpecialWindow = null;
-    }
-
-
-    /// <summary>
-    /// Opens the template substitution configuration dialog.
-    /// </summary>
-    /// <param name="sender">
-    /// The object that raised the event.
-    /// </param>
-    /// <param name="e">
-    /// The event data associated with the click.
-    /// </param>
-    private async void TemplateSubstitutionButton_Click(
-        object? sender,
-        RoutedEventArgs e)
-    {
-        if (DataContext is not OptionsViewModel viewModel ||
-            TopLevel.GetTopLevel(this) is not Window owner)
-        {
-            return;
-        }
-
-        SubstTemplatesWindow window =
-            new(
-                viewModel.TemplateSubstitutionTemplates,
-                viewModel.TemplateSubstitutionExpandRecursively,
-                viewModel.TemplateSubstitutionIgnoreUnformatted,
-                viewModel.TemplateSubstitutionIncludeComments);
-
-        bool accepted =
-            await window.ShowDialog<bool>(owner);
-
-        if (!accepted)
-        {
-            return;
-        }
-
-        viewModel.TemplateSubstitutionTemplates =
-            [.. window.TemplateList];
-
-        viewModel.TemplateSubstitutionExpandRecursively =
-            window.ExpandRecursively;
-
-        viewModel.TemplateSubstitutionIgnoreUnformatted =
-            window.IgnoreUnformatted;
-
-        viewModel.TemplateSubstitutionIncludeComments =
-            window.IncludeComments;
     }
 
     /// <summary>

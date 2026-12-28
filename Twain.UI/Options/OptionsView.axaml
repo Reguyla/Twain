@@ -176,23 +176,27 @@
 
                     <Border Classes="twain-section">
                         <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
-                    <TextBlock Classes="twain-section-heading" Text="Find and replace"/>
 
-                    <CheckBox Content="Enable find and replace" IsChecked="{Binding FindAndReplaceEnabled}"/>
+                            <TextBlock
+                                Classes="twain-section-heading"
+                                Text="Find and replace"/>
 
-                        <StackPanel Margin="20,0,0,0" Spacing="{DynamicResource TwainSpacingSmall}">
+                            <CheckBox
+                                Content="Enable find and replace"
+                                IsChecked="{Binding FindAndReplaceEnabled}"/>
 
-                        <Button x:Name="FindReplaceNormalSettingsButton" HorizontalAlignment="Stretch" Click="FindReplaceNormalSettingsButton_Click" Content="Normal settings" IsEnabled="{Binding FindAndReplaceEnabled}"/>
+                            <CheckBox
+                                Margin="20,0,0,0"
+                                Content="Skip if no replacement is made"
+                                IsChecked="{Binding SkipIfNoReplacement}"
+                                IsEnabled="{Binding FindAndReplaceEnabled}"/>
 
-                        <Button x:Name="FindReplaceAdvancedSettingsButton" HorizontalAlignment="Stretch" Click="FindReplaceAdvancedSettingsButton_Click" Content="Advanced settings" IsEnabled="{Binding FindAndReplaceEnabled}"/>
+                            <CheckBox
+                                Margin="20,0,0,0"
+                                Content="Skip if only minor replacements are made"
+                                IsChecked="{Binding SkipIfOnlyMinorReplacement}"
+                                IsEnabled="{Binding FindAndReplaceEnabled}"/>
 
-                        <Button x:Name="TemplateSubstitutionButton" HorizontalAlignment="Stretch" Click="TemplateSubstitutionButton_Click" Content="Template substitution" IsEnabled="{Binding FindAndReplaceEnabled}"/>
-
-                        </StackPanel>
-
-                        <CheckBox Margin="20,0,0,0" Content="Skip if no replacement is made" IsChecked="{Binding SkipIfNoReplacement}" IsEnabled="{Binding FindAndReplaceEnabled}"/>
-
-                        <CheckBox Margin="20,0,0,0" Content="Skip if only minor replacements are made" IsChecked="{Binding SkipIfOnlyMinorReplacement}" IsEnabled="{Binding FindAndReplaceEnabled}"/>
                         </StackPanel>
                     </Border>
 

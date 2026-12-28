@@ -298,6 +298,78 @@
 
                     <Separator IsVisible="{Binding IsNavigationExpanded}" Margin="0,8" />
 
+                    <!-- Find and Replace -->
+                    <TextBlock
+                        IsVisible="{Binding IsNavigationExpanded}"
+                        Margin="4,0,4,6"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                        Text="Find and Replace" />
+
+                    <Button
+                        Classes="twain-nav-action"
+                        Click="FindReplaceNormalSettingsButton_Click"
+                        ToolTip.Tip="Normal Find and Replace settings">
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+
+                            <PathIcon
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Data="M3,3 H13 V13 H3 Z M11,11 H21 V21 H11 Z M15,3 H21 V9 L18,6 Z" />
+
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="Normal settings" />
+
+                        </StackPanel>
+
+                    </Button>
+
+                    <Button
+                        Classes="twain-nav-action"
+                        Click="FindReplaceAdvancedSettingsButton_Click"
+                        ToolTip.Tip="Advanced Find and Replace settings">
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+
+                            <PathIcon
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Data="M3,4 H21 V7 H3 Z M3,11 H21 V14 H3 Z M3,18 H21 V21 H3 Z M7,2 H10 V9 H7 Z M15,9 H18 V16 H15 Z M7,16 H10 V23 H7 Z" />
+
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="Advanced settings" />
+
+                        </StackPanel>
+
+                    </Button>
+
+                    <Button
+                        Classes="twain-nav-action"
+                        Click="TemplateSubstitutionButton_Click"
+                        ToolTip.Tip="Template substitution settings">
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+
+                            <PathIcon
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Data="M9,2 H6 L4,5 V10 L2,12 L4,14 V19 L6,22 H9 V19 H7 V13 L5,12 L7,11 V5 H9 Z M15,2 H18 L20,5 V10 L22,12 L20,14 V19 L18,22 H15 V19 H17 V13 L19,12 L17,11 V5 H15 Z" />
+
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="Template substitution" />
+
+                        </StackPanel>
+
+                    </Button>
+
+                    <Separator
+                        IsVisible="{Binding IsNavigationExpanded}"
+                        Margin="0,8" />
+
                     <!-- Tools -->
 
                     <TextBlock IsVisible="{Binding IsNavigationExpanded}"
