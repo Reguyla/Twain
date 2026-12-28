@@ -3971,8 +3971,7 @@ public partial class WorkspaceViewModel : ObservableObject
                 await Editor.ClearRedlinkDecorationsRequested();
             }
 
-            if (!Preferences.General.HighlightRedLinks ||
-                CurrentArticle is null ||
+            if (CurrentArticle is null ||
                 Options.PreParseMode ||
                 IsPreparseRunning ||
                 BotSettings.AutoSaveEnabled ||
