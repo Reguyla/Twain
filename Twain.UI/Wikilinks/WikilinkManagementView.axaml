@@ -1,6 +1,7 @@
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wikilinks="using:Twain.Core.Parse.Wikilinks"
     xmlns:vm="using:Twain.UI.Wikilinks"
     x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
     x:DataType="vm:WikilinkManagementViewModel">
@@ -112,25 +113,32 @@
             </TabItem>
 
             <!-- Redirect wikilinks -->
-            <TabItem Header="Redirects">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="4">
+                        <TextBlock Text="Redlinks" />
+                        <TextBlock Text="{Binding RedlinkOccurrenceCount}"
+                                   Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                                   ToolTip.Tip="Total confirmed redlink occurrences" />
+                    </StackPanel>
+                </TabItem.Header>
 
-                <TextBlock
-                    Margin="12"
-                    Text="Redirect management is not yet available."
-                    TextWrapping="Wrap"
-                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+                <ListBox x:Name="RedlinksListBox"
+                         Margin="6"
+                         ItemsSource="{Binding Redlinks}"
+                         SelectionMode="Multiple"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
 
-            </TabItem>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="wikilinks:WikilinkAnalysisResult">
+                            <TextBlock Text="{Binding Occurrence.TargetTitle}"
+                                       ToolTip.Tip="{Binding Occurrence.OriginalText}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
 
-            <!-- Redlinks -->
-            <TabItem Header="Redlinks">
-
-                <TextBlock
-                    Margin="12"
-                    Text="Redlink management is not yet available."
-                    TextWrapping="Wrap"
-                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
-
+                </ListBox>
             </TabItem>
 
             <!-- Disambiguation wikilinks -->
