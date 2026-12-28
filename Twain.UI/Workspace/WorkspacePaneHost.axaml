@@ -7,6 +7,7 @@
     xmlns:vm="using:Twain.UI.ViewModels.Workspaces"
     xmlns:listControls="using:Twain.UI.Controls.Lists"
     xmlns:listViewModels="using:Twain.UI.ViewModels.Lists"
+    xmlns:wikilinks="using:Twain.UI.Wikilinks"
     x:DataType="vm:PaneViewModel"
     d:DesignWidth="400"
     d:DesignHeight="300"
@@ -244,17 +245,25 @@
                     VerticalContentAlignment="Stretch"
                     Content="{Binding Content}">
 
-                    <ContentControl.DataTemplates>
+                <ContentControl.DataTemplates>
 
-                        <!-- Make List pane -->
-                        <DataTemplate
-                            DataType="listViewModels:MakeListViewModel">
+                    <!-- Make List pane -->
+                    <DataTemplate
+                        DataType="listViewModels:MakeListViewModel">
 
-                            <listControls:MakeListControl />
+                        <listControls:MakeListControl />
 
-                        </DataTemplate>
+                    </DataTemplate>
 
-                    </ContentControl.DataTemplates>
+                    <!-- Wikilink Management pane -->
+                    <DataTemplate
+                        DataType="wikilinks:WikilinkManagementViewModel">
+
+                        <wikilinks:WikilinkManagementView />
+
+                    </DataTemplate>
+
+                </ContentControl.DataTemplates>
 
                 </ContentControl>
             </Border>

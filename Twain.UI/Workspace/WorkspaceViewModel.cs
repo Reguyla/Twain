@@ -1267,10 +1267,15 @@ public partial class WorkspaceViewModel : ObservableObject
             Options),
 
         CreatePane(
+            BuiltInPaneDefinitions.WikilinkManagement,
+            FindState(layout, BuiltInPaneIds.WikilinkManagement),
+            WikilinkManagement),
+
+        CreatePane(
             BuiltInPaneDefinitions.Diff,
             FindState(layout, BuiltInPaneIds.Diff),
             Diff)
-      };
+    };
     }
 
     private void ConfigureWorkspacePanes()
