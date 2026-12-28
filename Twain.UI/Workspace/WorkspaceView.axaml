@@ -472,14 +472,22 @@
             Grid.Column="1"
             Background="{DynamicResource TwainBorderSubtleBrush}" />
 
-        <!-- Options and editing share the workspace without changing its internal panes. -->
-        <Grid x:Name="OptionsSidebarGrid"
-              Grid.Row="0"
-              Grid.Column="2"
-              ColumnDefinitions="0,0,*">
+<!-- Primary editing workspace with independent upper and lower regions. -->
+<Grid
+    Grid.Row="0"
+    Grid.Column="2"
+    Margin="12,0,12,8"
+    RowDefinitions="*,8,*"
+    IsVisible="{Binding IsEditingVisible}">
+
+    <!-- Upper workspace: Options and Diff / Preview. -->
+    <Grid
+        x:Name="OptionsSidebarGrid"
+        Grid.Row="0"
+        ColumnDefinitions="0,0,*">
 
             <Border Grid.Column="0"
-                    Margin="12,0,0,8"
+                    Margin="0"
                     BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
@@ -573,41 +581,30 @@
             Article List, Monaco, and Article Alerts occupy the lower region.
             -->
 
-            <Grid
-                Grid.Row="0"
-                Grid.Column="2"
-                Margin="0,0,12,8"
-                RowDefinitions="*,8,*"
-                IsVisible="{Binding IsEditingVisible}">
+            <!-- Shared Diff / Preview output region. -->
+            <Grid Grid.Column="2">
 
-                <!-- Shared Diff / Preview output region -->
+                <!-- Existing Diff viewer -->
+                <ItemsControl
+                    IsVisible="{Binding IsDiffVisible}"
+                    ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                    ItemsSource="{Binding DocumentPanes}">
 
-                <Grid Grid.Row="0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Grid />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
 
-                    <!-- Existing Diff viewer -->
+                </ItemsControl>
 
-                    <ItemsControl
-                        Grid.Row="1"
-                        IsVisible="{Binding IsDiffVisible}"
-                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                        ItemsSource="{Binding DocumentPanes}">
+                <!-- Rendered MediaWiki preview -->
+                <preview:PreviewView
+                    IsVisible="{Binding IsPreviewVisible}" />
 
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Grid />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+            </Grid>
 
-                    </ItemsControl>
-
-                    <!-- Rendered MediaWiki preview -->
-
-                    <preview:PreviewView
-                        Grid.Row="1"
-                        IsVisible="{Binding IsPreviewVisible}" />
-
-                </Grid>
-
+            </Grid>
 
                 <GridSplitter
                     Grid.Row="1"
@@ -674,8 +671,6 @@
                         Grid.Column="4"
                         DataContext="{Binding ArticleAlerts}" />
 
-                </Grid>
-
             </Grid>
 
         </Grid>
@@ -727,14 +722,6 @@
             Grid.Column="0"
             VerticalAlignment="Center"
             Text="Ready" />
-
-        <!-- Separate workspace status from statistics -->
-        <Border
-            Grid.Column="1"
-            Width="1"
-            Margin="12,0"
-            VerticalAlignment="Stretch"
-            Background="{DynamicResource TwainBorderSubtleBrush}" />
 
         <!-- Separate workspace status from statistics -->
         <Border
