@@ -5,7 +5,7 @@
     x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
     x:DataType="vm:WikilinkManagementViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
 
         <!-- Pane header -->
         <Border
@@ -15,78 +15,136 @@
             BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
             BorderThickness="0,0,0,1">
 
-            <Grid ColumnDefinitions="*,Auto">
-
-                <TextBlock
-                    Grid.Column="0"
-                    Text="Wikilink Management"
-                    FontWeight="SemiBold"
-                    VerticalAlignment="Center"
-                    Foreground="{DynamicResource TwainTextPrimaryBrush}" />
-
-                <TextBlock
-                    Grid.Column="1"
-                    Margin="8,0,0,0"
-                    VerticalAlignment="Center"
-                    Foreground="{DynamicResource TwainTextSecondaryBrush}"
-                    Text="{Binding DuplicateWikilinkCount}"
-                    ToolTip.Tip="Number of distinct duplicate wikilink targets" />
-
-            </Grid>
+            <TextBlock
+                Text="Wikilink Management"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center"
+                Foreground="{DynamicResource TwainTextPrimaryBrush}" />
 
         </Border>
 
-        <!-- Duplicate wikilink list -->
-        <ListBox
-            Grid.Row="1"
-            x:Name="DuplicateWikilinksListBox"
-            Margin="6"
-            DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
-            SelectionMode="Multiple"
-            ScrollViewer.HorizontalScrollBarVisibility="Auto"
-            ScrollViewer.VerticalScrollBarVisibility="Auto"
-            ItemsSource="{Binding DuplicateWikilinks}">
+            <!-- Wikilink management categories -->
+            <TabControl
+                Grid.Row="1"
+                SelectedIndex="0">
 
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:DuplicateWikilinkItem">
+                <TabControl.Styles>
+                    <Style Selector="TabItem">
+                        <Setter Property="FontSize" Value="13" />
+                        <Setter Property="Padding" Value="8,4" />
+                    </Style>
+                </TabControl.Styles>
 
-                    <TextBlock
-                        Text="{Binding DisplayText}"
-                        ToolTip.Tip="{Binding DisplayText}" />
+            <!-- Duplicate wikilinks -->
+            <TabItem>
 
-                </DataTemplate>
-            </ListBox.ItemTemplate>
+                <TabItem.Header>
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="4">
 
-        </ListBox>
+                        <TextBlock Text="Duplicates" />
 
-        <!-- Duplicate wikilink actions -->
-        <WrapPanel
-            Grid.Row="2"
-            Margin="6"
-            Orientation="Horizontal"
-            IsEnabled="{Binding HasDuplicateWikilinks}">
+                        <TextBlock
+                            Text="{Binding DuplicateWikilinkCount}"
+                            Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                            ToolTip.Tip="Number of distinct duplicate wikilink targets" />
 
-            <Button
-                Content="Select All"
-                Margin="0,0,4,4"
-                Click="SelectAllDuplicateWikilinks_Click" />
+                    </StackPanel>
+                </TabItem.Header>
 
-            <Button
-                Content="Deselect All"
-                Margin="0,0,4,4"
-                Click="DeselectAllDuplicateWikilinks_Click" />
+                <Grid RowDefinitions="*,Auto">
 
-            <Button
-                Content="Delink Current"
-                Margin="0,0,4,4"
-                Click="RemoveWikilinkButton_Click" />
+                    <!-- Duplicate wikilink list -->
+                    <ListBox
+                        Grid.Row="0"
+                        x:Name="DuplicateWikilinksListBox"
+                        Margin="6"
+                        DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
+                        SelectionMode="Multiple"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                        ItemsSource="{Binding DuplicateWikilinks}">
 
-            <Button
-                Content="Delink Selected"
-                Margin="0,0,4,4"
-                Click="DelinkSelectedWikilinks_Click" />
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DuplicateWikilinkItem">
 
-        </WrapPanel>
+                                <TextBlock
+                                    Text="{Binding DisplayText}"
+                                    ToolTip.Tip="{Binding DisplayText}" />
+
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+
+                    </ListBox>
+
+                    <!-- Duplicate wikilink actions -->
+                    <WrapPanel
+                        Grid.Row="1"
+                        Margin="6"
+                        Orientation="Horizontal"
+                        IsEnabled="{Binding HasDuplicateWikilinks}">
+
+                        <Button
+                            Content="Select All"
+                            Margin="0,0,4,4"
+                            Click="SelectAllDuplicateWikilinks_Click" />
+
+                        <Button
+                            Content="Deselect All"
+                            Margin="0,0,4,4"
+                            Click="DeselectAllDuplicateWikilinks_Click" />
+
+                        <Button
+                            Content="Delink Current"
+                            Margin="0,0,4,4"
+                            Click="RemoveWikilinkButton_Click" />
+
+                        <Button
+                            Content="Delink Selected"
+                            Margin="0,0,4,4"
+                            Click="DelinkSelectedWikilinks_Click" />
+
+                    </WrapPanel>
+
+                </Grid>
+
+            </TabItem>
+
+            <!-- Redirect wikilinks -->
+            <TabItem Header="Redirects">
+
+                <TextBlock
+                    Margin="12"
+                    Text="Redirect management is not yet available."
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+            </TabItem>
+
+            <!-- Redlinks -->
+            <TabItem Header="Redlinks">
+
+                <TextBlock
+                    Margin="12"
+                    Text="Redlink management is not yet available."
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+            </TabItem>
+
+            <!-- Disambiguation wikilinks -->
+            <TabItem Header="Disambig">
+
+                <TextBlock
+                    Margin="12"
+                    Text="Disambiguation link management is not yet available."
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+            </TabItem>
+
+        </TabControl>
 
     </Grid>
 
