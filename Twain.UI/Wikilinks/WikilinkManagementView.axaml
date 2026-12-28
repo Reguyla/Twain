@@ -112,7 +112,7 @@
 
             </TabItem>
 
-            <!-- Redirect wikilinks -->
+            <!-- Redlinks -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal"
@@ -135,6 +135,51 @@
                         <DataTemplate x:DataType="wikilinks:WikilinkAnalysisResult">
                             <TextBlock Text="{Binding Occurrence.TargetTitle}"
                                        ToolTip.Tip="{Binding Occurrence.OriginalText}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+
+                </ListBox>
+            </TabItem>
+
+            <!-- Redirect wikilinks -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="4">
+                        <TextBlock Text="Redirects" />
+                        <TextBlock Text="{Binding RedirectOccurrenceCount}"
+                                   Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                                   ToolTip.Tip="Total redirected wikilink occurrences" />
+                    </StackPanel>
+                </TabItem.Header>
+
+                <ListBox x:Name="RedirectsListBox"
+                         Margin="6"
+                         ItemsSource="{Binding Redirects}"
+                         SelectionMode="Multiple"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="wikilinks:WikilinkAnalysisResult">
+                            <StackPanel Spacing="2"
+                                        Margin="0,2">
+
+                                <TextBlock Text="{Binding Occurrence.TargetTitle}"
+                                           ToolTip.Tip="{Binding Occurrence.OriginalText}" />
+
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="4">
+
+                                    <TextBlock Text="→"
+                                               Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                                    <TextBlock Text="{Binding Resolution.FullTarget}"
+                                               Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                                               FontSize="12" />
+
+                                </StackPanel>
+                            </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
 

@@ -70,6 +70,31 @@ public sealed class WikilinkManagementViewModel : ObservableObject
         _articleWikilinkAnalysis?.HasRedlinks ?? false;
 
     /// <summary>
+    /// Gets wikilink occurrences with observed redirect mappings.
+    /// </summary>
+    public IEnumerable<WikilinkAnalysisResult> Redirects =>
+        _articleWikilinkAnalysis?.Redirects
+        ?? Array.Empty<WikilinkAnalysisResult>();
+
+    /// <summary>
+    /// Gets the number of distinct redirect source titles.
+    /// </summary>
+    public int RedirectCount =>
+        _articleWikilinkAnalysis?.UniqueRedirectSourceCount ?? 0;
+
+    /// <summary>
+    /// Gets the total number of redirected wikilink occurrences.
+    /// </summary>
+    public int RedirectOccurrenceCount =>
+        _articleWikilinkAnalysis?.RedirectOccurrenceCount ?? 0;
+
+    /// <summary>
+    /// Gets whether redirect occurrences are available.
+    /// </summary>
+    public bool HasRedirects =>
+        _articleWikilinkAnalysis?.HasRedirects ?? false;
+
+    /// <summary>
     /// Updates the structured wikilink analysis displayed
     /// for the current article.
     /// </summary>
@@ -82,10 +107,17 @@ public sealed class WikilinkManagementViewModel : ObservableObject
     {
         _articleWikilinkAnalysis = analysis;
 
+        // Redlink information
         OnPropertyChanged(nameof(Redlinks));
         OnPropertyChanged(nameof(RedlinkCount));
         OnPropertyChanged(nameof(RedlinkOccurrenceCount));
         OnPropertyChanged(nameof(HasRedlinks));
+
+        // Redirect information
+        OnPropertyChanged(nameof(Redirects));
+        OnPropertyChanged(nameof(RedirectCount));
+        OnPropertyChanged(nameof(RedirectOccurrenceCount));
+        OnPropertyChanged(nameof(HasRedirects));
     }
 
     /// <summary>
