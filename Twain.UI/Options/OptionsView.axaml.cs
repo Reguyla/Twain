@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using System.Collections.Generic;
 using Twain.Core;
 using Twain.Core.Disambiguation;
 using Twain.UI.SkipOptions;
@@ -26,40 +25,7 @@ public partial class OptionsView : UserControl
     public OptionsView()
     {
         InitializeComponent();
-
-        WikilinkManagement.DuplicateWikilinkActivated +=
-            (_, targetTitle) =>
-                DuplicateWikilinkActivated?.Invoke(this, targetTitle);
-
-        WikilinkManagement.DuplicateWikilinkDelinkRequested +=
-            (_, _) =>
-                DuplicateWikilinkDelinkRequested?.Invoke(
-                    this,
-                    EventArgs.Empty);
-
-        WikilinkManagement.DuplicateWikilinksBatchDelinkRequested +=
-            (_, targets) =>
-                DuplicateWikilinksBatchDelinkRequested?.Invoke(
-                    this,
-                    targets);
     }
-
-    /// <summary>
-    /// Raised when the user requests navigation to a duplicate wikilink.
-    /// The event argument contains the target page title.
-    /// </summary
-    public event EventHandler<string>? DuplicateWikilinkActivated;
-
-    /// <summary>
-    /// Raised when the user requests removal of the selected duplicate wikilink.
-    /// </summary>
-    public event EventHandler? DuplicateWikilinkDelinkRequested;
-
-    /// <summary>
-    /// Requests batch delinking of the selected duplicate wikilinks.
-    /// </summary>
-    public event EventHandler<IReadOnlyList<string>>?
-        DuplicateWikilinksBatchDelinkRequested;
 
     /// <summary>
     /// Raised when the user requests regex typo fixing preferences.

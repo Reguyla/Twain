@@ -105,14 +105,14 @@ public partial class WorkspaceView : UserControl
         ArticleAlertsPanel.SettingsRequested +=
            ArticleAlertsPanel_SettingsRequested;
 
-        OptionsView.DuplicateWikilinkActivated += 
-            OptionsView_DuplicateWikilinkActivated;
+        WikilinkManagementPanel.DuplicateWikilinkActivated +=
+            WikilinkManagementPanel_DuplicateWikilinkActivated;
 
-        OptionsView.DuplicateWikilinkDelinkRequested +=
-           OptionsView_DuplicateWikilinkDelinkRequested;
+        WikilinkManagementPanel.DuplicateWikilinkDelinkRequested +=
+            WikilinkManagementPanel_DuplicateWikilinkDelinkRequested;
 
-        OptionsView.DuplicateWikilinksBatchDelinkRequested +=
-            OptionsView_DuplicateWikilinksBatchDelinkRequested;
+        WikilinkManagementPanel.DuplicateWikilinksBatchDelinkRequested +=
+            WikilinkManagementPanel_DuplicateWikilinksBatchDelinkRequested;
 
         OptionsView.RegexTypoPreferencesRequested +=
             OptionsView_RegexTypoPreferencesRequested;
@@ -677,7 +677,7 @@ public partial class WorkspaceView : UserControl
     /// Removes the currently navigated duplicate wikilink while
     /// preserving its displayed text.
     /// </summary>
-    private async void OptionsView_DuplicateWikilinkDelinkRequested(
+    private async void WikilinkManagementPanel_DuplicateWikilinkDelinkRequested(
         object? sender,
         EventArgs e)
     {
@@ -746,7 +746,7 @@ public partial class WorkspaceView : UserControl
     /// Delinks redundant occurrences of the selected duplicate
     /// wikilink targets while preserving their first occurrences.
     /// </summary>
-    private async void OptionsView_DuplicateWikilinksBatchDelinkRequested(
+    private async void WikilinkManagementPanel_DuplicateWikilinksBatchDelinkRequested(
         object? sender,
         IReadOnlyList<string> targets)
     {
@@ -851,7 +851,7 @@ public partial class WorkspaceView : UserControl
     /// <summary>
     /// Navigates to successive occurrences of a duplicate wikilink target.
     /// </summary>
-    private async void OptionsView_DuplicateWikilinkActivated(
+    private async void WikilinkManagementPanel_DuplicateWikilinkActivated(
         object? sender,
         string target)
     {

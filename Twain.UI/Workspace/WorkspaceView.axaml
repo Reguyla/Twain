@@ -14,6 +14,7 @@
     xmlns:preferences="using:Twain.UI.Preferences"
     xmlns:botSettings="using:Twain.UI.BotSettings"
     xmlns:customModules="clr-namespace:Twain.CustomModules;assembly=Twain.CustomModules"
+    xmlns:wikilinks="using:Twain.UI.Wikilinks"
     x:DataType="vm:WorkspaceViewModel"
     d:DesignWidth="1100"
     d:DesignHeight="700"
@@ -614,62 +615,85 @@
                     ResizeDirection="Rows"
                     ResizeBehavior="PreviousAndNext" />
 
-                <!-- Article list / editor / alerts -->
+            <!-- Lower workspace: Wikilink Management, Make List,
+                 Page Editor and Article Alerts. -->
+            <Grid
+                Grid.Row="2"
+                ColumnDefinitions="300,8,260,8,*,8,240">
 
-                <Grid
-                    Grid.Row="2"
-                    ColumnDefinitions="260,8,*,8,240">
+                <!-- Wikilink Management -->
+                <Border
+                    Grid.Column="0"
+                    BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4">
 
-                    <ItemsControl
-                        Grid.Column="0"
-                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                        ItemsSource="{Binding LeftPanes}">
+                    <wikilinks:WikilinkManagementView
+                        x:Name="WikilinkManagementPanel"
+                        DataContext="{Binding WikilinkManagement}" />
 
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Grid />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                </Border>
 
-                    </ItemsControl>
+                <!-- Splitter between Wikilink Management and Make List -->
+                <GridSplitter
+                    Grid.Column="1"
+                    Width="8"
+                    HorizontalAlignment="Stretch"
+                    Background="{DynamicResource TwainBorderSubtleBrush}"
+                    ResizeDirection="Columns"
+                    ResizeBehavior="PreviousAndNext" />
 
-                    <GridSplitter
-                        Grid.Column="1"
-                        Width="8"
-                        HorizontalAlignment="Stretch"
-                        Background="{DynamicResource TwainBorderSubtleBrush}"
-                        ResizeDirection="Columns"
-                        ResizeBehavior="PreviousAndNext" />
+                <!-- Make List -->
+                <ItemsControl
+                    Grid.Column="2"
+                    ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                    ItemsSource="{Binding LeftPanes}">
 
-                    <ItemsControl
-                        Grid.Column="2"
-                        ItemTemplate="{StaticResource WorkspacePaneTemplate}"
-                        ItemsSource="{Binding BottomPanes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Grid />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
 
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Grid />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                </ItemsControl>
 
-                    </ItemsControl>
+                <!-- Splitter between Make List and Page Editor -->
+                <GridSplitter
+                    Grid.Column="3"
+                    Width="8"
+                    HorizontalAlignment="Stretch"
+                    Background="{DynamicResource TwainBorderSubtleBrush}"
+                    ResizeDirection="Columns"
+                    ResizeBehavior="PreviousAndNext" />
 
+                <!-- Page Editor -->
+                <ItemsControl
+                    Grid.Column="4"
+                    ItemTemplate="{StaticResource WorkspacePaneTemplate}"
+                    ItemsSource="{Binding BottomPanes}">
 
-                    <!-- Vertical splitter between Page Editor and Article Alerts -->
-                    <GridSplitter
-                        Grid.Column="3"
-                        Width="8"
-                        HorizontalAlignment="Stretch"
-                        Background="{DynamicResource TwainBorderSubtleBrush}"
-                        ResizeDirection="Columns"
-                        ResizeBehavior="PreviousAndNext" />
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Grid />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
 
+                </ItemsControl>
 
-                    <!-- Article alerts for the currently processed article. -->
-                    <alerts:ArticleAlertsView
-                        x:Name="ArticleAlertsPanel"
-                        Grid.Column="4"
-                        DataContext="{Binding ArticleAlerts}" />
+                <!-- Splitter between Page Editor and Article Alerts -->
+                <GridSplitter
+                    Grid.Column="5"
+                    Width="8"
+                    HorizontalAlignment="Stretch"
+                    Background="{DynamicResource TwainBorderSubtleBrush}"
+                    ResizeDirection="Columns"
+                    ResizeBehavior="PreviousAndNext" />
+
+                <!-- Article Alerts -->
+                <alerts:ArticleAlertsView
+                    x:Name="ArticleAlertsPanel"
+                    Grid.Column="6"
+                    DataContext="{Binding ArticleAlerts}" />
 
             </Grid>
 

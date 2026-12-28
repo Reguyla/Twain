@@ -4,9 +4,6 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:processingControls="using:Twain.UI.Controls.Processing"
              xmlns:vm="using:Twain.UI.Options"
-             xmlns:wikilinks="using:Twain.UI.Wikilinks"
-             xmlns:workspace="using:Twain.UI.Views.Workspaces"
-             xmlns:workspaceVm="using:Twain.UI.ViewModels.Workspaces"
              x:Class="Twain.UI.Options.OptionsView"
              x:DataType="vm:OptionsViewModel"
              d:DesignWidth="320"
@@ -91,10 +88,6 @@
 
                     <!-- Administrative actions -->
                     <processingControls:AdministrativeActionsView />
-
-                    <wikilinks:WikilinkManagementView
-                        x:Name="WikilinkManagement"
-                        DataContext="{Binding $parent[workspace:WorkspaceView].((workspaceVm:WorkspaceViewModel)DataContext).WikilinkManagement}"/>
 
                     </StackPanel>
 

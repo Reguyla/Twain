@@ -1,53 +1,93 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Twain.UI.Wikilinks"
-             x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
-             x:DataType="vm:WikilinkManagementViewModel">
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Twain.UI.Wikilinks"
+    x:Class="Twain.UI.Wikilinks.WikilinkManagementView"
+    x:DataType="vm:WikilinkManagementViewModel">
 
-    <Border Classes="twain-section"
-            IsVisible="{Binding HasDuplicateWikilinks}">
+    <Grid RowDefinitions="Auto,*,Auto">
 
-        <StackPanel Spacing="{DynamicResource TwainSpacingSmall}">
+        <!-- Pane header -->
+        <Border
+            Grid.Row="0"
+            Padding="10,4"
+            Background="{DynamicResource TwainSurfaceBrush}"
+            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+            BorderThickness="0,0,0,1">
 
-<TextBlock Classes="twain-section-heading"
-           Text="Wikilink Management"/>
+            <Grid ColumnDefinitions="*,Auto">
 
-            <ListBox x:Name="DuplicateWikilinksListBox"
-                     DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
-                     MinHeight="80"
-                     SelectionMode="Multiple"
-                     ItemsSource="{Binding DuplicateWikilinks}">
+                <TextBlock
+                    Grid.Column="0"
+                    Text="Wikilink Management"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource TwainTextPrimaryBrush}" />
 
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DuplicateWikilinkItem">
-                        <TextBlock Text="{Binding DisplayText}"/>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0,0,0"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                    Text="{Binding DuplicateWikilinkCount}"
+                    ToolTip.Tip="Number of distinct duplicate wikilink targets" />
 
-            </ListBox>
+            </Grid>
 
-            <WrapPanel Orientation="Horizontal">
+        </Border>
 
-                <Button Content="Select All"
-                        Margin="0,0,4,4"
-                        Click="SelectAllDuplicateWikilinks_Click"/>
+        <!-- Duplicate wikilink list -->
+        <ListBox
+            Grid.Row="1"
+            x:Name="DuplicateWikilinksListBox"
+            Margin="6"
+            DoubleTapped="DuplicateWikilinksListBox_DoubleTapped"
+            SelectionMode="Multiple"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            ItemsSource="{Binding DuplicateWikilinks}">
 
-                <Button Content="Deselect All"
-                        Margin="0,0,4,4"
-                        Click="DeselectAllDuplicateWikilinks_Click"/>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:DuplicateWikilinkItem">
 
-                <Button Content="Delink Current"
-                        Margin="0,0,4,4"
-                        Click="RemoveWikilinkButton_Click"/>
+                    <TextBlock
+                        Text="{Binding DisplayText}"
+                        ToolTip.Tip="{Binding DisplayText}" />
 
-                <Button Content="Delink Selected"
-                        Margin="0,0,4,4"
-                        Click="DelinkSelectedWikilinks_Click"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
 
-            </WrapPanel>
+        </ListBox>
 
-        </StackPanel>
+        <!-- Duplicate wikilink actions -->
+        <WrapPanel
+            Grid.Row="2"
+            Margin="6"
+            Orientation="Horizontal"
+            IsEnabled="{Binding HasDuplicateWikilinks}">
 
-    </Border>
+            <Button
+                Content="Select All"
+                Margin="0,0,4,4"
+                Click="SelectAllDuplicateWikilinks_Click" />
+
+            <Button
+                Content="Deselect All"
+                Margin="0,0,4,4"
+                Click="DeselectAllDuplicateWikilinks_Click" />
+
+            <Button
+                Content="Delink Current"
+                Margin="0,0,4,4"
+                Click="RemoveWikilinkButton_Click" />
+
+            <Button
+                Content="Delink Selected"
+                Margin="0,0,4,4"
+                Click="DelinkSelectedWikilinks_Click" />
+
+        </WrapPanel>
+
+    </Grid>
 
 </UserControl>
