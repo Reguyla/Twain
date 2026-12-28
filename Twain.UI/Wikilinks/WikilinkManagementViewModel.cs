@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.Generic;
+using Twain.Core.Editing;
 using Twain.Core.Parse.Wikilinks;
 
 namespace Twain.UI.Wikilinks;
@@ -9,6 +10,8 @@ namespace Twain.UI.Wikilinks;
 /// </summary>
 public sealed class WikilinkManagementViewModel : ObservableObject
 {
+    private ArticleWikilinkAnalysis? _articleWikilinkAnalysis;
+
     /// <summary>
     /// Gets the duplicate wikilinks detected in the current article.
     /// </summary>
@@ -38,6 +41,51 @@ public sealed class WikilinkManagementViewModel : ObservableObject
             OnPropertyChanged(nameof(DuplicateWikilinkCount));
             OnPropertyChanged(nameof(HasDuplicateWikilinks));
         };
+    }
+
+    /// <summary>
+    /// Gets the confirmed redlink occurrences from the
+    /// current article wikilink analysis.
+    /// </summary>
+    public IEnumerable<WikilinkAnalysisResult> Redlinks =>
+        _articleWikilinkAnalysis?.Redlinks
+        ?? Array.Empty<WikilinkAnalysisResult>();
+
+    /// <summary>
+    /// Gets the number of distinct redlink targets.
+    /// </summary>
+    public int RedlinkCount =>
+        _articleWikilinkAnalysis?.UniqueRedlinkTargetCount ?? 0;
+
+    /// <summary>
+    /// Gets the total number of redlink occurrences.
+    /// </summary>
+    public int RedlinkOccurrenceCount =>
+        _articleWikilinkAnalysis?.RedlinkOccurrenceCount ?? 0;
+
+    /// <summary>
+    /// Gets whether confirmed redlinks are available.
+    /// </summary>
+    public bool HasRedlinks =>
+        _articleWikilinkAnalysis?.HasRedlinks ?? false;
+
+    /// <summary>
+    /// Updates the structured wikilink analysis displayed
+    /// for the current article.
+    /// </summary>
+    /// <param name="analysis">
+    /// The current article analysis, or null to clear
+    /// destination analysis information.
+    /// </param>
+    public void UpdateWikilinkAnalysis(
+        ArticleWikilinkAnalysis? analysis)
+    {
+        _articleWikilinkAnalysis = analysis;
+
+        OnPropertyChanged(nameof(Redlinks));
+        OnPropertyChanged(nameof(RedlinkCount));
+        OnPropertyChanged(nameof(RedlinkOccurrenceCount));
+        OnPropertyChanged(nameof(HasRedlinks));
     }
 
     /// <summary>
@@ -76,5 +124,7 @@ public sealed class WikilinkManagementViewModel : ObservableObject
     public void Clear()
     {
         DuplicateWikilinks.Clear();
+
+        UpdateWikilinkAnalysis(null);
     }
 }
