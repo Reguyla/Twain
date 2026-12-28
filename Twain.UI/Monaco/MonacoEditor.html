@@ -46,7 +46,7 @@
                 let suppressTextChanged = false;
                 let pasteMoreItems = [];
                 let pasteMoreContextKeys = [];
-                let redlinkDecorations;
+                let wikilinkDecorations;
 
                 function wrapSelectedText(activeEditor, prefix, suffix, source) {
                     const selection = activeEditor.getSelection();
@@ -113,7 +113,7 @@
                                     }
                                 });
 
-                        redlinkDecorations =
+                        wikilinkDecorations =
                             editor.createDecorationsCollection();
 
                         editor.addAction({
@@ -544,8 +544,8 @@
                                         []);
                                 }
 
-                                if (redlinkDecorations) {
-                                    redlinkDecorations.clear();
+                                if (wikilinkDecorations) {
+                                    wikilinkDecorations.clear();
                                 }
 
                                 if (suppressTextChanged) {
@@ -870,8 +870,8 @@
                                 []);
                         },
 
-                        setRedlinkDecorations: function (analyzedText, redlinks) {
-                            if (!editor || !redlinkDecorations) {
+                        setWikilinkDecorations: function (analyzedText, wikilinks) {
+                            if (!editor || !wikilinkDecorations) {
                                 return false;
                             }
 
@@ -881,29 +881,63 @@
                                 return false;
                             }
 
-                            if (!Array.isArray(redlinks)) {
+                            if (!Array.isArray(wikilinks)) {
                                 return false;
                             }
+
+                            // Supported wikilink decoration categories.
+                            const decorationStyles = new Map([
+                                ["redlink", {
+                                    description: "Twain redlink",
+                                    className: "twain-redlink"
+                                }]
+                            ]);
 
                             const textLength = model.getValueLength();
                             const decorations = [];
 
-                            for (const redlink of redlinks) {
-                                if (!Number.isInteger(redlink.offset) ||
-                                    !Number.isInteger(redlink.length) ||
-                                    redlink.offset < 0 ||
-                                    redlink.length <= 0 ||
-                                    redlink.offset >= textLength ||
-                                    redlink.length > textLength - redlink.offset) {
+                            for (const wikilink of wikilinks) {
+                                if (!wikilink ||
+                                    !Number.isInteger(wikilink.offset) ||
+                                    !Number.isInteger(wikilink.length) ||
+                                    wikilink.offset < 0 ||
+                                    wikilink.length <= 0 ||
+                                    wikilink.offset >= textLength ||
+                                    wikilink.length > textLength - wikilink.offset) {
+                                    continue;
+                                }
+
+                                const style =
+                                    decorationStyles.get(wikilink.kind);
+
+                                if (!style) {
                                     continue;
                                 }
 
                                 const start =
-                                    model.getPositionAt(redlink.offset);
+                                    model.getPositionAt(wikilink.offset);
 
                                 const end =
                                     model.getPositionAt(
-                                        redlink.offset + redlink.length);
+                                        wikilink.offset + wikilink.length);
+
+                                const options = {
+                                    description: style.description,
+                                    inlineClassName: style.className,
+
+                                    stickiness:
+                                        monaco.editor.TrackedRangeStickiness
+                                            .NeverGrowsWhenTypingAtEdges
+                                };
+
+                                if (typeof wikilink.hoverMessage === "string" &&
+                                    wikilink.hoverMessage.length > 0) {
+                                    options.hoverMessage = {
+                                        value: wikilink.hoverMessage,
+                                        isTrusted: false,
+                                        supportHtml: false
+                                    };
+                                }
 
                                 decorations.push({
                                     range: new monaco.Range(
@@ -912,34 +946,48 @@
                                         end.lineNumber,
                                         end.column),
 
-                                    options: {
-                                        description: "Twain redlink",
-                                        inlineClassName: "twain-redlink",
-
-                                        hoverMessage: {
-                                            value:
-                                                "Destination page does not exist: " +
-                                                redlink.targetTitle,
-                                            isTrusted: false,
-                                            supportHtml: false
-                                        },
-
-                                        stickiness:
-                                            monaco.editor.TrackedRangeStickiness
-                                                .NeverGrowsWhenTypingAtEdges
-                                    }
+                                    options: options
                                 });
                             }
 
-                            redlinkDecorations.set(decorations);
+                            wikilinkDecorations.set(decorations);
 
                             return true;
                         },
 
-                        clearRedlinkDecorations: function () {
-                            if (redlinkDecorations) {
-                                redlinkDecorations.clear();
+                        clearWikilinkDecorations: function () {
+                            if (wikilinkDecorations) {
+                                wikilinkDecorations.clear();
                             }
+                        },
+
+                        // Compatibility wrapper for the existing redlink
+                        // highlighting implementation.
+                        setRedlinkDecorations: function (analyzedText, redlinks) {
+                            if (!Array.isArray(redlinks)) {
+                                return false;
+                            }
+
+                            const wikilinks = redlinks
+                                .filter(redlink => redlink != null)
+                                .map(redlink => ({
+                                    offset: redlink.offset,
+                                    length: redlink.length,
+                                    kind: "redlink",
+
+                                    hoverMessage:
+                                        "Destination page does not exist: " +
+                                        redlink.targetTitle
+                                }));
+
+                            return window.twainEditor.setWikilinkDecorations(
+                                analyzedText,
+                                wikilinks);
+                        },
+
+                        // Compatibility wrapper retained during migration.
+                        clearRedlinkDecorations: function () {
+                            window.twainEditor.clearWikilinkDecorations();
                         },
 
                         runEditorAction: function (actionId) {
