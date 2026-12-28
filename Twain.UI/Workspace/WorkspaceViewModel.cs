@@ -3933,6 +3933,8 @@ public partial class WorkspaceViewModel : ObservableObject
         CurrentWikilinkAnalysis = null;
         _wikilinkAnalyzedArticle = null;
         _wikilinkAnalysisEditor = null;
+
+        WikilinkManagement.UpdateWikilinkAnalysis(null);
     }
 
     /// <summary>
@@ -4007,6 +4009,8 @@ public partial class WorkspaceViewModel : ObservableObject
             CurrentWikilinkAnalysis = analysis;
             _wikilinkAnalyzedArticle = article;
             _wikilinkAnalysisEditor = apiEditor;
+
+            WikilinkManagement.UpdateWikilinkAnalysis(analysis);
 
             if (Preferences.General.HighlightRedLinks &&
                 Editor.SetRedlinkDecorationsRequested is not null)
