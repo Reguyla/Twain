@@ -19,19 +19,15 @@ public static class ArticleReferenceScanner
         while ((index = text.IndexOf('<', index)) >= 0)
         {
             // Ignore references inside HTML comments.
-            if (text.AsSpan(index).StartsWith(
-                "<!--",
-                StringComparison.Ordinal))
+            if (WikitextCommentScanner.IsCommentAt(text, index))
             {
-                int commentEnd = text.IndexOf(
-                    "-->",
-                    index + 4,
-                    StringComparison.Ordinal);
-
-                if (commentEnd < 0)
+                if (!WikitextCommentScanner.TrySkip(
+                        text, index, out int commentEnd))
+                {
                     return Incomplete();
+                }
 
-                index = commentEnd + 3;
+                index = commentEnd;
                 continue;
             }
 

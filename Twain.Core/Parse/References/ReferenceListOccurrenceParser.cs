@@ -40,19 +40,15 @@ public static class ReferenceListOccurrenceParser
                 return null;
 
             // Ignore markup inside comments.
-            if (text.AsSpan(index).StartsWith(
-                "<!--",
-                StringComparison.Ordinal))
+            if (WikitextCommentScanner.IsCommentAt(text, index))
             {
-                int commentEnd = text.IndexOf(
-                    "-->",
-                    index + 4,
-                    StringComparison.Ordinal);
-
-                if (commentEnd < 0)
+                if (!WikitextCommentScanner.TrySkip(
+                        text, index, out int commentEnd))
+                {
                     return null;
+                }
 
-                index = commentEnd + 3;
+                index = commentEnd;
                 continue;
             }
 

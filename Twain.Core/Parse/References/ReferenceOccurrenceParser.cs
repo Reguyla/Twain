@@ -35,19 +35,15 @@ public static class ReferenceOccurrenceParser
             int tagStart = searchIndex++;
 
             // Ignore closing-tag examples inside HTML comments.
-            if (text.AsSpan(tagStart).StartsWith(
-                "<!--",
-                StringComparison.Ordinal))
+            if (WikitextCommentScanner.IsCommentAt(text, tagStart))
             {
-                int commentEnd = text.IndexOf(
-                    "-->",
-                    tagStart + 4,
-                    StringComparison.Ordinal);
-
-                if (commentEnd < 0)
+                if (!WikitextCommentScanner.TrySkip(
+                        text, tagStart, out int commentEnd))
+                {
                     return null;
+                }
 
-                searchIndex = commentEnd + 3;
+                searchIndex = commentEnd;
                 continue;
             }
 
