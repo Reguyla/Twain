@@ -393,6 +393,7 @@ public sealed class SessionWikilinkAnalysisTests
             Assert.That(result.IsRedlink, Is.False);
             Assert.That(result.Resolution!.TargetTitle, Is.EqualTo("Sandbox"));
             Assert.That(operations.QueryApiJsonCallCount, Is.EqualTo(1));
+            Assert.That(result.IsNormalWikilink, Is.True);
         });
     }
 
@@ -439,6 +440,7 @@ public sealed class SessionWikilinkAnalysisTests
             Assert.That(
                 result.Resolution!.TargetTitle,
                 Is.EqualTo("United States"));
+            Assert.That(result.IsNormalWikilink, Is.False);
         });
     }
 
@@ -478,6 +480,7 @@ public sealed class SessionWikilinkAnalysisTests
             Assert.That(
                 result.DestinationStatus,
                 Is.EqualTo(RedirectDestinationStatus.Missing));
+            Assert.That(result.IsNormalWikilink, Is.False);
         });
     }
 
@@ -508,6 +511,10 @@ public sealed class SessionWikilinkAnalysisTests
             Assert.That(
                 analysis.Results[2].Resolution,
                 Is.SameAs(analysis.Results[0].Resolution));
+
+            Assert.That(
+                analysis.Results.All(result => result.IsNormalWikilink),
+                Is.True);
         });
     }
 
@@ -534,9 +541,146 @@ public sealed class SessionWikilinkAnalysisTests
             Assert.That(analysis.Results[2].IsExcluded, Is.True);
             Assert.That(analysis.UniqueAnalyzedTargetCount, Is.EqualTo(1));
             Assert.That(operations.QueryApiJsonCallCount, Is.EqualTo(1));
+            Assert.That(
+                analysis.Results[0].IsNormalWikilink,
+                Is.True);
+
+            Assert.That(
+                analysis.Results[1].IsNormalWikilink,
+                Is.False);
+
+            Assert.That(
+                analysis.Results[2].IsNormalWikilink,
+                Is.False);
         });
     }
 
+    [Test]
+    public async Task Analyze_BrokenRedirect_IsNotNormalWikilinkOrRedlink()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiJsonResult = """
+            {
+                "query": {
+                    "redirects": [
+                        {
+                            "from": "Old page",
+                            "to": "Missing page"
+                        }
+                    ],
+                    "pages": [
+                        {
+                            "ns": 0,
+                            "title": "Missing page",
+                            "missing": true
+                        }
+                    ]
+                }
+            }
+            """
+        };
+
+        Session session = CreateSession(operations);
+
+        ArticleWikilinkAnalysis analysis =
+            await session.AnalyzeWikilinksAsync("[[Old page]]");
+
+        WikilinkAnalysisResult result =
+            analysis.Results.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsRedirect, Is.True);
+            Assert.That(result.IsNormalWikilink, Is.False);
+            Assert.That(result.IsRedlink, Is.False);
+            Assert.That(result.TargetExists, Is.False);
+
+            Assert.That(
+                result.DestinationStatus,
+                Is.EqualTo(RedirectDestinationStatus.Missing));
+        });
+    }
+
+    [Test]
+    public async Task Analyze_InvalidDestination_IsNotHighlighted()
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiJsonResult = """
+            {
+                "query": {
+                    "pages": [
+                        {
+                            "ns": 0,
+                            "title": "Invalid page",
+                            "invalid": true
+                        }
+                    ]
+                }
+            }
+            """
+        };
+
+        Session session = CreateSession(operations);
+
+        ArticleWikilinkAnalysis analysis =
+            await session.AnalyzeWikilinksAsync("[[Invalid page]]");
+
+        WikilinkAnalysisResult result =
+            analysis.Results.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsNormalWikilink, Is.False);
+            Assert.That(result.IsRedlink, Is.False);
+            Assert.That(result.IsRedirect, Is.False);
+
+            Assert.That(
+                result.DestinationStatus,
+                Is.EqualTo(RedirectDestinationStatus.Invalid));
+        });
+    }
+
+    [TestCase("Category:Example", 14)]
+    [TestCase("File:Example.png", 6)]
+    public async Task Analyze_ExistingNonArticleLink_IsNotNormalWikilink(
+    string title,
+    int namespaceId)
+    {
+        FakeApiEditModernOperations operations = new()
+        {
+            QueryApiJsonResult = $$"""
+            {
+                "query": {
+                    "pages": [
+                        {
+                            "pageid": 123,
+                            "ns": {{namespaceId}},
+                            "title": "{{title}}"
+                        }
+                    ]
+                }
+            }
+            """
+        };
+
+        Session session = CreateSession(operations);
+
+        ArticleWikilinkAnalysis analysis =
+            await session.AnalyzeWikilinksAsync($"[[{title}]]");
+
+        WikilinkAnalysisResult result =
+            analysis.Results.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.TargetExists, Is.True);
+            Assert.That(result.IsNormalWikilink, Is.False);
+            Assert.That(result.IsRedlink, Is.False);
+            Assert.That(result.IsRedirect, Is.False);
+        });
+    }
     #endregion
 
     #region Editor integration
