@@ -103,6 +103,12 @@ public partial class WorkspaceViewModel : ObservableObject
     private AsyncApiEdit? _wikilinkAnalysisEditor;
 
     /// <summary>
+    /// Identifies the current wikilink analysis generation.
+    /// Incremented whenever existing analysis is invalidated.
+    /// </summary>
+    private long _wikilinkAnalysisGeneration;
+
+    /// <summary>
     /// Requests a notification when an article is ready
     /// for manual review and saving.
     /// </summary>
@@ -3930,6 +3936,8 @@ public partial class WorkspaceViewModel : ObservableObject
     /// </summary>
     private void InvalidateWikilinkAnalysis()
     {
+        _wikilinkAnalysisGeneration++;
+
         CurrentWikilinkAnalysis = null;
         _wikilinkAnalyzedArticle = null;
         _wikilinkAnalysisEditor = null;
@@ -3964,11 +3972,19 @@ public partial class WorkspaceViewModel : ObservableObject
     {
         InvalidateWikilinkAnalysis();
 
+        long analysisGeneration =
+            _wikilinkAnalysisGeneration;
+
         try
         {
             if (Editor.ClearWikilinkDecorationsRequested is not null)
             {
                 await Editor.ClearWikilinkDecorationsRequested();
+            }
+
+            if (analysisGeneration != _wikilinkAnalysisGeneration)
+            {
+                return;
             }
 
             if (CurrentArticle is null ||
@@ -3994,9 +4010,10 @@ public partial class WorkspaceViewModel : ObservableObject
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Discard results if the editing context changed
-            // while the analysis was running.
-            if (!Options.IsProcessing ||
+            // Discard results if the analysis was superseded
+            // or the editing context changed while it was running.
+            if (analysisGeneration != _wikilinkAnalysisGeneration ||
+                !Options.IsProcessing ||
                 !ReferenceEquals(CurrentArticle, article) ||
                 !ReferenceEquals(Session.Editor, apiEditor) ||
                 !analysis.MatchesArticleText(
