@@ -431,6 +431,12 @@ public class GeneralPrefs
     public bool HighlightNormalWikilinks = false;
 
     /// <summary>
+    /// Determines whether links to redirect pages
+    /// are highlighted within the article editor.
+    /// </summary>
+    public bool HighlightRedirects = false;
+
+    /// <summary>
     /// Determines whether links to nonexistent pages
     /// are highlighted within the article editor.
     /// </summary>

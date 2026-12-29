@@ -520,6 +520,9 @@ public partial class PreferencesWindow : UserControl
         HighlightNormalWikilinksCheckBox.IsChecked =
             general.HighlightNormalWikilinks;
 
+        HighlightRedirectsCheckBox.IsChecked =
+            general.HighlightRedirects;
+
         UnicodifyWholePageCheckBox.IsChecked =
             preferences.Editprefs.Unicodify;
     }
@@ -722,6 +725,9 @@ public partial class PreferencesWindow : UserControl
 
         general.HighlightNormalWikilinks =
             HighlightNormalWikilinksCheckBox.IsChecked == true;
+
+        general.HighlightRedirects =
+            HighlightRedirectsCheckBox.IsChecked == true;
 
         ToolsPrefs tools =
             preferences.Tool;

@@ -4040,8 +4040,9 @@ public partial class WorkspaceViewModel : ObservableObject
                 CurrentWikilinkAnalysis;
 
             if ((!Preferences.General.HighlightRedLinks &&
-                 !Preferences.General.HighlightNormalWikilinks) ||
-                            CurrentArticle is null ||
+                 !Preferences.General.HighlightNormalWikilinks &&
+                 !Preferences.General.HighlightRedirects) ||
+                  CurrentArticle is null ||
                 analysis is null ||
                 !ReferenceEquals(
                     CurrentArticle,

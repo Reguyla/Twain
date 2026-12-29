@@ -540,7 +540,9 @@ public partial class ArticleEditorView : UserControl
                         (general.HighlightRedLinks &&
                          result.IsRedlink) ||
                         (general.HighlightNormalWikilinks &&
-                         result.IsNormalWikilink))
+                         result.IsNormalWikilink) ||
+                        (general.HighlightRedirects &&
+                         result.IsRedirect))
                     .Select(result => new
                     {
                         offset = result.Occurrence.StartIndex,
@@ -548,13 +550,20 @@ public partial class ArticleEditorView : UserControl
 
                         kind = result.IsRedlink
                             ? "redlink"
-                            : "normal",
+                            : result.IsRedirect
+                                ? "redirect"
+                                : "normal",
 
                         hoverMessage = result.IsRedlink
                             ? "Destination page does not exist: " +
                               result.Occurrence.TargetTitle
-                            : "Existing page: " +
-                              result.Occurrence.TargetTitle
+                            : result.IsRedirect
+                                ? "Redirect: " +
+                                  result.Occurrence.TargetTitle +
+                                  " → " +
+                                  result.Resolution?.FullTarget
+                                : "Existing page: " +
+                                  result.Occurrence.TargetTitle
                     }));
 
         await EditorWebView.InvokeScript(

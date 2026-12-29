@@ -569,6 +569,11 @@
                                 x:Name="HighlightRedLinksCheckBox"
                                 Content="Highlight red links" />
 
+                             <CheckBox
+                                x:Name="HighlightRedirectsCheckBox"
+                                Content="Highlight redirects"
+                                ToolTip.Tip="Highlight wikilinks that point to redirect pages." />
+
                         </StackPanel>
                     </Border>
 

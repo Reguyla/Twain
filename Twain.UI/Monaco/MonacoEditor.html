@@ -19,6 +19,22 @@
             overflow: hidden;
         }
 
+        /* Wikilinks pointing to redirect pages. */
+        .monaco-editor.vs .twain-wikilink-redirect {
+            color: #956000 !important;
+            text-decoration: underline dashed;
+        }
+
+        .monaco-editor.vs-dark .twain-wikilink-redirect {
+            color: #ffbf69 !important;
+            text-decoration: underline dashed;
+        }
+
+        .monaco-editor.hc-black .twain-wikilink-redirect {
+            color: #ffdd80 !important;
+            text-decoration: underline dashed;
+        }
+
         /* Confirmed existing local wikilink destinations. */
         .monaco-editor.vs .twain-wikilink-normal {
             color: #0645ad !important;
@@ -906,6 +922,10 @@
                                 ["normal", {
                                     description: "Twain normal wikilink",
                                     className: "twain-wikilink-normal"
+                                }],
+                                ["redirect", {
+                                    description: "Twain redirect",
+                                    className: "twain-wikilink-redirect"
                                 }],
                                 ["redlink", {
                                     description: "Twain redlink",
