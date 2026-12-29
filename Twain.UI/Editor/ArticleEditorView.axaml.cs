@@ -39,6 +39,12 @@ public partial class ArticleEditorView : UserControl
         Task.CompletedTask;
 
     /// <summary>
+    /// Identifies the most recent wikilink decoration request.
+    /// Prevents superseded requests from applying stale decorations.
+    /// </summary>
+    private long _wikilinkDecorationGeneration;
+
+    /// <summary>
     /// Initializes the article editor view.
     /// </summary>
     public ArticleEditorView()
@@ -514,6 +520,9 @@ public partial class ArticleEditorView : UserControl
     {
         ArgumentNullException.ThrowIfNull(analysis);
 
+        long decorationGeneration =
+            ++_wikilinkDecorationGeneration;
+
         if (!_monacoReady)
         {
             return;
@@ -521,7 +530,8 @@ public partial class ArticleEditorView : UserControl
 
         await _documentSynchronizationTask;
 
-        if (DataContext is not ArticleEditorViewModel viewModel ||
+        if (decorationGeneration != _wikilinkDecorationGeneration ||
+            DataContext is not ArticleEditorViewModel viewModel ||
             viewModel.Preferences is null ||
             !analysis.MatchesArticleText(
                 viewModel.Document.CurrentText))
@@ -671,10 +681,13 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Removes wikilink decorations from the article editor.
+    /// Removes wikilink decorations from the article editor
+    /// and invalidates pending decoration requests.
     /// </summary>
     private async Task ClearWikilinkDecorationsAsync()
     {
+        _wikilinkDecorationGeneration++;
+
         if (!_monacoReady)
         {
             return;
