@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Twain.Core.Alerts;
 using Twain.Core.Editing;
 using Twain.Core.Parse;
+using Twain.Core.Parse.Wikilinks;
 using Twain.UI.PasteMore;
 using Twain.UI.Themes;
 
@@ -554,21 +555,119 @@ public partial class ArticleEditorView : UserControl
                                 ? "redirect"
                                 : "normal",
 
-                        hoverMessage = result.IsRedlink
-                            ? "Destination page does not exist: " +
-                              result.Occurrence.TargetTitle
-                            : result.IsRedirect
-                                ? "Redirect: " +
-                                  result.Occurrence.TargetTitle +
-                                  " → " +
-                                  result.Resolution?.FullTarget
-                                : "Existing page: " +
-                                  result.Occurrence.TargetTitle
+                        hoverMessage =
+                            BuildWikilinkHoverMessage(result)
                     }));
 
         await EditorWebView.InvokeScript(
             $"window.twainEditor.setWikilinkDecorations(" +
             $"{textJson}, {wikilinksJson});");
+    }
+
+    /// <summary>
+    /// Builds contextual hover information for an analyzed
+    /// wikilink occurrence.
+    /// </summary>
+    /// <remarks>
+    /// Uses existing analysis results without performing
+    /// additional destination resolution or API requests.
+    /// </remarks>
+    private static string BuildWikilinkHoverMessage(
+        WikilinkAnalysisResult result)
+    {
+        string target = result.Occurrence.TargetTitle;
+
+        if (result.IsRedlink)
+        {
+            return $"Destination page does not exist: {target}";
+        }
+
+        if (result.IsRedirect)
+        {
+            return BuildRedirectHoverMessage(result);
+        }
+
+        if (result.IsNormalWikilink)
+        {
+            return $"Existing page: {target}";
+        }
+
+        return $"Wikilink: {target}";
+    }
+
+    /// <summary>
+    /// Builds contextual hover information for a redirect,
+    /// including observed resolution problems.
+    /// </summary>
+    private static string BuildRedirectHoverMessage(
+        WikilinkAnalysisResult result)
+    {
+        List<string> lines = new()
+    {
+        $"Redirect: {result.Occurrence.TargetTitle}"
+    };
+
+        string? destination = result.Resolution?.FullTarget;
+
+        if (!string.IsNullOrWhiteSpace(destination))
+        {
+            lines.Add(
+                result.IsResolved
+                    ? $"Destination: {destination}"
+                    : $"Observed target: {destination}");
+        }
+
+        if (result.IsMultipleLevelRedirect)
+        {
+            lines.Add($"Redirect steps: {result.RedirectCount}");
+        }
+
+        if (result.IsBrokenRedirect)
+        {
+            lines.Add("Warning: Destination page does not exist.");
+        }
+
+        if (result.IsCircularRedirect)
+        {
+            lines.Add("Warning: Circular redirect detected.");
+        }
+
+        if (result.IsInvalidDestination)
+        {
+            lines.Add("Warning: Invalid destination title.");
+        }
+
+        if (result.IsCrossNamespaceRedirect)
+        {
+            lines.Add("Cross-namespace redirect.");
+        }
+
+        if (result.IsSectionRedirect)
+        {
+            lines.Add("Redirect targets a page section.");
+        }
+
+        if (result.HasAmbiguousFragment)
+        {
+            lines.Add("Warning: Conflicting section fragments.");
+        }
+
+        if (result.HasNamespaceConflict)
+        {
+            lines.Add("Warning: Conflicting namespace information.");
+        }
+
+        if (result.IsIncomplete || result.IsUnconfirmed)
+        {
+            lines.Add("Warning: Destination resolution is unconfirmed.");
+        }
+
+        if (result.IsInterwiki)
+        {
+            lines.Add("Interwiki destination.");
+        }
+
+        return string.Join("\n\n", lines);
     }
 
     /// <summary>
