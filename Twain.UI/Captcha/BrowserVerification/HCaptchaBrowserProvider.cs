@@ -36,23 +36,7 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         HCaptchaConfiguration configuration =
             HCaptchaConfigurationResolver.Resolve(pendingEdit);
 
-        if (!Uri.TryCreate(
-                pendingEdit.Context.ApiUrl,
-                UriKind.Absolute,
-                out Uri? apiUri) ||
-            (apiUri.Scheme != Uri.UriSchemeHttps &&
-             apiUri.Scheme != Uri.UriSchemeHttp))
-        {
-            throw new InvalidOperationException(
-                "The wiki API URL is invalid.");
-        }
-
-        Uri baseUri = new UriBuilder(apiUri)
-        {
-            Path = "/",
-            Query = string.Empty,
-            Fragment = string.Empty
-        }.Uri;
+        Uri baseUri = ResolveBaseUri(pendingEdit.Context.ApiUrl);
 
         string verificationId = Guid.NewGuid().ToString("N");
 
@@ -221,6 +205,40 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         {
             webView.WebMessageReceived -= OnWebMessageReceived;
         }
+    }
+
+    /// <summary>
+    /// Validates the wiki API URL and resolves the base URI
+    /// used by the CAPTCHA verification browser.
+    /// </summary>
+    /// <param name="apiUrl">
+    /// The API URL of the current wiki.
+    /// </param>
+    /// <returns>
+    /// The base URI of the wiki.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The API URL is invalid or uses an unsupported scheme.
+    /// </exception>
+    private static Uri ResolveBaseUri(string apiUrl)
+    {
+        if (!Uri.TryCreate(
+                apiUrl,
+                UriKind.Absolute,
+                out Uri? apiUri) ||
+            (apiUri.Scheme != Uri.UriSchemeHttps &&
+             apiUri.Scheme != Uri.UriSchemeHttp))
+        {
+            throw new InvalidOperationException(
+                "The wiki API URL is invalid.");
+        }
+
+        return new UriBuilder(apiUri)
+        {
+            Path = "/",
+            Query = string.Empty,
+            Fragment = string.Empty
+        }.Uri;
     }
 
     /// <summary>
