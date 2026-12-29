@@ -19,36 +19,17 @@
             overflow: hidden;
         }
 
-        /* Wikilinks pointing to redirect pages. */
-        .monaco-editor.vs .twain-wikilink-redirect {
-            color: #956000 !important;
-            text-decoration: underline dashed;
-        }
-
-        .monaco-editor.vs-dark .twain-wikilink-redirect {
-            color: #ffbf69 !important;
-            text-decoration: underline dashed;
-        }
-
-        .monaco-editor.hc-black .twain-wikilink-redirect {
-            color: #ffdd80 !important;
-            text-decoration: underline dashed;
-        }
-
         /* Confirmed existing local wikilink destinations. */
         .monaco-editor.vs .twain-wikilink-normal {
             color: #0645ad !important;
-            text-decoration: underline;
         }
 
         .monaco-editor.vs-dark .twain-wikilink-normal {
             color: #80b3ff !important;
-            text-decoration: underline;
         }
 
         .monaco-editor.hc-black .twain-wikilink-normal {
             color: #99ccff !important;
-            text-decoration: underline;
         }
 
         /* Confirmed missing wikilink destinations. */
@@ -62,6 +43,35 @@
 
         .monaco-editor.hc-black .twain-redlink {
             color: #ff9999 !important;
+        }
+
+        /* Wikilinks pointing to redirect pages. */
+        .monaco-editor.vs .twain-wikilink-redirect {
+            color: #956000 !important;
+        }
+
+        .monaco-editor.vs-dark .twain-wikilink-redirect {
+            color: #ffbf69 !important;
+        }
+
+        .monaco-editor.hc-black .twain-wikilink-redirect {
+            color: #ffdd80 !important;
+        }
+
+        /* Category-specific decoration styles. */
+        .monaco-editor .twain-wikilink-normal {
+            text-decoration-line: underline;
+            text-decoration-style: solid;
+        }
+
+        .monaco-editor .twain-redlink {
+            text-decoration-line: underline;
+            text-decoration-style: wavy;
+        }
+
+        .monaco-editor .twain-wikilink-redirect {
+            text-decoration-line: underline;
+            text-decoration-style: dashed;
         }
     </style>
 </head>
