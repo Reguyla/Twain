@@ -258,4 +258,170 @@ public static class ReferenceTagSimplifier
                 original,
                 replacement));
     }
+
+    /// <summary>
+    /// Removes empty unnamed references using structured
+    /// reference parsing and validated source modifications.
+    /// </summary>
+    /// <remarks>
+    /// Named references, references with additional attributes,
+    /// and protected content are preserved.
+    /// </remarks>
+    public static string RemoveEmptyUnnamedReferences(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var scan = ArticleReferenceScanner.Scan(text);
+
+        // Allow narrowly scoped recovery of malformed,
+        // completely empty nested unnamed references.
+        if (!scan.IsComplete)
+            return RemoveEmptyNestedReferences(text);
+
+        List<TextModification> modifications = new();
+
+        foreach (var reference in scan.References)
+        {
+            // Preserve self-closing references.
+            if (reference.IsSelfClosing)
+                continue;
+
+            // Preserve named references and references with
+            // any other attributes.
+            if (reference.OpeningTag.Attributes.Count != 0)
+                continue;
+
+            // Preserve references containing actual content.
+            if (!string.IsNullOrWhiteSpace(reference.Content))
+                continue;
+
+            // Preserve reference-list contents until dedicated
+            // reference-list cleanup is implemented.
+            if (scan.GetContainingReferenceList(reference) is not null)
+                continue;
+
+            modifications.Add(
+                new TextModification(
+                    reference.Start,
+                    reference.RawText,
+                    string.Empty));
+        }
+
+        return TextModificationApplicator.TryApply(
+            text,
+            modifications,
+            out string result)
+            ? result
+            : text;
+    }
+
+    /// <summary>
+    /// Recovers malformed nested unnamed references when
+    /// their entire content consists of whitespace and
+    /// additional empty unnamed references.
+    /// </summary>
+    private static string RemoveEmptyNestedReferences(string text)
+    {
+        if (!ProtectedSourceRangeScanner.TryScan(
+                text, out var protectedRanges))
+        {
+            return text;
+        }
+
+        List<TextModification> modifications = new();
+
+        int index = 0;
+
+        while ((index = text.IndexOf(
+                    "<ref>",
+                    index,
+                    StringComparison.Ordinal)) >= 0)
+        {
+            int start = index;
+
+            // Do not inspect references inside protected regions.
+            if (protectedRanges.Any(range => range.Contains(start)))
+            {
+                index += "<ref>".Length;
+                continue;
+            }
+
+            int position = start;
+            int depth = 0;
+            int maximumDepth = 0;
+            bool complete = false;
+
+            while (position < text.Length)
+            {
+                SkipWhitespace(text, ref position);
+
+                if (text.AsSpan(position).StartsWith(
+                        "<ref>", StringComparison.Ordinal))
+                {
+                    depth++;
+                    maximumDepth = Math.Max(maximumDepth, depth);
+
+                    position += "<ref>".Length;
+                    continue;
+                }
+
+                if (depth > 0 &&
+                    text.AsSpan(position).StartsWith(
+                        "</ref>", StringComparison.Ordinal))
+                {
+                    depth--;
+                    position += "</ref>".Length;
+
+                    if (depth == 0)
+                    {
+                        complete = true;
+                        break;
+                    }
+
+                    continue;
+                }
+
+                // Any other content makes recovery unsafe.
+                break;
+            }
+
+            if (complete &&
+                maximumDepth > 1 &&
+                !protectedRanges.Any(range =>
+                    range.Overlaps(start, position - start)))
+            {
+                modifications.Add(
+                    new TextModification(
+                        start,
+                        text.Substring(start, position - start),
+                        string.Empty));
+
+                index = position;
+            }
+            else
+            {
+                // Do not attempt recovery inside a rejected
+                // reference structure.
+                index = Math.Max(
+                    start + "<ref>".Length,
+                    position);
+            }
+        }
+
+        if (modifications.Count == 0)
+            return text;
+
+        if (!TextModificationApplicator.TryApply(
+                text, modifications, out string result))
+        {
+            return text;
+        }
+
+        // Only accept recovery when it resolves the incomplete
+        // reference structure.
+        if (!ArticleReferenceScanner.Scan(result).IsComplete)
+            return text;
+
+        return result;
+    }
 }

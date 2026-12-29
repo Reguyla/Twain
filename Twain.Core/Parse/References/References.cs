@@ -1080,7 +1080,6 @@ public partial class Parsers
     // <ref>...<ref/> or <ref>...</red> --> <ref>...</ref>
     private static readonly Regex RedRef = new Regex(@"(<\s*ref(?:\s+name\s*=[^<>]*?)?\s*>[^<>""]+?)<\s*(?:/\s*red|ref\s*/)\s*>", RegexOptions.IgnoreCase);
     private static readonly Regex AllTagsSpace = new Regex(@"<[^<>]+> *");
-    private static readonly Regex EmptyRefTags = new Regex(@"<ref>\s*</ref>");
     private static readonly Regex NamedRefExcessQuotes = new Regex(@"(<ref\s+name\s*=\s*"")([^<>]+?)(""\s*/?\s*>)");
 
     private static readonly Regex AdditionalReferenceAttribute = new Regex(
@@ -1161,26 +1160,10 @@ public partial class Parsers
                 "$1");
         }
 
-        // Remove empty unnamed references.
-        // Stop when no eligible replacements remain.
-        while (EmptyRefTags.IsMatch(articleText))
-        {
-            string updatedText =
-                ProtectedRegexReplacement.Replace(
-                    articleText,
-                    EmptyRefTags,
-                    string.Empty);
-
-            if (string.Equals(
-                    articleText,
-                    updatedText,
-                    StringComparison.Ordinal))
-            {
-                break;
-            }
-
-            articleText = updatedText;
-        }
+        // Remove empty unnamed references using structured parsing.
+        articleText =
+            ReferenceTagSimplifier.RemoveEmptyUnnamedReferences(
+                articleText);
 
         // Remove spaces at the beginning of reference content.
         if (AllTagsList.Any(s => s.EndsWith(" ")))
