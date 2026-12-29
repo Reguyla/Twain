@@ -25,6 +25,8 @@ public partial class ArticleEditorView : UserControl
 {
     private ArticleDocumentViewModel? _subscribedDocument;
 
+    private ArticleEditorViewModel? _subscribedViewModel;
+
     private bool _updatingDocumentFromMonaco;
 
     private readonly PasteMoreConfiguration _pasteMore = new();
@@ -750,11 +752,31 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Updates the document subscription when the editor data context changes.
+    /// Updates document subscriptions and editor callbacks
+    /// when the editor data context changes.
     /// </summary>
     protected override void OnDataContextChanged(
         EventArgs e)
     {
+        _wikilinkDecorationGeneration++;
+
+        if (_subscribedViewModel is not null)
+        {
+            if (_subscribedViewModel.SetWikilinkDecorationsRequested ==
+                SetWikilinkDecorationsAsync)
+            {
+                _subscribedViewModel.SetWikilinkDecorationsRequested =
+                    null;
+            }
+
+            if (_subscribedViewModel.ClearWikilinkDecorationsRequested ==
+                ClearWikilinkDecorationsAsync)
+            {
+                _subscribedViewModel.ClearWikilinkDecorationsRequested =
+                    null;
+            }
+        }
+
         if (_subscribedDocument is not null)
         {
             _subscribedDocument.PropertyChanged -=
@@ -762,10 +784,13 @@ public partial class ArticleEditorView : UserControl
         }
 
         _subscribedDocument = null;
+        _subscribedViewModel = null;
 
         if (DataContext is ArticleEditorViewModel viewModel)
         {
+            _subscribedViewModel = viewModel;
             _subscribedDocument = viewModel.Document;
+
             _subscribedDocument.PropertyChanged +=
                 Document_PropertyChanged;
 
@@ -789,10 +814,36 @@ public partial class ArticleEditorView : UserControl
         }
 
         base.OnDataContextChanged(e);
+
+        if (_monacoReady)
+        {
+            _documentSynchronizationTask =
+                SynchronizeEditorContextAsync();
+        }
     }
 
     /// <summary>
-    /// Synchronizes document text changes to the Monaco editor.
+    /// Synchronizes Monaco with the current editor context
+    /// after invalidating decorations from the previous context.
+    /// </summary>
+    private async Task SynchronizeEditorContextAsync()
+    {
+        try
+        {
+            await ClearWikilinkDecorationsAsync();
+
+            await LoadDocumentTextAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Editor context synchronization failed: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes document text changes to the Monaco editor
+    /// and invalidates outdated wikilink decoration requests.
     /// </summary>
     private async void Document_PropertyChanged(
         object? sender,
@@ -803,6 +854,8 @@ public partial class ArticleEditorView : UserControl
         {
             return;
         }
+
+        _wikilinkDecorationGeneration++;
 
         if (_updatingDocumentFromMonaco)
         {
