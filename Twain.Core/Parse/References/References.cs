@@ -18,6 +18,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
 using Twain.Core.Parse.References;
+using Twain.Core.Parse.Shared;
 
 namespace Twain.Core.Parse;
 
@@ -1087,90 +1088,204 @@ public partial class Parsers
     RegexOptions.Compiled);
 
     // Covered by TestFixReferenceTags
+    // Covered by TestFixReferenceTags
+    // Covered by FixReferenceTagsProtectionTests
     /// <summary>
-    /// Various fixes to the formatting of &lt;ref&gt; reference tags including case conversion and trimming excess whitespace
+    /// Various fixes to the formatting of reference tags,
+    /// including case conversion and trimming excess whitespace.
     /// </summary>
-    /// <param name="articleText">The wiki text of the article</param>
+    /// <remarks>
+    /// Comments and supported protected regions are preserved.
+    /// </remarks>
+    /// <param name="articleText">The wiki text of the article.</param>
     /// <returns>The modified article text.</returns>
     public static string FixReferenceTags(string articleText)
     {
-        // Performance strategy: get all tags in article, filter down to tags that look like ref tags, ignore valid tags, only apply regexes where relevant tags are found
-        List<string> AllTagsList = Tools.DeduplicateList((from Match m in AllTagsSpace.Matches(articleText)
-                                                          where m.Value.IndexOf("re", StringComparison.OrdinalIgnoreCase) > 0
-                                                                && !m.Value.Equals("<ref>") && !m.Value.Equals("</ref>") && !m.Value.StartsWith(@"<references")
-                                                          select m.Value).ToList());
-
-        // fix incorrect closing </ref>
-        articleText = Regex.Replace(articleText, "</ref ?\r\n", "</ref>\r\n");
-
-        // <REF>, </REF> and <Ref> to lowercase ref
-        if (AllTagsList.Any(s => Regex.IsMatch(s, @"R[Ee][Ff]|r[Ee]F")))
-            articleText = Regex.Replace(articleText, @"(<\s*\/?\s*)(?:R[Ee][Ff]|r[Ee]F)(\s*(?:>|name\s*=))", "$1ref$2");
-
-        // remove any spaces between consecutive references -- WP:REFPUNC
-        if (AllTagsList.Any(s => s.EndsWith(" ")))
-            articleText = Regex.Replace(articleText, @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>) +(?=<ref(?:\s*name\s*=[^{}<>]+?\s*\/?\s*)?>)", "$1");
-
-        // ensure a space between a reference and text (reference within a paragraph) -- WP:REFPUNC
-        articleText = Regex.Replace(articleText, @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>)(\w)", "$1 $2");
-
-        // remove spaces between punctuation and references -- WP:REFPUNC
-        if (articleText.Contains(" <ref"))
-            articleText = Regex.Replace(articleText, @"(?<=[,\.:;]) +(<ref(?:\s*name\s*=[^{}<>]+?\s*\/?\s*)?>)", "$1");
-
-        // empty <ref>...</ref> tags
-        while (EmptyRefTags.IsMatch(articleText))
-            articleText = EmptyRefTags.Replace(articleText, string.Empty);
-
-        // Trailing spaces at the beginning of a reference, within the reference
-        if (AllTagsList.Any(s => s.EndsWith(" ")))
-            articleText = Regex.Replace(articleText, @"(<ref[^<>\{\}\/]*>) +", "$1");
-
-        // whitespace cleaning of </ref>
-        if (AllTagsList.Any(s => Regex.IsMatch(s, @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>")))
-            articleText = Regex.Replace(articleText, @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>", "</ref>");
-
-        // trim trailing spaces at the end of a reference, within the reference
-        if (articleText.Contains(@" </ref>"))
-            articleText = Regex.Replace(articleText, @" +</ref>", "</ref>");
-
-        if (AllTagsList.Any(s => s.StartsWith("<ref/>") || s.StartsWith("</red>")))
-            articleText = RedRef.Replace(articleText, "$1</ref>");
-
-        // Chinese do not use spaces to separate sentences
-        if (Variables.LangCode.Equals("zh"))
-            articleText = Regex.Replace(articleText, @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>) +", "$1");
-
-        // Performance: apply ref tag fixes only if have ref tags that might be invalid
-        if (AllTagsList.Any(s => !Regex.IsMatch(s, @"(?:<ref name *= *[\w0-9\-.]+( ?/)?>|<ref name *= *""[^{}""<>]+""( ?/)?>)|</ref>")))
+        // Do not process articles with incomplete protected regions.
+        if (!ProtectedSourceRangeScanner.TryScan(
+                articleText, out var protectedRanges))
         {
-            // empty ref name: <ref name=> or <ref name = group =>
-            // T199058: <ref name="">x</ref> then <ref name=""/> is valid, don't remove former if latter also exists
-            if (!AllTagsList.Any(t => Regex.IsMatch(t, @"name *= *"""" */>")))
-                articleText = Regex.Replace(articleText, @"<\s*ref\s+name[\s""]*=?[\s""]*(?:group\s*=\s*)?>", "<ref>");
+            return articleText;
+        }
 
-            articleText = PossiblyBadRefTags.Replace(articleText, FixReferenceTagsME);
+        // Performance strategy: identify potentially invalid
+        // reference tags outside protected regions.
+        List<string> AllTagsList = Tools.DeduplicateList(
+            (from Match m in AllTagsSpace.Matches(articleText)
+             where !protectedRanges.Any(
+                       range => range.Overlaps(m.Index, m.Length))
+                   && m.Value.IndexOf(
+                       "re", StringComparison.OrdinalIgnoreCase) > 0
+                   && !m.Value.Equals("<ref>")
+                   && !m.Value.Equals("</ref>")
+                   && !m.Value.StartsWith(@"<references")
+             select m.Value).ToList());
 
-            // Remove excess double quotes from reference names,
-            articleText = PossiblyBadRefTags.Replace(articleText, FixReferenceTagsME);
+        // Fix incorrect closing </ref>.
+        articleText = ProtectedRegexReplacement.Replace(
+            articleText,
+            "</ref ?\r\n",
+            "</ref>\r\n");
 
-            // Remove excess double quotes from reference names,
-            // but preserve additional reference attributes.
-            articleText = NamedRefExcessQuotes.Replace(articleText, m =>
+        // Convert uppercase reference tags to lowercase.
+        if (AllTagsList.Any(s =>
+                Regex.IsMatch(s, @"R[Ee][Ff]|r[Ee]F")))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"(<\s*\/?\s*)(?:R[Ee][Ff]|r[Ee]F)(\s*(?:>|name\s*=))",
+                "$1ref$2");
+        }
+
+        // Remove spaces between consecutive references.
+        if (AllTagsList.Any(s => s.EndsWith(" ")))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>) +(?=<ref(?:\s*name\s*=[^{}<>]+?\s*\/?\s*)?>)",
+                "$1");
+        }
+
+        // Ensure a space between a reference and following text.
+        articleText = ProtectedRegexReplacement.Replace(
+            articleText,
+            @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>)(\w)",
+            "$1 $2");
+
+        // Remove spaces between punctuation and references.
+        if (articleText.Contains(" <ref"))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"(?<=[,\.:;]) +(<ref(?:\s*name\s*=[^{}<>]+?\s*\/?\s*)?>)",
+                "$1");
+        }
+
+        // Remove empty unnamed references.
+        // Stop when no eligible replacements remain.
+        while (EmptyRefTags.IsMatch(articleText))
+        {
+            string updatedText =
+                ProtectedRegexReplacement.Replace(
+                    articleText,
+                    EmptyRefTags,
+                    string.Empty);
+
+            if (string.Equals(
+                    articleText,
+                    updatedText,
+                    StringComparison.Ordinal))
             {
-                if (AdditionalReferenceAttribute.IsMatch(m.Groups[2].Value))
-                    return m.Value;
+                break;
+            }
 
-                if (WikiRegexes.RefsGrouped.IsMatch(
-                    m.Groups[3].Value.Contains("/")
-                        ? m.Value
-                        : m.Value + "a</ref>"))
-                    return m.Value;
+            articleText = updatedText;
+        }
 
-                return m.Groups[1].Value
-                    + m.Groups[2].Value.Replace(@"""", "")
-                    + m.Groups[3].Value;
-            });
+        // Remove spaces at the beginning of reference content.
+        if (AllTagsList.Any(s => s.EndsWith(" ")))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"(<ref[^<>\{\}\/]*>) +",
+                "$1");
+        }
+
+        // Clean whitespace within closing reference tags.
+        if (AllTagsList.Any(s =>
+                Regex.IsMatch(
+                    s,
+                    @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>")))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>",
+                "</ref>");
+        }
+
+        // Trim spaces at the end of reference content.
+        if (articleText.Contains(@" </ref>"))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @" +</ref>",
+                "</ref>");
+        }
+
+        // Correct certain malformed closing reference tags.
+        if (AllTagsList.Any(s =>
+                s.StartsWith("<ref/>") ||
+                s.StartsWith("</red>")))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                RedRef,
+                "$1</ref>");
+        }
+
+        // Chinese does not use spaces to separate sentences.
+        if (Variables.LangCode.Equals("zh"))
+        {
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                @"(</ref>|<ref\s*name\s*=[^{}<>]+?\s*\/\s*>) +",
+                "$1");
+        }
+
+        // Apply malformed tag corrections only where potentially
+        // invalid reference tags were discovered.
+        if (AllTagsList.Any(s =>
+                !Regex.IsMatch(
+                    s,
+                    @"(?:<ref name *= *[\w0-9\-.]+( ?/)?>|<ref name *= *""[^{}""<>]+""( ?/)?>)|</ref>")))
+        {
+            // Preserve empty named definitions when a matching
+            // empty named reuse may exist (T199058).
+            if (!AllTagsList.Any(t =>
+                    Regex.IsMatch(t, @"name *= *"""" */>")))
+            {
+                articleText = ProtectedRegexReplacement.Replace(
+                    articleText,
+                    @"<\s*ref\s+name[\s""]*=?[\s""]*(?:group\s*=\s*)?>",
+                    "<ref>");
+            }
+
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                PossiblyBadRefTags,
+                FixReferenceTagsME);
+
+            // Retain the existing second correction pass.
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                PossiblyBadRefTags,
+                FixReferenceTagsME);
+
+            // Remove excess quotation marks while preserving
+            // additional reference attributes.
+            articleText = ProtectedRegexReplacement.Replace(
+                articleText,
+                NamedRefExcessQuotes,
+                m =>
+                {
+                    if (AdditionalReferenceAttribute.IsMatch(
+                            m.Groups[2].Value))
+                    {
+                        return m.Value;
+                    }
+
+                    if (WikiRegexes.RefsGrouped.IsMatch(
+                            m.Groups[3].Value.Contains("/")
+                                ? m.Value
+                                : m.Value + "a</ref>"))
+                    {
+                        return m.Value;
+                    }
+
+                    return m.Groups[1].Value
+                        + m.Groups[2].Value.Replace(@"""", "")
+                        + m.Groups[3].Value;
+                });
         }
 
         return articleText;
