@@ -54,13 +54,6 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             Fragment = string.Empty
         }.Uri;
 
-        string encodedSiteKey =
-            JsonSerializer.Serialize(configuration.SiteKey);
-
-        string encodedScriptUri =
-            JsonSerializer.Serialize(
-                configuration.ScriptUri.AbsoluteUri);
-
         string verificationId = Guid.NewGuid().ToString("N");
 
         TaskCompletionSource<IReadOnlyDictionary<string, string>>
@@ -191,28 +184,92 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
         try
         {
-            string html = $$"""
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8">
-                    <meta name="viewport"
-                          content="width=device-width, initial-scale=1">
+            string html = BuildVerificationHtml(
+                configuration,
+                verificationId);
 
-                    <style>
-                        body {
-                            font-family: sans-serif;
-                            margin: 20px;
-                            display: flex;
-                            justify-content: center;
-                            align-items: center;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div id="captcha"></div>
+            webView.NavigateToString(html, baseUri);
 
-                    <script>
+            using CancellationTokenSource initializationCancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken);
+
+            Task initializationTimeoutTask = Task.Delay(
+                InitializationTimeout,
+                initializationCancellation.Token);
+
+            Task completedTask = await Task.WhenAny(
+                initializationCompletion.Task,
+                completion.Task,
+                initializationTimeoutTask);
+
+            initializationCancellation.Cancel();
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (completedTask == initializationTimeoutTask &&
+                !initializationCompletion.Task.IsCompleted &&
+                !completion.Task.IsCompleted)
+            {
+                throw new TimeoutException(
+                    "The hCaptcha browser initialization timed out.");
+            }
+
+            return await completion.Task;
+        }
+        finally
+        {
+            webView.WebMessageReceived -= OnWebMessageReceived;
+        }
+    }
+
+    /// <summary>
+    /// Builds the HTML and JavaScript document used to
+    /// initialize and display the hCaptcha widget.
+    /// </summary>
+    /// <param name="configuration">
+    /// The resolved hCaptcha configuration.
+    /// </param>
+    /// <param name="verificationId">
+    /// The identifier used to correlate browser messages
+    /// with the current verification operation.
+    /// </param>
+    /// <returns>
+    /// The HTML document used by the verification browser.
+    /// </returns>
+    private static string BuildVerificationHtml(
+        HCaptchaConfiguration configuration,
+        string verificationId)
+    {
+        string encodedSiteKey =
+            JsonSerializer.Serialize(configuration.SiteKey);
+
+        string encodedScriptUri =
+            JsonSerializer.Serialize(
+                configuration.ScriptUri.AbsoluteUri);
+
+        return $$"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport"
+                  content="width=device-width, initial-scale=1">
+
+            <style>
+                body {
+                    font-family: sans-serif;
+                    margin: 20px;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                }
+            </style>
+        </head>
+        <body>
+            <div id="captcha"></div>
+
+            <script>
                 function invokeHost(message) {
                     if (typeof invokeCSharpAction === "function") {
                         message.verificationId = "{{verificationId}}";
@@ -277,20 +334,20 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                                 });
                             },
 
-                "expired-callback": function() {
-                    invokeHost({
-                        type: "expired"
-                    });
-                }
-                });
+                            "expired-callback": function() {
+                                invokeHost({
+                                    type: "expired"
+                                });
+                            }
+                        });
 
-                invokeHost({
-                    type: "initialized"
-                });
-                }
-                catch {
-                    reportInitializationFailure();
-                }
+                        invokeHost({
+                            type: "initialized"
+                        });
+                    }
+                    catch {
+                        reportInitializationFailure();
+                    }
                 }
 
                 function loadCaptchaScript() {
@@ -308,43 +365,9 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                 window.addEventListener(
                     "load",
                     loadCaptchaScript);
-                    </script>
-                </body>
-                </html>
-                """;
-
-            webView.NavigateToString(html, baseUri);
-
-            using CancellationTokenSource initializationCancellation =
-                CancellationTokenSource.CreateLinkedTokenSource(
-                    cancellationToken);
-
-            Task initializationTimeoutTask = Task.Delay(
-                InitializationTimeout,
-                initializationCancellation.Token);
-
-            Task completedTask = await Task.WhenAny(
-                initializationCompletion.Task,
-                completion.Task,
-                initializationTimeoutTask);
-
-            initializationCancellation.Cancel();
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (completedTask == initializationTimeoutTask &&
-                !initializationCompletion.Task.IsCompleted &&
-                !completion.Task.IsCompleted)
-            {
-                throw new TimeoutException(
-                    "The hCaptcha browser initialization timed out.");
-            }
-
-            return await completion.Task;
-        }
-        finally
-        {
-            webView.WebMessageReceived -= OnWebMessageReceived;
-        }
+            </script>
+        </body>
+        </html>
+        """;
     }
 }
