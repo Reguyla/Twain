@@ -505,12 +505,14 @@ public partial class ArticleEditorView : UserControl
     }
 
     /// <summary>
-    /// Displays wikilink decorations for the current
-    /// article analysis.
+    /// Displays enabled wikilink decoration categories
+    /// using the current article analysis.
     /// </summary>
-    private async Task SetWikilinkDecorationsAsync(
+    public async Task SetWikilinkDecorationsAsync(
         ArticleWikilinkAnalysis analysis)
     {
+        ArgumentNullException.ThrowIfNull(analysis);
+
         if (!_monacoReady)
         {
             return;
@@ -519,27 +521,41 @@ public partial class ArticleEditorView : UserControl
         await _documentSynchronizationTask;
 
         if (DataContext is not ArticleEditorViewModel viewModel ||
+            viewModel.Preferences is null ||
             !analysis.MatchesArticleText(
                 viewModel.Document.CurrentText))
         {
             return;
         }
 
+        var general = viewModel.Preferences.General;
+
         string textJson =
             JsonSerializer.Serialize(analysis.OriginalText);
 
         string wikilinksJson =
             JsonSerializer.Serialize(
-                analysis.Redlinks.Select(result => new
-                {
-                    offset = result.Occurrence.StartIndex,
-                    length = result.Occurrence.Length,
-                    kind = "redlink",
+                analysis.Results
+                    .Where(result =>
+                        (general.HighlightRedLinks &&
+                         result.IsRedlink) ||
+                        (general.HighlightNormalWikilinks &&
+                         result.IsNormalWikilink))
+                    .Select(result => new
+                    {
+                        offset = result.Occurrence.StartIndex,
+                        length = result.Occurrence.Length,
 
-                    hoverMessage =
-                        "Destination page does not exist: " +
-                        result.Occurrence.TargetTitle
-                }));
+                        kind = result.IsRedlink
+                            ? "redlink"
+                            : "normal",
+
+                        hoverMessage = result.IsRedlink
+                            ? "Destination page does not exist: " +
+                              result.Occurrence.TargetTitle
+                            : "Existing page: " +
+                              result.Occurrence.TargetTitle
+                    }));
 
         await EditorWebView.InvokeScript(
             $"window.twainEditor.setWikilinkDecorations(" +

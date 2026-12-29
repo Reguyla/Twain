@@ -561,6 +561,11 @@
                                 ToolTip.Tip="Highlight detected article issues in the editor using severity-specific diagnostic markers." />
 
                             <CheckBox
+                                x:Name="HighlightNormalWikilinksCheckBox"
+                                Content="Highlight normal wikilinks"
+                                ToolTip.Tip="Highlight links to confirmed existing local pages." />
+
+                            <CheckBox
                                 x:Name="HighlightRedLinksCheckBox"
                                 Content="Highlight red links" />
 

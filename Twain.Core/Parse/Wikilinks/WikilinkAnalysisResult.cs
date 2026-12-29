@@ -357,5 +357,24 @@ public sealed class WikilinkAnalysisResult
         !Occurrence.IsSpecialPage &&
         !Occurrence.IsMediaLink;
 
+    /// <summary>
+    /// Gets whether this occurrence links directly to a
+    /// confirmed existing local page.
+    /// </summary>
+    /// <remarks>
+    /// Excludes redirects, interwiki links, category memberships,
+    /// file embeddings, special pages and media links.
+    /// </remarks>
+    public bool IsNormalWikilink =>
+        IsResolved &&
+        !IsRedirect &&
+        !IsInterwiki &&
+        DestinationStatus == RedirectDestinationStatus.Exists &&
+        Occurrence.LinkKind == WikilinkKind.Local &&
+        !HasNamespaceConflict &&
+        !Occurrence.IsCategoryMembership &&
+        !Occurrence.IsFileEmbedding &&
+        !Occurrence.IsSpecialPage &&
+        !Occurrence.IsMediaLink;
     #endregion
 }

@@ -4039,8 +4039,9 @@ public partial class WorkspaceViewModel : ObservableObject
             ArticleWikilinkAnalysis? analysis =
                 CurrentWikilinkAnalysis;
 
-            if (!Preferences.General.HighlightRedLinks ||
-                CurrentArticle is null ||
+            if ((!Preferences.General.HighlightRedLinks &&
+                 !Preferences.General.HighlightNormalWikilinks) ||
+                            CurrentArticle is null ||
                 analysis is null ||
                 !ReferenceEquals(
                     CurrentArticle,

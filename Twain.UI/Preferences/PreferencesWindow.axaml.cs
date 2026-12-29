@@ -517,6 +517,9 @@ public partial class PreferencesWindow : UserControl
         HighlightRedLinksCheckBox.IsChecked =
             general.HighlightRedLinks;
 
+        HighlightNormalWikilinksCheckBox.IsChecked =
+            general.HighlightNormalWikilinks;
+
         UnicodifyWholePageCheckBox.IsChecked =
             preferences.Editprefs.Unicodify;
     }
@@ -716,6 +719,9 @@ public partial class PreferencesWindow : UserControl
 
         general.HighlightRedLinks =
             HighlightRedLinksCheckBox.IsChecked == true;
+
+        general.HighlightNormalWikilinks =
+            HighlightNormalWikilinksCheckBox.IsChecked == true;
 
         ToolsPrefs tools =
             preferences.Tool;

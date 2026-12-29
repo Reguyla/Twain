@@ -19,6 +19,22 @@
             overflow: hidden;
         }
 
+        /* Confirmed existing local wikilink destinations. */
+        .monaco-editor.vs .twain-wikilink-normal {
+            color: #0645ad !important;
+            text-decoration: underline;
+        }
+
+        .monaco-editor.vs-dark .twain-wikilink-normal {
+            color: #80b3ff !important;
+            text-decoration: underline;
+        }
+
+        .monaco-editor.hc-black .twain-wikilink-normal {
+            color: #99ccff !important;
+            text-decoration: underline;
+        }
+
         /* Confirmed missing wikilink destinations. */
         .monaco-editor.vs .twain-redlink {
             color: #ba0000 !important;
@@ -887,6 +903,10 @@
 
                             // Supported wikilink decoration categories.
                             const decorationStyles = new Map([
+                                ["normal", {
+                                    description: "Twain normal wikilink",
+                                    className: "twain-wikilink-normal"
+                                }],
                                 ["redlink", {
                                     description: "Twain redlink",
                                     className: "twain-redlink"

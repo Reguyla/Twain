@@ -425,6 +425,12 @@ public class GeneralPrefs
     public bool HighlightErrors = false;
 
     /// <summary>
+    /// Determines whether links to confirmed existing local
+    /// pages are highlighted within the article editor.
+    /// </summary>
+    public bool HighlightNormalWikilinks = false;
+
+    /// <summary>
     /// Determines whether links to nonexistent pages
     /// are highlighted within the article editor.
     /// </summary>
