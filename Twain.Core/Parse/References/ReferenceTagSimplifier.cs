@@ -488,4 +488,108 @@ public static class ReferenceTagSimplifier
             ? result
             : text;
     }
+
+    /// <summary>
+    /// Normalizes reference tag capitalization and repairs
+    /// supported malformed closing reference tag boundaries.
+    /// </summary>
+    /// <remarks>
+    /// Reference attributes, reference content, comments
+    /// and supported protected regions are preserved.
+    /// </remarks>
+    public static string NormalizeReferenceTagBoundaries(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (!ProtectedSourceRangeScanner.TryScan(
+                text, out var protectedRanges))
+        {
+            return text;
+        }
+
+        List<TextModification> modifications = new();
+
+        int index = 0;
+
+        while ((index = text.IndexOf('<', index)) >= 0)
+        {
+            int start = index;
+
+            // Skip protected regions without inspecting
+            // their contents.
+            var protectedRange = protectedRanges.FirstOrDefault(
+                range => range.Contains(start));
+
+            if (protectedRange is not null)
+            {
+                index = protectedRange.End;
+                continue;
+            }
+
+            // Recognize supported closing-tag variations.
+            if (TryReadEmptyClosingTag(
+                    text, start, out int closingEnd))
+            {
+                string original = text.Substring(
+                    start, closingEnd - start);
+
+                if (!original.Equals(
+                        "</ref>", StringComparison.Ordinal) &&
+                    !protectedRanges.Any(range =>
+                        range.Overlaps(start, closingEnd - start)))
+                {
+                    modifications.Add(
+                        new TextModification(
+                            start,
+                            original,
+                            "</ref>"));
+                }
+
+                index = closingEnd;
+                continue;
+            }
+
+            // Recognize the opening tag using the existing
+            // structured parser.
+            var openingTag =
+                ReferenceOpeningTagParser.Parse(text, start);
+
+            if (openingTag is null)
+            {
+                index++;
+                continue;
+            }
+
+            // Preserve tags overlapping protected content.
+            if (protectedRanges.Any(range =>
+                    range.Overlaps(start, openingTag.Length)))
+            {
+                index = openingTag.End;
+                continue;
+            }
+
+            // Normalize only the tag name. Do not reconstruct
+            // attributes or alter their values.
+            string originalName = text.Substring(start + 1, 3);
+
+            if (!originalName.Equals(
+                    "ref", StringComparison.Ordinal))
+            {
+                modifications.Add(
+                    new TextModification(
+                        start + 1,
+                        originalName,
+                        "ref"));
+            }
+
+            index = openingTag.End;
+        }
+
+        return TextModificationApplicator.TryApply(
+            text,
+            modifications,
+            out string result)
+            ? result
+            : text;
+    }
 }

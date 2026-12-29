@@ -1126,15 +1126,11 @@ public partial class Parsers
             "</ref ?\r\n",
             "</ref>\r\n");
 
-        // Convert uppercase reference tags to lowercase.
-        if (AllTagsList.Any(s =>
-                Regex.IsMatch(s, @"R[Ee][Ff]|r[Ee]F")))
-        {
-            articleText = ProtectedRegexReplacement.Replace(
-                articleText,
-                @"(<\s*\/?\s*)(?:R[Ee][Ff]|r[Ee]F)(\s*(?:>|name\s*=))",
-                "$1ref$2");
-        }
+        // Normalize reference tag capitalization and boundaries
+        // before structured reference processing.
+        articleText =
+            ReferenceTagSimplifier.NormalizeReferenceTagBoundaries(
+                articleText);
 
         // Remove spaces between consecutive references.
         if (AllTagsList.Any(s => s.EndsWith(" ")))
@@ -1164,18 +1160,6 @@ public partial class Parsers
         articleText =
             ReferenceTagSimplifier.RemoveEmptyUnnamedReferences(
                 articleText);
-
-        // Clean whitespace within closing reference tags.
-        if (AllTagsList.Any(s =>
-                Regex.IsMatch(
-                    s,
-                    @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>")))
-        {
-            articleText = ProtectedRegexReplacement.Replace(
-                articleText,
-                @"<(?:\s*/(?:\s+ref\s*|\s*ref\s+)|\s+/\s*ref\s*)>",
-                "</ref>");
-        }
 
         // Trim reference content using structured source boundaries.
         articleText =
