@@ -424,4 +424,68 @@ public static class ReferenceTagSimplifier
 
         return result;
     }
+
+    /// <summary>
+    /// Removes excess ASCII spaces from the beginning
+    /// and end of traditional reference content.
+    /// </summary>
+    /// <remarks>
+    /// Preserves reference attributes, internal whitespace,
+    /// protected content and original tag formatting.
+    /// </remarks>
+    public static string TrimReferenceContentWhitespace(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var scan = ArticleReferenceScanner.Scan(text);
+
+        if (!scan.IsComplete)
+            return text;
+
+        List<TextModification> modifications = new();
+
+        foreach (var reference in scan.References)
+        {
+            if (reference.IsSelfClosing ||
+                reference.ContentStart is not int contentStart)
+            {
+                continue;
+            }
+
+            // Preserve references with complex attributes
+            // until their individual semantics are supported.
+            if (reference.OpeningTag.Attributes.Count > 0 &&
+                !IsSimpleNamedReference(reference.OpeningTag))
+            {
+                continue;
+            }
+
+            string content = reference.Content;
+
+            // Preserve legacy behavior: trim ordinary spaces,
+            // not tabs, line breaks or other whitespace.
+            string trimmed = content.Trim(' ');
+
+            if (string.Equals(
+                    content,
+                    trimmed,
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            modifications.Add(
+                new TextModification(
+                    contentStart,
+                    content,
+                    trimmed));
+        }
+
+        return TextModificationApplicator.TryApply(
+            text,
+            modifications,
+            out string result)
+            ? result
+            : text;
+    }
 }

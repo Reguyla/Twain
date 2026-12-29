@@ -1165,15 +1165,6 @@ public partial class Parsers
             ReferenceTagSimplifier.RemoveEmptyUnnamedReferences(
                 articleText);
 
-        // Remove spaces at the beginning of reference content.
-        if (AllTagsList.Any(s => s.EndsWith(" ")))
-        {
-            articleText = ProtectedRegexReplacement.Replace(
-                articleText,
-                @"(<ref[^<>\{\}\/]*>) +",
-                "$1");
-        }
-
         // Clean whitespace within closing reference tags.
         if (AllTagsList.Any(s =>
                 Regex.IsMatch(
@@ -1186,14 +1177,10 @@ public partial class Parsers
                 "</ref>");
         }
 
-        // Trim spaces at the end of reference content.
-        if (articleText.Contains(@" </ref>"))
-        {
-            articleText = ProtectedRegexReplacement.Replace(
-                articleText,
-                @" +</ref>",
-                "</ref>");
-        }
+        // Trim reference content using structured source boundaries.
+        articleText =
+            ReferenceTagSimplifier.TrimReferenceContentWhitespace(
+                articleText);
 
         // Correct certain malformed closing reference tags.
         if (AllTagsList.Any(s =>
