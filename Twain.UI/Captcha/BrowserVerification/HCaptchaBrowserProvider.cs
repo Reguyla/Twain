@@ -113,8 +113,8 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
     /// <param name="completion">
     /// The completion source for the verification operation.
     /// </param>
-    private static void ProcessBrowserMessage(
-        string message,
+    internal static void ProcessBrowserMessage(
+            string message,
         string verificationId,
         string challengeId,
         TaskCompletionSource<bool> initializationCompletion,
