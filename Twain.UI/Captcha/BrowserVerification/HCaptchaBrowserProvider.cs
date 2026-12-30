@@ -174,36 +174,64 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
             webView.NavigateToString(html, baseUri);
 
-            using CancellationTokenSource initializationCancellation =
-                CancellationTokenSource.CreateLinkedTokenSource(
-                    cancellationToken);
-
-            Task initializationTimeoutTask = Task.Delay(
-                InitializationTimeout,
-                initializationCancellation.Token);
-
-            Task completedTask = await Task.WhenAny(
+            await WaitForInitializationAsync(
                 initializationCompletion.Task,
                 completion.Task,
-                initializationTimeoutTask);
-
-            initializationCancellation.Cancel();
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (completedTask == initializationTimeoutTask &&
-                !initializationCompletion.Task.IsCompleted &&
-                !completion.Task.IsCompleted)
-            {
-                throw new TimeoutException(
-                    "The hCaptcha browser initialization timed out.");
-            }
+                cancellationToken);
 
             return await completion.Task;
         }
         finally
         {
             webView.WebMessageReceived -= OnWebMessageReceived;
+        }
+    }
+
+    /// <summary>
+    /// Waits for browser initialization or verification completion
+    /// while enforcing the initialization timeout.
+    /// </summary>
+    /// <param name="initializationTask">
+    /// The task representing browser initialization.
+    /// </param>
+    /// <param name="completionTask">
+    /// The task representing verification completion.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The token used to cancel the verification operation.
+    /// </param>
+    /// <exception cref="TimeoutException">
+    /// Browser initialization did not complete within
+    /// the configured timeout.
+    /// </exception>
+    private static async Task WaitForInitializationAsync(
+        Task initializationTask,
+        Task completionTask,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource initializationCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+
+        Task initializationTimeoutTask = Task.Delay(
+            InitializationTimeout,
+            initializationCancellation.Token);
+
+        Task completedTask = await Task.WhenAny(
+            initializationTask,
+            completionTask,
+            initializationTimeoutTask);
+
+        initializationCancellation.Cancel();
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (completedTask == initializationTimeoutTask &&
+            !initializationTask.IsCompleted &&
+            !completionTask.IsCompleted)
+        {
+            throw new TimeoutException(
+                "The hCaptcha browser initialization timed out.");
         }
     }
 
