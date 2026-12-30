@@ -99,33 +99,10 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
                     case "success":
 
-                        if (!root.TryGetProperty(
-                                "token",
-                                out JsonElement tokenElement) ||
-                            tokenElement.ValueKind != JsonValueKind.String)
-                        {
-                            return;
-                        }
-
-                        string? token = tokenElement.GetString();
-
-                        if (string.IsNullOrWhiteSpace(token))
-                        {
-                            completion.TrySetException(
-                                new InvalidOperationException(
-                                    "hCaptcha returned an empty verification token."));
-
-                            return;
-                        }
-
-                        completion.TrySetResult(
-                            new Dictionary<string, string>
-                            {
-                                ["captchaid"] =
-                                    pendingEdit.Challenge.Id,
-
-                                ["captchaword"] = token
-                            });
+                        ProcessVerificationToken(
+                            root,
+                            pendingEdit.Challenge.Id,
+                            completion);
 
                         break;
 
@@ -185,6 +162,52 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         {
             webView.WebMessageReceived -= OnWebMessageReceived;
         }
+    }
+
+    /// <summary>
+    /// Extracts and validates the hCaptcha verification token
+    /// and constructs the CAPTCHA response parameters.
+    /// </summary>
+    /// <param name="root">
+    /// The browser verification message.
+    /// </param>
+    /// <param name="challengeId">
+    /// The identifier of the pending CAPTCHA challenge.
+    /// </param>
+    /// <param name="completion">
+    /// The completion source for the verification operation.
+    /// </param>
+    private static void ProcessVerificationToken(
+        JsonElement root,
+        string challengeId,
+        TaskCompletionSource<IReadOnlyDictionary<string, string>>
+            completion)
+    {
+        if (!root.TryGetProperty(
+                "token",
+                out JsonElement tokenElement) ||
+            tokenElement.ValueKind != JsonValueKind.String)
+        {
+            return;
+        }
+
+        string? token = tokenElement.GetString();
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            completion.TrySetException(
+                new InvalidOperationException(
+                    "hCaptcha returned an empty verification token."));
+
+            return;
+        }
+
+        completion.TrySetResult(
+            new Dictionary<string, string>
+            {
+                ["captchaid"] = challengeId,
+                ["captchaword"] = token
+            });
     }
 
     /// <summary>
