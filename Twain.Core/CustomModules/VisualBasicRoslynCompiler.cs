@@ -2,7 +2,6 @@
 using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.CodeAnalysis.VisualBasic;
-using System.Collections.Specialized;
 using System.Reflection;
 using System.Runtime.Loader;
 
@@ -36,6 +35,10 @@ internal static class VisualBasicRoslynCompiler
         CompilerResults results =
             new(parameters.TempFiles);
 
+        CustomModuleCompilationOptions options =
+            CustomModuleCompilationOptionsAdapter.FromLegacy(
+                parameters);
+
         VisualBasicParseOptions parseOptions =
             new VisualBasicParseOptions(
                 languageVersion: LanguageVersion.VisualBasic16_9);
@@ -50,10 +53,10 @@ internal static class VisualBasicRoslynCompiler
 
         IReadOnlyList<MetadataReference> references =
             CreateMetadataReferences(
-                parameters.ReferencedAssemblies);
+                options.ReferencedAssemblies);
 
         OutputKind outputKind =
-            parameters.GenerateExecutable
+            options.GenerateExecutable
                 ? OutputKind.ConsoleApplication
                 : OutputKind.DynamicallyLinkedLibrary;
 
@@ -65,11 +68,11 @@ internal static class VisualBasicRoslynCompiler
                 optionExplicit: true,
                 optionCompareText: false,
                 optimizationLevel:
-                    parameters.IncludeDebugInformation
+                    options.IncludeDebugInformation
                         ? OptimizationLevel.Debug
                         : OptimizationLevel.Release,
                 generalDiagnosticOption:
-                    parameters.TreatWarningsAsErrors
+                    options.TreatWarningsAsErrors
                         ? ReportDiagnostic.Error
                         : ReportDiagnostic.Default);
 
@@ -120,7 +123,7 @@ internal static class VisualBasicRoslynCompiler
     /// </summary>
     private static IReadOnlyList<MetadataReference>
         CreateMetadataReferences(
-            StringCollection referencedAssemblies)
+            IEnumerable<string> referencedAssemblies)
     {
         HashSet<string> referencePaths =
             new(StringComparer.OrdinalIgnoreCase);
@@ -200,11 +203,12 @@ internal static class VisualBasicRoslynCompiler
     }
 
     /// <summary>
-    /// Adds references supplied through CompilerParameters.
+    /// Adds references supplied through the custom-module
+    /// compilation options.
     /// </summary>
     private static void AddExplicitReferences(
         ISet<string> referencePaths,
-        StringCollection referencedAssemblies)
+        IEnumerable<string> referencedAssemblies)
     {
         foreach (string reference in
                  referencedAssemblies)
