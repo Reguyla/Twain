@@ -59,82 +59,12 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
                 return;
             }
 
-            try
-            {
-                using JsonDocument document =
-                    JsonDocument.Parse(e.Body);
-
-                JsonElement root = document.RootElement;
-
-                if (root.ValueKind != JsonValueKind.Object)
-                    return;
-
-                if (!root.TryGetProperty(
-                        "verificationId",
-                        out JsonElement verificationElement) ||
-                    verificationElement.ValueKind != JsonValueKind.String ||
-                    !string.Equals(
-                        verificationElement.GetString(),
-                        verificationId,
-                        StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                if (!root.TryGetProperty(
-                        "type",
-                        out JsonElement typeElement) ||
-                    typeElement.ValueKind != JsonValueKind.String)
-                {
-                    return;
-                }
-
-                switch (typeElement.GetString())
-                {
-                    case "initialized":
-
-                        initializationCompletion.TrySetResult(true);
-
-                        break;
-
-                    case "success":
-
-                        ProcessVerificationToken(
-                            root,
-                            pendingEdit.Challenge.Id,
-                            completion);
-
-                        break;
-
-                    case "initialization-error":
-
-                        completion.TrySetException(
-                            new InvalidOperationException(
-                                "Unable to load or initialize the hCaptcha widget."));
-
-                        break;
-
-                    case "error":
-
-                        completion.TrySetException(
-                            new InvalidOperationException(
-                                "hCaptcha verification encountered an error."));
-
-                        break;
-
-                    case "expired":
-
-                        completion.TrySetException(
-                            new InvalidOperationException(
-                                "The hCaptcha verification expired. Please try again."));
-
-                        break;
-                }
-            }
-            catch (JsonException)
-            {
-                // Ignore malformed browser messages.
-            }
+            ProcessBrowserMessage(
+                e.Body,
+                verificationId,
+                pendingEdit.Challenge.Id,
+                initializationCompletion,
+                completion);
         }
 
         using CancellationTokenRegistration registration =
@@ -161,6 +91,111 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         finally
         {
             webView.WebMessageReceived -= OnWebMessageReceived;
+        }
+    }
+
+    /// <summary>
+    /// Parses and processes messages received from the
+    /// hCaptcha verification browser.
+    /// </summary>
+    /// <param name="message">
+    /// The JSON message received from the browser.
+    /// </param>
+    /// <param name="verificationId">
+    /// The identifier of the current verification operation.
+    /// </param>
+    /// <param name="challengeId">
+    /// The identifier of the pending CAPTCHA challenge.
+    /// </param>
+    /// <param name="initializationCompletion">
+    /// The completion source for browser initialization.
+    /// </param>
+    /// <param name="completion">
+    /// The completion source for the verification operation.
+    /// </param>
+    private static void ProcessBrowserMessage(
+        string message,
+        string verificationId,
+        string challengeId,
+        TaskCompletionSource<bool> initializationCompletion,
+        TaskCompletionSource<IReadOnlyDictionary<string, string>>
+            completion)
+    {
+        try
+        {
+            using JsonDocument document =
+                JsonDocument.Parse(message);
+
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object)
+                return;
+
+            if (!root.TryGetProperty(
+                    "verificationId",
+                    out JsonElement verificationElement) ||
+                verificationElement.ValueKind != JsonValueKind.String ||
+                !string.Equals(
+                    verificationElement.GetString(),
+                    verificationId,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!root.TryGetProperty(
+                    "type",
+                    out JsonElement typeElement) ||
+                typeElement.ValueKind != JsonValueKind.String)
+            {
+                return;
+            }
+
+            switch (typeElement.GetString())
+            {
+                case "initialized":
+
+                    initializationCompletion.TrySetResult(true);
+
+                    break;
+
+                case "success":
+
+                    ProcessVerificationToken(
+                        root,
+                        challengeId,
+                        completion);
+
+                    break;
+
+                case "initialization-error":
+
+                    completion.TrySetException(
+                        new InvalidOperationException(
+                            "Unable to load or initialize the hCaptcha widget."));
+
+                    break;
+
+                case "error":
+
+                    completion.TrySetException(
+                        new InvalidOperationException(
+                            "hCaptcha verification encountered an error."));
+
+                    break;
+
+                case "expired":
+
+                    completion.TrySetException(
+                        new InvalidOperationException(
+                            "The hCaptcha verification expired. Please try again."));
+
+                    break;
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed browser messages.
         }
     }
 
