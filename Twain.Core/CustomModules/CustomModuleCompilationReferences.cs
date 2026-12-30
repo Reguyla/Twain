@@ -8,19 +8,50 @@ namespace Twain.Core.CustomModules;
 public static class CustomModuleCompilationReferences
 {
     /// <summary>
-    /// Adds references for assemblies currently loaded by the application.
+    /// Adds references for assemblies currently loaded by the application
+    /// to legacy CodeDOM compilation parameters.
     /// </summary>
-    /// <param name="parameters">
-    /// The compiler parameters that receive the assembly references.
-    /// </param>
-    /// <param name="requiredAssemblies">
-    /// Additional assemblies that should be referenced explicitly.
-    /// </param>
+    /// <remarks>
+    /// Temporary compatibility overload. Remove once all callers
+    /// have migrated to Twain compilation options.
+    /// </remarks>
     public static void AddLoadedAssemblyReferences(
         CompilerParameters parameters,
         params Assembly[] requiredAssemblies)
     {
         ArgumentNullException.ThrowIfNull(parameters);
+
+        foreach (string referencePath in
+                 GetLoadedAssemblyReferences(requiredAssemblies))
+        {
+            parameters.ReferencedAssemblies.Add(
+                referencePath);
+        }
+    }
+
+    /// <summary>
+    /// Adds references for assemblies currently loaded by the application
+    /// to Twain compilation options.
+    /// </summary>
+    public static void AddLoadedAssemblyReferences(
+        CustomModuleCompilationOptions options,
+        params Assembly[] requiredAssemblies)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        options.ReferencedAssemblies.AddRange(
+            GetLoadedAssemblyReferences(requiredAssemblies));
+    }
+
+    /// <summary>
+    /// Collects unique assembly reference paths from explicitly
+    /// requested assemblies and assemblies currently loaded
+    /// by the application.
+    /// </summary>
+    private static IReadOnlyCollection<string>
+        GetLoadedAssemblyReferences(
+            params Assembly[] requiredAssemblies)
+    {
         ArgumentNullException.ThrowIfNull(requiredAssemblies);
 
         HashSet<string> referencePaths =
@@ -41,11 +72,7 @@ public static class CustomModuleCompilationReferences
                 assembly);
         }
 
-        foreach (string referencePath in referencePaths)
-        {
-            parameters.ReferencedAssemblies.Add(
-                referencePath);
-        }
+        return referencePaths;
     }
 
     /// <summary>
