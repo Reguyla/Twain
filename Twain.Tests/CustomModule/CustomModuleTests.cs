@@ -3,7 +3,7 @@ using NUnit.Framework;
 using Twain.Core;
 using Twain.Core.Plugin;
 
-namespace Twain.Tests;
+namespace Twain.Tests.CustomModule;
 
 [TestFixture]
 public class CustomModuleTests : RequiresInitialization

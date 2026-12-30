@@ -1,7 +1,6 @@
 ﻿using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
-using System.Collections.Specialized;
 using System.Reflection;
 using System.Runtime.Loader;
 
@@ -57,6 +56,10 @@ public static class RoslynCompiler
         CompilerResults results =
             new(parameters.TempFiles);
 
+        CustomModuleCompilationOptions options =
+            CustomModuleCompilationOptionsAdapter.FromLegacy(
+                parameters);
+
         SyntaxTree syntaxTree =
             CSharpSyntaxTree.ParseText(
                 sourceCode,
@@ -67,11 +70,11 @@ public static class RoslynCompiler
 
         List<MetadataReference> references =
             CreateMetadataReferences(
-                parameters.ReferencedAssemblies);
+                options.ReferencedAssemblies);
 
         int warningLevel =
-            parameters.WarningLevel is >= 0 and <= 4
-                ? parameters.WarningLevel
+            options.WarningLevel is >= 0 and <= 4
+                ? options.WarningLevel
                 : 4;
 
         CSharpCompilation compilation =
@@ -82,12 +85,12 @@ public static class RoslynCompiler
                 options: new CSharpCompilationOptions(
                     OutputKind.DynamicallyLinkedLibrary,
                     optimizationLevel:
-                        parameters.IncludeDebugInformation
+                        options.IncludeDebugInformation
                             ? OptimizationLevel.Debug
                             : OptimizationLevel.Release,
                     warningLevel: warningLevel,
                     generalDiagnosticOption:
-                        parameters.TreatWarningsAsErrors
+                        options.TreatWarningsAsErrors
                             ? ReportDiagnostic.Error
                             : ReportDiagnostic.Default));
 
@@ -193,7 +196,7 @@ public static class RoslynCompiler
     /// </returns>
     private static List<MetadataReference>
         CreateMetadataReferences(
-            StringCollection referencedAssemblies)
+            IEnumerable<string> referencedAssemblies)
     {
         HashSet<string> paths =
             new(StringComparer.OrdinalIgnoreCase);
