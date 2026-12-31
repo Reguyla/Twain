@@ -6,21 +6,16 @@ using System.Runtime.Loader;
 
 namespace Twain.Core.CustomModules;
 
-/// <summary>
-/// Compiles C# source code for a custom module by using the
-/// Roslyn compiler platform.
-/// </summary>
 /// <remarks>
 /// <para>
-/// Custom modules are always compiled as in-memory dynamic-link libraries and
-/// loaded into the application's default assembly load context.
+/// Custom modules are always compiled as in-memory dynamic-link
+/// libraries and loaded into the application's default assembly
+/// load context.
 /// </para>
 /// <para>
-/// This compiler supports only the subset of <see cref="CompilerParameters"/>
-/// required by the custom-module system. Options such as
-/// <see cref="CompilerParameters.GenerateExecutable"/>,
-/// <see cref="CompilerParameters.GenerateInMemory"/>, and
-/// <see cref="CompilerParameters.OutputAssembly"/> do not control the output.
+/// Compilation uses Twain-owned compilation options.
+/// Legacy CodeDOM compilation parameters are temporarily supported
+/// through a compatibility overload.
 /// </para>
 /// </remarks>
 public static class RoslynCompiler
@@ -53,12 +48,43 @@ public static class RoslynCompiler
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceCode);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        CompilerResults results =
-            new(parameters.TempFiles);
-
-        CustomModuleCompilationOptions options =
+        return Compile(
+            sourceCode,
             CustomModuleCompilationOptionsAdapter.FromLegacy(
-                parameters);
+                parameters),
+            parameters.TempFiles);
+    }
+
+    /// <summary>
+    /// Compiles the supplied C# source code using Twain
+    /// compilation options.
+    /// </summary>
+    /// <remarks>
+    /// Compilation results temporarily retain CodeDOM compatibility.
+    /// </remarks>
+    public static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceCode);
+        ArgumentNullException.ThrowIfNull(options);
+
+        return Compile(
+            sourceCode,
+            options,
+            new TempFileCollection());
+    }
+
+    /// <summary>
+    /// Performs C# compilation using the supplied compilation options.
+    /// </summary>
+    private static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options,
+        TempFileCollection tempFiles)
+    {
+        CompilerResults results =
+            new(tempFiles);
 
         SyntaxTree syntaxTree =
             CSharpSyntaxTree.ParseText(

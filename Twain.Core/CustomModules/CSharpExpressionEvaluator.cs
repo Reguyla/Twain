@@ -30,16 +30,16 @@ public static class CSharpExpressionEvaluator
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(requiredAssemblies);
 
-        CompilerParameters parameters =
-            CreateCompilerParameters();
+        CustomModuleCompilationOptions options =
+            CreateCompilationOptions();
 
         CustomModuleCompilationReferences.AddLoadedAssemblyReferences(
-            parameters,
+            options,
             requiredAssemblies);
 
         return RoslynCompiler.Compile(
             BuildEvaluatorSource(expression),
-            parameters);
+            options);
     }
 
     /// <summary>
@@ -98,13 +98,12 @@ public static class CSharpExpressionEvaluator
     /// <summary>
     /// Creates the compiler settings used for expression evaluation.
     /// </summary>
-    private static CompilerParameters
-        CreateCompilerParameters()
+    private static CustomModuleCompilationOptions
+        CreateCompilationOptions()
     {
-        return new CompilerParameters
+        return new CustomModuleCompilationOptions
         {
             GenerateExecutable = false,
-            GenerateInMemory = true,
             IncludeDebugInformation = false,
             TreatWarningsAsErrors = false,
             WarningLevel = 4
