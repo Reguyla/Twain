@@ -77,13 +77,13 @@ namespace AutoWikiBrowser.CustomModules
     /// <inheritdoc />
     public override CompilerResults Compile(
         string sourceCode,
-        CompilerParameters parameters)
+        CustomModuleCompilationOptions options)
     {
         ArgumentNullException.ThrowIfNull(sourceCode);
-        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(options);
 
         return RoslynCompiler.Compile(
             BuildWrappedSource(sourceCode),
-            parameters);
+            options);
     }
 }

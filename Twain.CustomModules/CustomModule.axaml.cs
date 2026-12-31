@@ -491,7 +491,7 @@ public partial class CustomModule : Avalonia.Controls.UserControl
                 return;
             }
 
-            CompilerParameters parameters =
+            CustomModuleCompilationOptions options =
                 new()
                 {
                     GenerateExecutable = false,
@@ -499,12 +499,12 @@ public partial class CustomModule : Avalonia.Controls.UserControl
                 };
 
             CustomModuleCompilationReferences.AddLoadedAssemblyReferences(
-                parameters);
+                options);
 
             CompilerResults results =
                 compiler.Compile(
                     _state.Code,
-                    parameters);
+                    options);
 
             if (!ShowCompilationMessages(results))
             {

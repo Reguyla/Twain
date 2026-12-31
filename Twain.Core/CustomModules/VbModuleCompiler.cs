@@ -52,28 +52,19 @@ End Namespace";
             Return ArticleText
         End Function";
 
-    /// <summary>
-    /// Compiles the Visual Basic custom module using Roslyn.
-    /// </summary>
-    /// <param name="sourceCode">
-    /// The user-provided module source code.
-    /// </param>
-    /// <param name="parameters">
-    /// Compilation settings and referenced assemblies.
-    /// </param>
-    /// <returns>The compilation results.</returns>
+    /// <inheritdoc />
     public override CompilerResults Compile(
         string sourceCode,
-        CompilerParameters parameters)
+        CustomModuleCompilationOptions options)
     {
         ArgumentNullException.ThrowIfNull(sourceCode);
-        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(options);
 
         string wrappedSource =
             BuildWrappedSource(sourceCode);
 
         return VisualBasicRoslynCompiler.Compile(
             wrappedSource,
-            parameters);
+            options);
     }
 }

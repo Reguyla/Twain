@@ -62,13 +62,13 @@ public abstract class CustomModuleCompiler
     /// <param name="sourceCode">
     /// The user-provided source code, excluding the compiler-specific wrapper.
     /// </param>
-    /// <param name="parameters">
+    /// <param name="options">
     /// The compilation settings and assembly references.
     /// </param>
     /// <returns>The results of the compilation.</returns>
     public abstract CompilerResults Compile(
         string sourceCode,
-        CompilerParameters parameters);
+        CustomModuleCompilationOptions options);
 
     /// <summary>
     /// Returns the compiler's human-readable language name.
