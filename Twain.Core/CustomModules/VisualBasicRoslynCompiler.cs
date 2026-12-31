@@ -11,42 +11,43 @@ namespace Twain.Core.CustomModules;
 /// Compiles Visual Basic custom-module source code using Roslyn.
 /// </summary>
 /// <remarks>
-/// Compilation uses Twain-owned compilation options.
-/// Compilation results temporarily retain CodeDOM compatibility.
+/// Compilation uses Twain-owned compilation options,
+/// diagnostics and results.
+/// Legacy CodeDOM compilation results are temporarily supported
+/// through a compatibility entry point.
 /// </remarks>
 internal static class VisualBasicRoslynCompiler
 {
     /// <summary>
-    /// Compiles Visual Basic source code using Twain
-    /// compilation options.
+    /// Compiles the supplied Visual Basic source code and returns
+    /// legacy-compatible compilation results.
     /// </summary>
     /// <remarks>
-    /// Compilation results temporarily retain CodeDOM compatibility.
+    /// Temporary compatibility entry point. Remove once all
+    /// callers consume Twain compilation results.
     /// </remarks>
     internal static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options)
+    {
+        return CustomModuleCompilationResultAdapter.ToLegacy(
+            CompileModule(
+                sourceCode,
+                options));
+    }
+
+    /// <summary>
+    /// Compiles the supplied Visual Basic source code using Twain
+    /// compilation options and returns Twain compilation results.
+    /// </summary>
+    internal static CustomModuleCompilationResult CompileModule(
         string sourceCode,
         CustomModuleCompilationOptions options)
     {
         ArgumentNullException.ThrowIfNull(sourceCode);
         ArgumentNullException.ThrowIfNull(options);
 
-        return Compile(
-            sourceCode,
-            options,
-            new TempFileCollection());
-    }
-
-    /// <summary>
-    /// Performs Visual Basic compilation using the supplied
-    /// compilation options.
-    /// </summary>
-    private static CompilerResults Compile(
-        string sourceCode,
-        CustomModuleCompilationOptions options,
-        TempFileCollection tempFiles)
-    {
-        CompilerResults results =
-            new(tempFiles);
+        CustomModuleCompilationResult results = new();
 
         VisualBasicParseOptions parseOptions =
             new VisualBasicParseOptions(
@@ -111,7 +112,6 @@ internal static class VisualBasicRoslynCompiler
 
         if (!emitResult.Success)
         {
-            results.NativeCompilerReturnValue = 1;
             return results;
         }
 
@@ -120,8 +120,6 @@ internal static class VisualBasicRoslynCompiler
         results.CompiledAssembly =
             AssemblyLoadContext.Default.LoadFromStream(
                 assemblyStream);
-
-        results.NativeCompilerReturnValue = 0;
 
         return results;
     }
@@ -310,59 +308,55 @@ internal static class VisualBasicRoslynCompiler
     }
 
     /// <summary>
-    /// Converts Roslyn diagnostics into CodeDOM-compatible
-    /// compiler errors.
+    /// Adds Roslyn compilation warnings and errors to the supplied
+    /// Twain compilation results.
     /// </summary>
+    /// <param name="results">
+    /// The compilation results that receive the converted diagnostics.
+    /// </param>
+    /// <param name="diagnostics">
+    /// The Roslyn diagnostics produced while compiling the custom module.
+    /// </param>
     private static void AddDiagnostics(
-        CompilerResults results,
+        CustomModuleCompilationResult results,
         IEnumerable<Diagnostic> diagnostics)
     {
-        foreach (Diagnostic diagnostic in
-                 diagnostics)
+        foreach (Diagnostic diagnostic in diagnostics)
         {
             if (diagnostic.Severity is not
-                DiagnosticSeverity.Error and not
-                DiagnosticSeverity.Warning)
+                DiagnosticSeverity.Warning and not
+                DiagnosticSeverity.Error)
             {
                 continue;
             }
 
-            FileLinePositionSpan lineSpan =
-                diagnostic.Location.IsInSource
-                    ? diagnostic.Location.GetLineSpan()
-                    : default;
+            string fileName = string.Empty;
+            int line = 0;
+            int column = 0;
 
-            CompilerError compilerError =
-                new()
-                {
-                    ErrorNumber =
-                        diagnostic.Id,
+            if (diagnostic.Location.IsInSource)
+            {
+                FileLinePositionSpan lineSpan =
+                    diagnostic.Location.GetLineSpan();
 
-                    ErrorText =
-                        diagnostic.GetMessage(),
+                fileName = lineSpan.Path;
+                line = lineSpan.StartLinePosition.Line + 1;
+                column = lineSpan.StartLinePosition.Character + 1;
+            }
 
-                    IsWarning =
-                        diagnostic.Severity ==
-                        DiagnosticSeverity.Warning,
+            CustomModuleDiagnostic moduleDiagnostic = new()
+            {
+                FileName = fileName,
+                Line = line,
+                Column = column,
+                ErrorNumber = diagnostic.Id,
+                ErrorText = diagnostic.GetMessage(),
+                IsWarning =
+                    diagnostic.Severity ==
+                    DiagnosticSeverity.Warning
+            };
 
-                    FileName =
-                        diagnostic.Location.IsInSource
-                            ? lineSpan.Path
-                            : string.Empty,
-
-                    Line =
-                        diagnostic.Location.IsInSource
-                            ? lineSpan.StartLinePosition.Line + 1
-                            : 0,
-
-                    Column =
-                        diagnostic.Location.IsInSource
-                            ? lineSpan.StartLinePosition.Character + 1
-                            : 0
-                };
-
-            results.Errors.Add(
-                compilerError);
+            results.Diagnostics.Add(moduleDiagnostic);
         }
     }
 }

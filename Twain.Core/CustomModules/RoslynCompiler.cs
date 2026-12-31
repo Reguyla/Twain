@@ -148,7 +148,7 @@ public static class RoslynCompiler
             if (diagnostic.Location.IsInSource)
             {
                 FileLinePositionSpan lineSpan =
-                    diagnostic.Location.GetMappedLineSpan();
+                    diagnostic.Location.GetLineSpan();
 
                 fileName = lineSpan.Path;
                 line = lineSpan.StartLinePosition.Line + 1;
