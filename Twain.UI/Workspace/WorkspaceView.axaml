@@ -435,6 +435,20 @@
                         </StackPanel>
                     </Button>
 
+                    <Button Classes="twain-nav-action"
+                            Click="CSharpExpressionEvaluatorButton_Click"
+                            ToolTip.Tip="C# Expression Evaluator">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon
+                                IsVisible="{Binding ShowNavigationIcons}"
+                                Data="M 9,5 L 3,12 L 9,19 M 15,5 L 21,12 L 15,19 M 14,4 L 10,20" />
+                            <TextBlock
+                                IsVisible="{Binding ShowNavigationText}"
+                                VerticalAlignment="Center"
+                                Text="C# Expression Evaluator" />
+                        </StackPanel>
+                    </Button>
+
                     <Button Classes="twain-nav-action" Click="RegexTesterButton_Click" ToolTip.Tip="Regex Tester">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <PathIcon IsVisible="{Binding ShowNavigationIcons}" Data="M 5,5 L 19,5 L 19,19 L 5,19 Z M 8,10 L 11,13 L 8,16 M 13,16 L 17,16" />

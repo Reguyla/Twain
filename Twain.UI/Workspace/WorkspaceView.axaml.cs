@@ -1433,6 +1433,21 @@ public partial class WorkspaceView : UserControl
     }
 
     /// <summary>
+    /// Opens the C# expression evaluator through the shell.
+    /// </summary>
+    private void CSharpExpressionEvaluatorButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not ShellWindow shell)
+        {
+            return;
+        }
+
+        shell.OpenCSharpExpressionEvaluator();
+    }
+
+    /// <summary>
     /// Opens the database scanner through the shell.
     /// </summary>
     private void DatabaseScannerButton_Click(

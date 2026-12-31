@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.Disambiguation;
 using Twain.Core.Workspaces.Panes;
+using Twain.CustomModules;
 using Twain.UI.About;
 using Twain.UI.Authentication;
 using Twain.UI.BotSettings;
@@ -1332,6 +1333,23 @@ public partial class ShellWindow : Window
             // Temporary until the shared Avalonia error dialog is wired here.
             System.Diagnostics.Debug.WriteLine(
                 $"Unable to save settings: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Opens the C# expression evaluator window.
+    /// </summary>
+    public async void OpenCSharpExpressionEvaluator()
+    {
+        try
+        {
+            CSharpEvalWindow window = new();
+
+            await window.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            ErrorHandler.HandleException(ex);
         }
     }
 }
