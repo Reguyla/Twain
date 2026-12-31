@@ -3,7 +3,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using System.Diagnostics;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 using Twain.Core.CustomModules;
 using Twain.Core.Plugin;
@@ -594,21 +593,10 @@ public partial class CustomModule : Avalonia.Controls.UserControl
             return true;
         }
 
-        StringBuilder builder = new();
-
-        foreach (CustomModuleDiagnostic diagnostic in
-                 results.Diagnostics)
-        {
-            builder.AppendLine(
-                $"{diagnostic.FileName}({diagnostic.Line}," +
-                $"{diagnostic.Column}) : " +
-                $"{(diagnostic.IsWarning ? "warning" : "error")} " +
-                $"{diagnostic.ErrorNumber}: " +
-                diagnostic.ErrorText);
-        }
-
         CustomModuleErrors errorDialog =
-            new(builder.ToString())
+            new(
+                CustomModuleCompilationDiagnostics.FormatDetailed(
+                    results))
             {
                 Title =
                     results.HasErrors

@@ -54,4 +54,35 @@ public static class CustomModuleCompilationDiagnostics
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// Formats compiler errors and warnings with detailed source
+    /// location and severity information.
+    /// </summary>
+    /// <param name="results">
+    /// The compilation results containing the diagnostics to format.
+    /// </param>
+    /// <returns>
+    /// The formatted compilation diagnostics.
+    /// </returns>
+    public static string FormatDetailed(
+        CustomModuleCompilationResult results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+
+        StringBuilder builder = new();
+
+        foreach (CustomModuleDiagnostic diagnostic in
+                 results.Diagnostics)
+        {
+            builder.AppendLine(
+                $"{diagnostic.FileName}({diagnostic.Line}," +
+                $"{diagnostic.Column}) : " +
+                $"{(diagnostic.IsWarning ? "warning" : "error")} " +
+                $"{diagnostic.ErrorNumber}: " +
+                diagnostic.ErrorText);
+        }
+
+        return builder.ToString();
+    }
 }
