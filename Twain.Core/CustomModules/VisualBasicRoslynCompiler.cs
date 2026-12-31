@@ -10,6 +10,11 @@ namespace Twain.Core.CustomModules;
 /// <summary>
 /// Compiles Visual Basic custom-module source code using Roslyn.
 /// </summary>
+/// <remarks>
+/// Compilation uses Twain-owned compilation options.
+/// Legacy CodeDOM compilation parameters are temporarily supported
+/// through a compatibility overload.
+/// </remarks>
 internal static class VisualBasicRoslynCompiler
 {
     /// <summary>
@@ -32,12 +37,44 @@ internal static class VisualBasicRoslynCompiler
         ArgumentNullException.ThrowIfNull(sourceCode);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        CompilerResults results =
-            new(parameters.TempFiles);
-
-        CustomModuleCompilationOptions options =
+        return Compile(
+            sourceCode,
             CustomModuleCompilationOptionsAdapter.FromLegacy(
-                parameters);
+                parameters),
+            parameters.TempFiles);
+    }
+
+    /// <summary>
+    /// Compiles Visual Basic source code using Twain
+    /// compilation options.
+    /// </summary>
+    /// <remarks>
+    /// Compilation results temporarily retain CodeDOM compatibility.
+    /// </remarks>
+    internal static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(sourceCode);
+        ArgumentNullException.ThrowIfNull(options);
+
+        return Compile(
+            sourceCode,
+            options,
+            new TempFileCollection());
+    }
+
+    /// <summary>
+    /// Performs Visual Basic compilation using the supplied
+    /// compilation options.
+    /// </summary>
+    private static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options,
+        TempFileCollection tempFiles)
+    {
+        CompilerResults results =
+            new(tempFiles);
 
         VisualBasicParseOptions parseOptions =
             new VisualBasicParseOptions(
