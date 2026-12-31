@@ -9,28 +9,6 @@ public static class CustomModuleCompilationReferences
 {
     /// <summary>
     /// Adds references for assemblies currently loaded by the application
-    /// to legacy CodeDOM compilation parameters.
-    /// </summary>
-    /// <remarks>
-    /// Temporary compatibility overload. Remove once all callers
-    /// have migrated to Twain compilation options.
-    /// </remarks>
-    public static void AddLoadedAssemblyReferences(
-        CompilerParameters parameters,
-        params Assembly[] requiredAssemblies)
-    {
-        ArgumentNullException.ThrowIfNull(parameters);
-
-        foreach (string referencePath in
-                 GetLoadedAssemblyReferences(requiredAssemblies))
-        {
-            parameters.ReferencedAssemblies.Add(
-                referencePath);
-        }
-    }
-
-    /// <summary>
-    /// Adds references for assemblies currently loaded by the application
     /// to Twain compilation options.
     /// </summary>
     public static void AddLoadedAssemblyReferences(

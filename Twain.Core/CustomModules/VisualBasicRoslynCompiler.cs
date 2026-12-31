@@ -12,38 +12,10 @@ namespace Twain.Core.CustomModules;
 /// </summary>
 /// <remarks>
 /// Compilation uses Twain-owned compilation options.
-/// Legacy CodeDOM compilation parameters are temporarily supported
-/// through a compatibility overload.
+/// Compilation results temporarily retain CodeDOM compatibility.
 /// </remarks>
 internal static class VisualBasicRoslynCompiler
 {
-    /// <summary>
-    /// Compiles Visual Basic source code into an in-memory assembly.
-    /// </summary>
-    /// <param name="sourceCode">
-    /// The complete Visual Basic source code to compile.
-    /// </param>
-    /// <param name="parameters">
-    /// Compilation settings and referenced assemblies.
-    /// </param>
-    /// <returns>
-    /// Compiler results containing diagnostics and, when successful,
-    /// the compiled assembly.
-    /// </returns>
-    internal static CompilerResults Compile(
-        string sourceCode,
-        CompilerParameters parameters)
-    {
-        ArgumentNullException.ThrowIfNull(sourceCode);
-        ArgumentNullException.ThrowIfNull(parameters);
-
-        return Compile(
-            sourceCode,
-            CustomModuleCompilationOptionsAdapter.FromLegacy(
-                parameters),
-            parameters.TempFiles);
-    }
-
     /// <summary>
     /// Compiles Visual Basic source code using Twain
     /// compilation options.

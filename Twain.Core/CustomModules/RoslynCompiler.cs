@@ -6,6 +6,10 @@ using System.Runtime.Loader;
 
 namespace Twain.Core.CustomModules;
 
+/// <summary>
+/// Compiles C# source code for a custom module by using the
+/// Roslyn compiler platform.
+/// </summary>
 /// <remarks>
 /// <para>
 /// Custom modules are always compiled as in-memory dynamic-link
@@ -14,47 +18,11 @@ namespace Twain.Core.CustomModules;
 /// </para>
 /// <para>
 /// Compilation uses Twain-owned compilation options.
-/// Legacy CodeDOM compilation parameters are temporarily supported
-/// through a compatibility overload.
+/// Compilation results temporarily retain CodeDOM compatibility.
 /// </para>
 /// </remarks>
 public static class RoslynCompiler
 {
-    /// <summary>
-    /// Compiles the supplied C# source code into an in-memory assembly.
-    /// </summary>
-    /// <param name="sourceCode">
-    /// The C# source code for the custom module.
-    /// </param>
-    /// <param name="parameters">
-    /// The compiler parameters containing assembly references, warning
-    /// configuration, and debug-build preferences.
-    /// </param>
-    /// <returns>
-    /// A <see cref="CompilerResults"/> instance containing compiler diagnostics
-    /// and, when compilation succeeds, the compiled assembly.
-    /// </returns>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="sourceCode"/> is empty or consists only of white-space
-    /// characters.
-    /// </exception>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="parameters"/> is <see langword="null"/>.
-    /// </exception>
-    public static CompilerResults Compile(
-        string sourceCode,
-        CompilerParameters parameters)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sourceCode);
-        ArgumentNullException.ThrowIfNull(parameters);
-
-        return Compile(
-            sourceCode,
-            CustomModuleCompilationOptionsAdapter.FromLegacy(
-                parameters),
-            parameters.TempFiles);
-    }
-
     /// <summary>
     /// Compiles the supplied C# source code using Twain
     /// compilation options.

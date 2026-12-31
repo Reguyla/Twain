@@ -1,8 +1,7 @@
 ﻿global using System;
-// Temporary compatibility while migrating CustomModule compilation
-// from CodeDOM to Roslyn. Remove once CompilerParameters,
-// CompilerResults, and CompilerError have been replaced with
-// AWB-owned types.
+// Temporary compatibility for compilation results and diagnostics.
+// Remove once CompilerResults, CompilerError and TempFileCollection
+// have been replaced with Twain-owned compilation infrastructure.
 global using System.CodeDom.Compiler;
 global using System.Collections.Generic;
 global using System.IO;
