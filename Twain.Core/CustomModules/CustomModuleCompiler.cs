@@ -66,7 +66,7 @@ public abstract class CustomModuleCompiler
     /// The compilation settings and assembly references.
     /// </param>
     /// <returns>The results of the compilation.</returns>
-    public abstract CompilerResults Compile(
+    public abstract CustomModuleCompilationResult Compile(
         string sourceCode,
         CustomModuleCompilationOptions options);
 

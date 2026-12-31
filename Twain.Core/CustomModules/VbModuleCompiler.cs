@@ -52,8 +52,8 @@ End Namespace";
             Return ArticleText
         End Function";
 
-    /// <inheritdoc />
-    public override CompilerResults Compile(
+    /// <inheritdoc/>
+    public override CustomModuleCompilationResult Compile(
         string sourceCode,
         CustomModuleCompilationOptions options)
     {
@@ -63,7 +63,7 @@ End Namespace";
         string wrappedSource =
             BuildWrappedSource(sourceCode);
 
-        return VisualBasicRoslynCompiler.Compile(
+        return VisualBasicRoslynCompiler.CompileModule(
             wrappedSource,
             options);
     }

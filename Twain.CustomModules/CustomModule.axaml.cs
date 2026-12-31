@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using System.CodeDom.Compiler;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -501,8 +500,8 @@ public partial class CustomModule : Avalonia.Controls.UserControl
             CustomModuleCompilationReferences.AddLoadedAssemblyReferences(
                 options);
 
-            CompilerResults results =
-                compiler.Compile(
+            CustomModuleCompilationResult results =
+                            compiler.Compile(
                     _state.Code,
                     options);
 
@@ -529,7 +528,7 @@ public partial class CustomModule : Avalonia.Controls.UserControl
 
             _state.SetModule(
                 module,
-                results.Errors.HasWarnings);
+                results.HasWarnings);
 
             UpdateCompilationStatus();
         }
@@ -584,42 +583,45 @@ public partial class CustomModule : Avalonia.Controls.UserControl
     }
 
     /// <summary>
-    /// Displays compiler errors and warnings produced while building a custom module.
+    /// Displays compilation errors and warnings and determines
+    /// whether compilation can continue.
     /// </summary>
-    /// <param name="results">
-    /// The results returned by the custom module compiler.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when compilation completed without errors;
-    /// otherwise, <see langword="false"/>.
-    /// </returns>
     private bool ShowCompilationMessages(
-        CompilerResults results)
+        CustomModuleCompilationResult results)
     {
-        if (results.Errors.Count == 0)
-            return true;
-
-        StringBuilder messages = new();
-
-        foreach (CompilerError error in results.Errors)
+        if (results.Diagnostics.Count == 0)
         {
-            messages.AppendLine(error.ToString());
+            return true;
+        }
+
+        StringBuilder builder = new();
+
+        foreach (CustomModuleDiagnostic diagnostic in
+                 results.Diagnostics)
+        {
+            builder.AppendLine(
+                $"{diagnostic.FileName}({diagnostic.Line}," +
+                $"{diagnostic.Column}) : " +
+                $"{(diagnostic.IsWarning ? "warning" : "error")} " +
+                $"{diagnostic.ErrorNumber}: " +
+                diagnostic.ErrorText);
         }
 
         CustomModuleErrors errorDialog =
-            new(messages.ToString());
-
-        errorDialog.Title =
-            results.Errors.HasErrors
-                ? "Custom Module Compilation Errors"
-                : "Custom Module Compilation Warnings";
+            new(builder.ToString())
+            {
+                Title =
+                    results.HasErrors
+                        ? "Compilation errors"
+                        : "Compilation warnings"
+            };
 
         if (TopLevel.GetTopLevel(this) is Window owner)
         {
             _ = errorDialog.ShowDialog(owner);
         }
 
-        return !results.Errors.HasErrors;
+        return !results.HasErrors;
     }
 
     /// <summary>

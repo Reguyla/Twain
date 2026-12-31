@@ -74,15 +74,15 @@ namespace AutoWikiBrowser.CustomModules
             return ArticleText;
         }";
 
-    /// <inheritdoc />
-    public override CompilerResults Compile(
+    /// <inheritdoc/>
+    public override CustomModuleCompilationResult Compile(
         string sourceCode,
         CustomModuleCompilationOptions options)
     {
         ArgumentNullException.ThrowIfNull(sourceCode);
         ArgumentNullException.ThrowIfNull(options);
 
-        return RoslynCompiler.Compile(
+        return RoslynCompiler.CompileModule(
             BuildWrappedSource(sourceCode),
             options);
     }
