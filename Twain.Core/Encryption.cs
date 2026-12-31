@@ -214,39 +214,33 @@ public static class RijndaelSimple
         symmetricKey.Padding = PaddingMode.PKCS7;
         symmetricKey.BlockSize = 128;
 
-        // Generate decryptor from the existing key bytes and initialization
-        // vector. Key size will be defined based on the number of the key
-        // bytes.
-        ICryptoTransform decryptor = symmetricKey.CreateDecryptor(
-                                                         keyBytes,
-                                                         initVectorBytes);
+        // Generate the decryptor using the existing legacy
+        // encryption key and initialization vector.
+        using ICryptoTransform decryptor =
+            symmetricKey.CreateDecryptor(
+                keyBytes,
+                initVectorBytes);
 
-        // Define memory stream which will be used to hold encrypted data.
-        MemoryStream memoryStream = new MemoryStream(cipherTextBytes);
+        using MemoryStream memoryStream =
+            new(cipherTextBytes);
 
-        // Define cryptographic stream (always use Read mode for encryption).
-        CryptoStream cryptoStream = new CryptoStream(memoryStream,
-                                                      decryptor,
-                                                      CryptoStreamMode.Read);
+        using CryptoStream cryptoStream =
+            new(
+                memoryStream,
+                decryptor,
+                CryptoStreamMode.Read);
 
-        // Since at this point we don't know what the size of decrypted data
-        // will be, allocate the buffer long enough to hold ciphertext;
-        // plaintext is never longer than ciphertext.
-        byte[] plainTextBytes = new byte[cipherTextBytes.Length];
+        using MemoryStream decryptedStream = new();
 
-        // Start decrypting.
-        int decryptedByteCount = cryptoStream.Read(plainTextBytes,
-                                                   0,
-                                                   plainTextBytes.Length);
+        // Read the complete decrypted value.
+        //
+        // Starting with .NET 6, CryptoStream.Read may return
+        // fewer bytes than requested before reaching the end
+        // of the stream.
+        cryptoStream.CopyTo(decryptedStream);
 
-        // Close both streams.
-        memoryStream.Close();
-        cryptoStream.Close();
-
-        // Convert decrypted data into a string.
-        // Let us assume that the original plaintext string was UTF8-encoded.
-        return Encoding.UTF8.GetString(plainTextBytes,
-                                                   0,
-                                                   decryptedByteCount);
+        // Decode the complete plaintext as UTF-8.
+        return Encoding.UTF8.GetString(
+            decryptedStream.ToArray());
     }
 }
