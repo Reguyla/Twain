@@ -23,7 +23,7 @@ public static class CSharpExpressionEvaluator
     /// The compiler results, including diagnostics and the compiled assembly
     /// when compilation succeeds.
     /// </returns>
-    public static CompilerResults Compile(
+    public static CustomModuleCompilationResult Compile(
         string expression,
         params Assembly[] requiredAssemblies)
     {
@@ -37,7 +37,7 @@ public static class CSharpExpressionEvaluator
             options,
             requiredAssemblies);
 
-        return RoslynCompiler.Compile(
+        return RoslynCompiler.CompileModule(
             BuildEvaluatorSource(expression),
             options);
     }
@@ -160,12 +160,12 @@ public static class CSharpExpressionEvaluator
         string expression,
         params Assembly[] requiredAssemblies)
     {
-        CompilerResults results =
+        CustomModuleCompilationResult results =
             Compile(
                 expression,
                 requiredAssemblies);
 
-        if (results.Errors.HasErrors)
+        if (results.HasErrors)
         {
             return new CSharpExpressionEvaluationResult(
                 results,

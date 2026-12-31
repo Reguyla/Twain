@@ -9,7 +9,7 @@ public sealed class CSharpExpressionEvaluationResult
     /// Initializes a new evaluation result.
     /// </summary>
     public CSharpExpressionEvaluationResult(
-        CompilerResults compilationResults,
+        CustomModuleCompilationResult compilationResults,
         object? value)
     {
         ArgumentNullException.ThrowIfNull(
@@ -25,7 +25,7 @@ public sealed class CSharpExpressionEvaluationResult
     /// <summary>
     /// Gets the compiler results produced while building the evaluator.
     /// </summary>
-    public CompilerResults CompilationResults { get; }
+    public CustomModuleCompilationResult CompilationResults { get; }
 
     /// <summary>
     /// Gets the value returned by the evaluated expression.

@@ -1,5 +1,4 @@
 using Avalonia.Interactivity;
-using System.CodeDom.Compiler;
 using Twain.Core;
 using Twain.Core.CustomModules;
 
@@ -35,7 +34,7 @@ public partial class CSharpEvalWindow : Avalonia.Controls.Window
 
         try
         {
-            CompilerResults results =
+            CustomModuleCompilationResult results =
                 CSharpExpressionEvaluator.Compile(
                     ExpressionTextBox.Text ?? string.Empty,
                     typeof(CSharpEvalWindow).Assembly,
@@ -65,9 +64,9 @@ public partial class CSharpEvalWindow : Avalonia.Controls.Window
     /// evaluator expression.
     /// </summary>
     private async Task<bool> DisplayCompilerDiagnosticsAsync(
-        CompilerResults results)
+        CustomModuleCompilationResult results)
     {
-        if (results.Errors.Count == 0)
+        if (results.Diagnostics.Count == 0)
         {
             return true;
         }

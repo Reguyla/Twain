@@ -10,43 +10,44 @@ public static class CustomModuleCompilationDiagnostics
     /// Determines whether the supplied compilation results contain errors.
     /// </summary>
     public static bool HasErrors(
-        CompilerResults results)
+        CustomModuleCompilationResult results)
     {
         ArgumentNullException.ThrowIfNull(results);
 
-        return results.Errors.HasErrors;
+        return results.HasErrors;
     }
 
     /// <summary>
     /// Formats compiler errors and warnings for display.
     /// </summary>
     public static string Format(
-        CompilerResults results)
+        CustomModuleCompilationResult results)
     {
         ArgumentNullException.ThrowIfNull(results);
 
         StringBuilder builder = new();
 
-        foreach (CompilerError error in results.Errors)
+        foreach (CustomModuleDiagnostic diagnostic in
+                 results.Diagnostics)
         {
-            if (error.Line > 0)
+            if (diagnostic.Line > 0)
             {
                 builder.AppendFormat(
                     "Line {0}, col {1}: ",
-                    error.Line,
-                    error.Column);
+                    diagnostic.Line,
+                    diagnostic.Column);
             }
 
             if (!string.IsNullOrEmpty(
-                    error.ErrorNumber))
+                    diagnostic.ErrorNumber))
             {
                 builder.AppendFormat(
                     "[{0}] ",
-                    error.ErrorNumber);
+                    diagnostic.ErrorNumber);
             }
 
             builder.Append(
-                error.ErrorText);
+                diagnostic.ErrorText);
 
             builder.AppendLine();
         }
