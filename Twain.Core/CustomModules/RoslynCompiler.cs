@@ -17,42 +17,44 @@ namespace Twain.Core.CustomModules;
 /// load context.
 /// </para>
 /// <para>
-/// Compilation uses Twain-owned compilation options.
-/// Compilation results temporarily retain CodeDOM compatibility.
+/// Compilation uses Twain-owned compilation options,
+/// diagnostics and results.
+/// Legacy CodeDOM compilation results are temporarily supported
+/// through a compatibility entry point.
 /// </para>
 /// </remarks>
 public static class RoslynCompiler
 {
     /// <summary>
-    /// Compiles the supplied C# source code using Twain
-    /// compilation options.
+    /// Compiles the supplied C# source code and returns
+    /// legacy-compatible compilation results.
     /// </summary>
     /// <remarks>
-    /// Compilation results temporarily retain CodeDOM compatibility.
+    /// Temporary compatibility entry point. Remove once all
+    /// callers consume Twain compilation results.
     /// </remarks>
     public static CompilerResults Compile(
+        string sourceCode,
+        CustomModuleCompilationOptions options)
+    {
+        return CustomModuleCompilationResultAdapter.ToLegacy(
+            CompileModule(
+                sourceCode,
+                options));
+    }
+
+    /// <summary>
+    /// Compiles the supplied C# source code using Twain
+    /// compilation options and returns Twain compilation results.
+    /// </summary>
+    public static CustomModuleCompilationResult CompileModule(
         string sourceCode,
         CustomModuleCompilationOptions options)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceCode);
         ArgumentNullException.ThrowIfNull(options);
 
-        return Compile(
-            sourceCode,
-            options,
-            new TempFileCollection());
-    }
-
-    /// <summary>
-    /// Performs C# compilation using the supplied compilation options.
-    /// </summary>
-    private static CompilerResults Compile(
-        string sourceCode,
-        CustomModuleCompilationOptions options,
-        TempFileCollection tempFiles)
-    {
-        CompilerResults results =
-            new(tempFiles);
+        CustomModuleCompilationResult results = new();
 
         SyntaxTree syntaxTree =
             CSharpSyntaxTree.ParseText(
@@ -117,16 +119,17 @@ public static class RoslynCompiler
     }
 
     /// <summary>
-    /// Adds Roslyn compilation warnings and errors to the supplied compiler results.
+    /// Adds Roslyn compilation warnings and errors to the supplied
+    /// Twain compilation results.
     /// </summary>
     /// <param name="results">
-    /// The compiler results that receive the converted diagnostics.
+    /// The compilation results that receive the converted diagnostics.
     /// </param>
     /// <param name="diagnostics">
     /// The Roslyn diagnostics produced while compiling the custom module.
     /// </param>
     private static void AddDiagnostics(
-        CompilerResults results,
+        CustomModuleCompilationResult results,
         IEnumerable<Diagnostic> diagnostics)
     {
         foreach (Diagnostic diagnostic in diagnostics)
@@ -152,19 +155,19 @@ public static class RoslynCompiler
                 column = lineSpan.StartLinePosition.Character + 1;
             }
 
-            CompilerError error = new(
-                fileName,
-                line,
-                column,
-                diagnostic.Id,
-                diagnostic.GetMessage())
+            CustomModuleDiagnostic moduleDiagnostic = new()
             {
+                FileName = fileName,
+                Line = line,
+                Column = column,
+                ErrorNumber = diagnostic.Id,
+                ErrorText = diagnostic.GetMessage(),
                 IsWarning =
                     diagnostic.Severity ==
                     DiagnosticSeverity.Warning
             };
 
-            results.Errors.Add(error);
+            results.Diagnostics.Add(moduleDiagnostic);
         }
     }
 
