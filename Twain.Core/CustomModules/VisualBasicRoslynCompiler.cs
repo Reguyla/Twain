@@ -13,29 +13,9 @@ namespace Twain.Core.CustomModules;
 /// <remarks>
 /// Compilation uses Twain-owned compilation options,
 /// diagnostics and results.
-/// Legacy CodeDOM compilation results are temporarily supported
-/// through a compatibility entry point.
 /// </remarks>
 internal static class VisualBasicRoslynCompiler
 {
-    /// <summary>
-    /// Compiles the supplied Visual Basic source code and returns
-    /// legacy-compatible compilation results.
-    /// </summary>
-    /// <remarks>
-    /// Temporary compatibility entry point. Remove once all
-    /// callers consume Twain compilation results.
-    /// </remarks>
-    internal static CompilerResults Compile(
-        string sourceCode,
-        CustomModuleCompilationOptions options)
-    {
-        return CustomModuleCompilationResultAdapter.ToLegacy(
-            CompileModule(
-                sourceCode,
-                options));
-    }
-
     /// <summary>
     /// Compiles the supplied Visual Basic source code using Twain
     /// compilation options and returns Twain compilation results.

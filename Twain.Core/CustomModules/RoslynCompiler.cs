@@ -19,30 +19,10 @@ namespace Twain.Core.CustomModules;
 /// <para>
 /// Compilation uses Twain-owned compilation options,
 /// diagnostics and results.
-/// Legacy CodeDOM compilation results are temporarily supported
-/// through a compatibility entry point.
 /// </para>
 /// </remarks>
 public static class RoslynCompiler
 {
-    /// <summary>
-    /// Compiles the supplied C# source code and returns
-    /// legacy-compatible compilation results.
-    /// </summary>
-    /// <remarks>
-    /// Temporary compatibility entry point. Remove once all
-    /// callers consume Twain compilation results.
-    /// </remarks>
-    public static CompilerResults Compile(
-        string sourceCode,
-        CustomModuleCompilationOptions options)
-    {
-        return CustomModuleCompilationResultAdapter.ToLegacy(
-            CompileModule(
-                sourceCode,
-                options));
-    }
-
     /// <summary>
     /// Compiles the supplied C# source code using Twain
     /// compilation options and returns Twain compilation results.
