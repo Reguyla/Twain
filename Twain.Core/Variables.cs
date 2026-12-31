@@ -662,7 +662,9 @@ public static partial class Variables
         }
 
         BackgroundRequest request =
-            new(UnderscoresLoaded);
+            new(
+                UnderscoresLoaded,
+                UnderscoresLoadFailed);
 
         lock (DelayedRequests)
         {
@@ -692,6 +694,22 @@ public static partial class Variables
             {
                 UnderscoredTitles.Add(article.Name);
             }
+        }
+    }
+
+    /// <summary>
+    /// Removes a failed underscore-title background request
+    /// from the collection of outstanding requests.
+    /// </summary>
+    /// <param name="request">
+    /// The background request that failed.
+    /// </param>
+    private static void UnderscoresLoadFailed(
+        BackgroundRequest request)
+    {
+        lock (DelayedRequests)
+        {
+            DelayedRequests.Remove(request);
         }
     }
 
