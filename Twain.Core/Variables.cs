@@ -620,28 +620,6 @@ public static partial class Variables
     }
 
     /// <summary>
-    /// Blocks until all delayed background requests have completed or been removed.
-    /// </summary>
-    /// <remarks>
-    /// The current implementation polls the shared request collection at
-    /// 100-millisecond intervals.
-    /// </remarks>
-    public static void WaitForDelayedRequests()
-    {
-        do
-        {
-            lock (DelayedRequests)
-            {
-                if (DelayedRequests.Count == 0)
-                    return;
-            }
-
-            Thread.Sleep(100);
-        }
-        while (true);
-    }
-
-    /// <summary>
     /// Determines whether the supplied title is known to contain
     /// underscores without waiting for background metadata loading.
     /// </summary>
