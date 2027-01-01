@@ -646,17 +646,10 @@ public static partial class Variables
         }
     }
 
-
     /// <summary>
-    /// Begins loading pages whose titles contain underscores from the supplied
-    /// category names.
+    /// Loads underscore-title metadata for the current wiki
+    /// using the category list provider.
     /// </summary>
-    /// <param name="session">
-    /// The wiki session used to retrieve category members.
-    /// </param>
-    /// <param name="categories">
-    /// The category names used to populate <see cref="UnderscoredTitles"/>.
-    /// </param>
     internal static void LoadUnderscores(
         Session session,
         params string[] categories)
@@ -668,10 +661,33 @@ public static partial class Variables
             return;
         }
 
-        BackgroundRequest request =
-            new(
-                UnderscoresLoaded,
-                UnderscoresLoadFailed);
+        LoadUnderscores(
+            new CategoryListProvider(session),
+            categories);
+    }
+
+    /// <summary>
+    /// Loads underscore-title metadata using the supplied
+    /// list provider.
+    /// </summary>
+    /// <remarks>
+    /// Allows metadata retrieval to be performed independently
+    /// of a specific list provider implementation.
+    /// </remarks>
+    internal static void LoadUnderscores(
+        IListProvider provider,
+        params string[] categories)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+
+        if (categories.Length == 0)
+        {
+            return;
+        }
+
+        BackgroundRequest request = new(
+            UnderscoresLoaded,
+            UnderscoresLoadFailed);
 
         lock (DelayedRequests)
         {
@@ -681,9 +697,7 @@ public static partial class Variables
 
         try
         {
-            request.GetList(
-                new CategoryListProvider(session),
-                categories);
+            request.GetList(provider, categories);
         }
         catch (Exception ex)
         {
