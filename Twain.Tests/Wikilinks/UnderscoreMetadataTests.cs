@@ -70,6 +70,8 @@ public class UnderscoreMetadataTests : RequiresParser
 
         public Exception? Failure { get; init; }
 
+        public List<Article> Articles { get; init; } = new();
+
         public string DisplayText => "Test provider";
 
         public string UserInputTextBoxText => string.Empty;
@@ -102,7 +104,7 @@ public class UnderscoreMetadataTests : RequiresParser
                     throw Failure;
                 }
 
-                return new List<Article>();
+                return Articles;
             }
             finally
             {
@@ -205,6 +207,91 @@ public class UnderscoreMetadataTests : RequiresParser
         finally
         {
             provider.Release.Set();
+        }
+    }
+
+    [Test]
+    public void CanonicalizeTitle_MetadataRecovers_RestoresNormalization()
+    {
+        using ControlledListProvider failedProvider = new()
+        {
+            Failure = new InvalidOperationException(
+                "Simulated metadata retrieval failure.")
+        };
+
+        using ControlledListProvider successfulProvider = new();
+
+        const string failureMessage =
+            "Underscore metadata loading failed.";
+
+        int initialFailureCount = DiagnosticSession
+            .GetRecentEvents(out _)
+            .Count(e => e.Contains(failureMessage));
+
+        try
+        {
+            Variables.LoadUnderscores(
+                failedProvider,
+                "Test category");
+
+            Assert.That(
+                failedProvider.Started.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The initial metadata request did not start.");
+
+            failedProvider.Release.Set();
+
+            Assert.That(
+                SpinWait.SpinUntil(
+                    () => DiagnosticSession
+                        .GetRecentEvents(out _)
+                        .Count(e => e.Contains(failureMessage))
+                        > initialFailureCount,
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The initial metadata failure was not recorded.");
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out _),
+                Is.False);
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Example_title"),
+                Is.EqualTo("Example_title"),
+                "Original titles must be preserved after failure.");
+
+            Variables.LoadUnderscores(
+                successfulProvider,
+                "Test category");
+
+            Assert.That(
+                successfulProvider.Started.Wait(
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The recovery metadata request did not start.");
+
+            successfulProvider.Release.Set();
+
+            Assert.That(
+                SpinWait.SpinUntil(
+                    () => Variables.TryGetUnderscoredTitle(
+                        "Example title",
+                        out _),
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "Metadata availability was not restored.");
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Example_title"),
+                Is.EqualTo("Example title"),
+                "Normal title normalization must resume after recovery.");
+        }
+        finally
+        {
+            failedProvider.Release.Set();
+            successfulProvider.Release.Set();
         }
     }
 }
