@@ -3,8 +3,6 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0-windows7.0</TargetFramework>
 		<OutputType>Library</OutputType>
-		<UseWindowsForms>true</UseWindowsForms>
-		<ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 
 		<IsTestProject>true</IsTestProject>
