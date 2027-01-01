@@ -1086,13 +1086,23 @@ public static partial class Variables
         TryLoadingAgainAfterLogin = false;
 
         Namespaces.Clear();
+        ResetUnderscoreMetadata();
+        WikiRegexes.TemplateRedirects.Clear();
+    }
+
+    /// <summary>
+    /// Cancels outstanding underscore metadata requests,
+    /// clears previously loaded titles, and restores the
+    /// default metadata availability state.
+    /// </summary>
+    internal static void ResetUnderscoreMetadata()
+    {
         lock (DelayedRequests)
         {
             CancelBackgroundRequests();
             UnderscoredTitles.Clear();
             _underscoreMetadataAvailable = true;
         }
-        WikiRegexes.TemplateRedirects.Clear();
     }
 
     /// <summary>

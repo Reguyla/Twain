@@ -119,4 +119,24 @@ public class UnderscoreMetadataTests : RequiresParser
             Finished.Dispose();
         }
     }
+
+    private List<string> _originalUnderscoredTitles = new();
+
+    [SetUp]
+    public void SetUpUnderscoreMetadata()
+    {
+        _originalUnderscoredTitles =
+            new List<string>(Variables.UnderscoredTitles);
+
+        Variables.ResetUnderscoreMetadata();
+    }
+
+    [TearDown]
+    public void TearDownUnderscoreMetadata()
+    {
+        Variables.ResetUnderscoreMetadata();
+
+        Variables.UnderscoredTitles.AddRange(
+            _originalUnderscoredTitles);
+    }
 }
