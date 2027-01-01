@@ -12,7 +12,7 @@ namespace Twain.Tests.Wikilinks;
 /// </summary>
 [TestFixture]
 [NonParallelizable]
-public class UnderscoreMetadataTests : RequiresParser
+public class UnderscoreMetadataTests : GenfixesTestsBase
 {
     [Test]
     public async Task CanonicalizeTitle_MetadataPending_PreservesOriginalTitle()
@@ -539,6 +539,89 @@ public class UnderscoreMetadataTests : RequiresParser
                         TimeSpan.FromSeconds(5)),
                     Is.True,
                     "The background worker did not terminate during cleanup.");
+            }
+        }
+    }
+
+    [Test]
+    public async Task GeneralFixes_MetadataPending_CompletesProcessing()
+    {
+        using ControlledListProvider provider = new();
+
+        BackgroundRequest? request = null;
+        Task? processingTask = null;
+
+        try
+        {
+            request = Variables.LoadUnderscores(
+                provider,
+                "Test category");
+
+            Assert.That(request, Is.Not.Null);
+
+            Assert.That(
+                provider.Started.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The background metadata request did not start.");
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out _),
+                Is.False,
+                "Metadata must be unavailable during processing.");
+
+            ArticleText =
+                "{{Infobox_settlement|name=Example}}\r\n" +
+                "Example is located near [[Example_title]].\r\n" +
+                "First paragraph.<br><br>Second paragraph.";
+
+            processingTask = Task.Run(() => GenFixes());
+
+            await processingTask.WaitAsync(
+                TimeSpan.FromSeconds(5));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    ArticleText,
+                    Does.Contain("{{Infobox_settlement"),
+                    "Infobox titles must be preserved while metadata is unavailable.");
+
+                Assert.That(
+                    ArticleText,
+                    Does.Contain("Second paragraph."),
+                    "Article content must be preserved.");
+
+                Assert.That(
+                    ArticleText,
+                    Does.Not.Contain("<br><br>"),
+                    "Unrelated General Fixes must continue to execute.");
+
+                Assert.That(
+                    request!.Done,
+                    Is.False,
+                    "Processing must complete without waiting for metadata.");
+            });
+        }
+        finally
+        {
+            provider.Release.Set();
+
+            if (request is not null)
+            {
+                Assert.That(
+                    SpinWait.SpinUntil(
+                        () => request.Done,
+                        TimeSpan.FromSeconds(5)),
+                    Is.True,
+                    "The background worker did not terminate during cleanup.");
+            }
+
+            if (processingTask is not null)
+            {
+                await processingTask.WaitAsync(
+                    TimeSpan.FromSeconds(5));
             }
         }
     }
