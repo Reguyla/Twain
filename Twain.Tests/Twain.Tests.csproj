@@ -8,10 +8,6 @@
 		<IsTestProject>true</IsTestProject>
 		<IsPackable>false</IsPackable>
 
-		<AppConfig>App.config</AppConfig>
-		<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-		<GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
-
 		<Nullable>annotations</Nullable>
 	</PropertyGroup>
 
