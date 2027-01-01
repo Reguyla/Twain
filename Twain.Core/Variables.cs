@@ -684,18 +684,28 @@ public static partial class Variables
         }
     }
 
-
     /// <summary>
-    /// Applies the result of a completed underscore-title background request.
+    /// Applies the result of a completed underscore-title
+    /// background request if it is still registered.
     /// </summary>
     /// <param name="request">
     /// The completed request containing the loaded article list.
     /// </param>
-    private static void UnderscoresLoaded(BackgroundRequest request)
+    /// <remarks>
+    /// Results from cancelled or previously removed requests
+    /// are ignored to prevent stale project metadata from
+    /// replacing the active project's title information.
+    /// </remarks>
+    private static void UnderscoresLoaded(
+        BackgroundRequest request)
     {
         lock (DelayedRequests)
         {
-            DelayedRequests.Remove(request);
+            if (!DelayedRequests.Remove(request))
+            {
+                return;
+            }
+
             UnderscoredTitles.Clear();
 
             foreach (Article article in (List<Article>)request.Result)
