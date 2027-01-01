@@ -671,9 +671,17 @@ public static partial class Variables
             DelayedRequests.Add(request);
         }
 
-        request.GetList(
-            new CategoryListProvider(session),
-            categories);
+        try
+        {
+            request.GetList(
+                new CategoryListProvider(session),
+                categories);
+        }
+        catch
+        {
+            UnderscoresLoadFailed(request);
+            throw;
+        }
     }
 
 
