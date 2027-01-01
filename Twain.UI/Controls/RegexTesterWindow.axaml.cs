@@ -45,6 +45,8 @@ public partial class RegexTesterWindow : Avalonia.Controls.Window
         KeyDown += RegexTesterWindow_KeyDown;
 
         Closing += RegexTesterWindow_Closing;
+
+        UpdateCommandState();
     }
 
     /// <summary>
@@ -206,19 +208,26 @@ public partial class RegexTesterWindow : Avalonia.Controls.Window
     }
 
     /// <summary>
-    /// Updates command availability based on the current regex and input text.
+    /// Updates command availability based on the current
+    /// regex, input text, and processing state.
     /// </summary>
     private void UpdateCommandState()
     {
+        if (FindTextBox is null ||
+            InputTextBox is null ||
+            FindButton is null ||
+            ReplaceButton is null)
+        {
+            return;
+        }
+
         bool enabled =
+            !_busy &&
             !string.IsNullOrEmpty(Find) &&
             !string.IsNullOrEmpty(ArticleText);
 
-        FindButton.IsEnabled =
-            enabled && !ProgressBar.IsIndeterminate;
-
-        ReplaceButton.IsEnabled =
-            enabled && !ProgressBar.IsIndeterminate;
+        FindButton.IsEnabled = enabled;
+        ReplaceButton.IsEnabled = enabled;
     }
 
     /// <summary>

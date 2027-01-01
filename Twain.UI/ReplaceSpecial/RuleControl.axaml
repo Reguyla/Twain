@@ -159,7 +159,8 @@
                         Classes="twain-command-button"
                         VerticalAlignment="Bottom"
                         Content="Test..."
-                        IsEnabled="False" />
+                        IsEnabled="False"
+                        Click="TestFindButton_Click" />
 
                 </Grid>
 
