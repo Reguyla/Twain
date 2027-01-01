@@ -674,7 +674,11 @@ public static partial class Variables
     /// Allows metadata retrieval to be performed independently
     /// of a specific list provider implementation.
     /// </remarks>
-    internal static void LoadUnderscores(
+    /// <returns>
+    /// The background request, or null when no categories
+    /// were supplied.
+    /// </returns>
+    internal static BackgroundRequest? LoadUnderscores(
         IListProvider provider,
         params string[] categories)
     {
@@ -682,7 +686,7 @@ public static partial class Variables
 
         if (categories.Length == 0)
         {
-            return;
+            return null;
         }
 
         BackgroundRequest request = new(
@@ -704,6 +708,8 @@ public static partial class Variables
             RecordUnderscoresLoadFailure(request, ex);
             throw;
         }
+
+        return request;
     }
 
     /// <summary>
