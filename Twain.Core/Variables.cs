@@ -585,6 +585,8 @@ public static partial class Variables
     /// </summary>
     private static readonly List<BackgroundRequest> DelayedRequests = new();
 
+    private static bool _underscoreMetadataAvailable = true;
+
     /// <summary>
     /// Adds page titles to <see cref="UnderscoredTitles"/> when running in unit-test
     /// mode.
@@ -639,6 +641,33 @@ public static partial class Variables
         while (true);
     }
 
+    /// <summary>
+    /// Determines whether the supplied title is known to contain
+    /// underscores without waiting for background metadata loading.
+    /// </summary>
+    /// <returns>
+    /// True when the metadata is available; otherwise false.
+    /// </returns>
+    internal static bool TryGetUnderscoredTitle(
+        string title,
+        out bool containsUnderscores)
+    {
+        lock (DelayedRequests)
+        {
+            containsUnderscores = false;
+
+            if (DelayedRequests.Count != 0 ||
+                !_underscoreMetadataAvailable)
+            {
+                return false;
+            }
+
+            containsUnderscores = UnderscoredTitles.Contains(title);
+
+            return true;
+        }
+    }
+
 
     /// <summary>
     /// Begins loading pages whose titles contain underscores from the supplied
@@ -668,6 +697,7 @@ public static partial class Variables
 
         lock (DelayedRequests)
         {
+            _underscoreMetadataAvailable = false;
             DelayedRequests.Add(request);
         }
 
@@ -712,6 +742,8 @@ public static partial class Variables
             {
                 UnderscoredTitles.Add(article.Name);
             }
+
+            _underscoreMetadataAvailable = true;
         }
     }
 
@@ -1034,8 +1066,12 @@ public static partial class Variables
         TryLoadingAgainAfterLogin = false;
 
         Namespaces.Clear();
-        CancelBackgroundRequests();
-        UnderscoredTitles.Clear();
+        lock (DelayedRequests)
+        {
+            CancelBackgroundRequests();
+            UnderscoredTitles.Clear();
+            _underscoreMetadataAvailable = true;
+        }
         WikiRegexes.TemplateRedirects.Clear();
     }
 

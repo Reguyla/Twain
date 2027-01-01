@@ -1314,24 +1314,36 @@ public partial class Parsers
         return DateLocale.Undetermined;
     }
 
-    // Covered by: LinkTests.TestCanonicalizeTitle(), incomplete
     /// <summary>
-    /// returns URL-decoded link target
-    /// Handles titles from [[Category:Articles with underscores in the title]]
+    /// Returns a URL-decoded, normalized link target while
+    /// preserving titles when underscore metadata is unavailable.
     /// </summary>
     public static string CanonicalizeTitle(string title)
     {
-        // visible parts of links may contain text we shouldn't modify, such as refs and external links
+        // Visible parts of links may contain text we should
+        // not modify, such as refs and external links.
         if (!Tools.IsValidTitle(title) || title.Contains(":/"))
-            return title;
-
-        Variables.WaitForDelayedRequests();
-        string s = CanonicalizeTitleRaw(title);
-        if (Variables.UnderscoredTitles.Contains(Tools.TurnFirstToUpper(s)))
         {
-            return WebUtility.UrlDecode(title.Replace("+", "%2B")).Trim(new[] { '_' });
+            return title;
         }
-        return s;
+
+        string normalizedTitle = CanonicalizeTitleRaw(title);
+
+        if (!Variables.TryGetUnderscoredTitle(
+                Tools.TurnFirstToUpper(normalizedTitle),
+                out bool containsUnderscores))
+        {
+            return title;
+        }
+
+        if (containsUnderscores)
+        {
+            return WebUtility
+                .UrlDecode(title.Replace("+", "%2B"))
+                .Trim(new[] { '_' });
+        }
+
+        return normalizedTitle;
     }
 
     /// <summary>
