@@ -1,6 +1,6 @@
-﻿using System.Threading;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Twain.Core;
+using Twain.Core.Background;
 using Twain.Core.Lists.Providers;
 using Twain.Core.Parse;
 
@@ -377,5 +377,84 @@ public class UnderscoreMetadataTests : RequiresParser
         Assert.That(
             Parsers.CanonicalizeTitle("Example_title"),
             Is.EqualTo("Example title"));
+    }
+
+    [Test]
+    public void ResetUnderscoreMetadata_CancelledRequest_DiscardsLateResults()
+    {
+        using ControlledListProvider provider = new()
+        {
+            Articles = new List<Article>
+        {
+            new Article("Example title")
+        }
+        };
+
+        BackgroundRequest? request = null;
+
+        try
+        {
+            request = Variables.LoadUnderscores(
+                provider,
+                "Test category");
+
+            Assert.That(request, Is.Not.Null);
+
+            Assert.That(
+                provider.Started.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The background metadata request did not start.");
+
+            Variables.ResetUnderscoreMetadata();
+
+            provider.Release.Set();
+
+            Assert.That(
+                SpinWait.SpinUntil(
+                    () => request!.Done,
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The cancelled background worker did not terminate.");
+
+            Assert.That(
+                request!.ErrorException,
+                Is.Null,
+                "The background worker encountered an unexpected error.");
+
+            Assert.That(
+                Variables.UnderscoredTitles,
+                Is.Empty,
+                "Cancelled metadata results must not be applied.");
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out bool containsUnderscores),
+                Is.True,
+                "Metadata availability must remain restored.");
+
+            Assert.That(
+                containsUnderscores,
+                Is.False);
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Example_title"),
+                Is.EqualTo("Example title"),
+                "Stale metadata must not affect title normalization.");
+        }
+        finally
+        {
+            provider.Release.Set();
+
+            if (request is not null)
+            {
+                Assert.That(
+                    SpinWait.SpinUntil(
+                        () => request.Done,
+                        TimeSpan.FromSeconds(5)),
+                    Is.True,
+                    "The background worker did not terminate during cleanup.");
+            }
+        }
     }
 }
