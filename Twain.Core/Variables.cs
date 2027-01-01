@@ -685,9 +685,9 @@ public static partial class Variables
                 new CategoryListProvider(session),
                 categories);
         }
-        catch
+        catch (Exception ex)
         {
-            UnderscoresLoadFailed(request);
+            RecordUnderscoresLoadFailure(request, ex);
             throw;
         }
     }
@@ -727,7 +727,7 @@ public static partial class Variables
 
     /// <summary>
     /// Removes a failed underscore-title background request
-    /// from the collection of outstanding requests.
+    /// and records a diagnostic event.
     /// </summary>
     /// <param name="request">
     /// The background request that failed.
@@ -735,10 +735,38 @@ public static partial class Variables
     private static void UnderscoresLoadFailed(
         BackgroundRequest request)
     {
+        RecordUnderscoresLoadFailure(
+            request,
+            request.ErrorException);
+    }
+
+    /// <summary>
+    /// Removes a failed background request and records
+    /// sanitized diagnostic information once per request.
+    /// </summary>
+    private static void RecordUnderscoresLoadFailure(
+        BackgroundRequest request,
+        Exception? exception)
+    {
+        string projectDescription;
+
         lock (DelayedRequests)
         {
-            DelayedRequests.Remove(request);
+            if (!DelayedRequests.Remove(request))
+            {
+                return;
+            }
+
+            projectDescription = $"{Project}/{LangCode}";
         }
+
+        DiagnosticSession.Record(
+            "GeneralFixes",
+            $"Underscore metadata loading failed. " +
+            $"Project: {projectDescription}. " +
+            $"Exception: {exception?.GetType().Name ?? "Unknown"}. " +
+            "Title normalization will preserve original titles " +
+            "while metadata is unavailable.");
     }
 
     #endregion
