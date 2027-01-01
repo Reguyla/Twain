@@ -42,16 +42,16 @@ public class UnderscoreMetadataTests : RequiresParser
         finally
         {
             provider.Release.Set();
-        }
 
-        Assert.That(
-            SpinWait.SpinUntil(
-                () => Variables.TryGetUnderscoredTitle(
-                    "Example title",
-                    out _),
-                TimeSpan.FromSeconds(5)),
-            Is.True,
-            "The metadata request did not complete.");
+            Assert.That(
+                SpinWait.SpinUntil(
+                    () => Variables.TryGetUnderscoredTitle(
+                        "Example title",
+                        out _),
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The metadata request did not complete.");
+        }
     }
 
     /// <summary>
@@ -65,6 +65,8 @@ public class UnderscoreMetadataTests : RequiresParser
         public ManualResetEventSlim Started { get; } = new(false);
 
         public ManualResetEventSlim Release { get; } = new(false);
+
+        public ManualResetEventSlim Finished { get; } = new(false);
 
         public string DisplayText => "Test provider";
 
@@ -83,21 +85,38 @@ public class UnderscoreMetadataTests : RequiresParser
         public List<Article> MakeList(
             params string[] searchCriteria)
         {
-            Started.Set();
-
-            if (!Release.Wait(TimeSpan.FromSeconds(15)))
+            try
             {
-                throw new TimeoutException(
-                    "The test metadata provider was not released.");
-            }
+                Started.Set();
 
-            return new List<Article>();
+                if (!Release.Wait(TimeSpan.FromSeconds(15)))
+                {
+                    throw new TimeoutException(
+                        "The test metadata provider was not released.");
+                }
+
+                return new List<Article>();
+            }
+            finally
+            {
+                Finished.Set();
+            }
         }
 
         public void Dispose()
         {
+            Release.Set();
+
+            if (Started.IsSet &&
+                !Finished.Wait(TimeSpan.FromSeconds(5)))
+            {
+                throw new TimeoutException(
+                    "The test metadata provider did not finish.");
+            }
+
             Started.Dispose();
             Release.Dispose();
+            Finished.Dispose();
         }
     }
 }
