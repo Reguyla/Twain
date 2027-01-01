@@ -1003,9 +1003,22 @@ http://example.com }}");
         // it may or may not fix it, but shouldn't break anything
         Assert.That(Parsers.CanonicalizeTitle("foo_bar{{bar_boz}}"), Does.Contain("{{bar_boz}}"));
 
-        Variables.UnderscoredTitles.Add(@"Foo bar");
-        Assert.That(Parsers.CanonicalizeTitle("foo_bar"), Is.EqualTo("foo_bar"));
-        Assert.That(Parsers.CanonicalizeTitle("Foo_bar"), Is.EqualTo("Foo_bar"));
+        Variables.UnderscoredTitles.Add("Foo bar");
+
+        try
+        {
+            Assert.That(
+                Parsers.CanonicalizeTitle("foo_bar"),
+                Is.EqualTo("foo_bar"));
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Foo_bar"),
+                Is.EqualTo("Foo_bar"));
+        }
+        finally
+        {
+            Variables.UnderscoredTitles.Remove("Foo bar");
+        }
     }
 
     [Test]
