@@ -294,4 +294,88 @@ public class UnderscoreMetadataTests : RequiresParser
             successfulProvider.Release.Set();
         }
     }
+
+    [Test]
+    public void ResetUnderscoreMetadata_PendingRequest_RestoresAvailability()
+    {
+        using ControlledListProvider provider = new();
+
+        try
+        {
+            Variables.LoadUnderscores(
+                provider,
+                "Test category");
+
+            Assert.That(
+                provider.Started.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The background metadata request did not start.");
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out _),
+                Is.False,
+                "Metadata must be unavailable while loading.");
+
+            Variables.ResetUnderscoreMetadata();
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out bool containsUnderscores),
+                Is.True,
+                "Resetting metadata must restore availability.");
+
+            Assert.That(
+                containsUnderscores,
+                Is.False);
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Example_title"),
+                Is.EqualTo("Example title"),
+                "Cancelled requests must not prevent normalization.");
+        }
+        finally
+        {
+            provider.Release.Set();
+
+            Assert.That(
+                provider.Finished.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The cancelled metadata provider did not finish.");
+        }
+    }
+
+    [Test]
+    public void ResetUnderscoreMetadata_ClearsPreviouslyLoadedTitles()
+    {
+        Variables.UnderscoredTitles.Add("Example title");
+
+        Assert.That(
+            Variables.TryGetUnderscoredTitle(
+                "Example title",
+                out bool beforeReset),
+            Is.True);
+
+        Assert.That(beforeReset, Is.True);
+
+        Variables.ResetUnderscoreMetadata();
+
+        Assert.That(
+            Variables.UnderscoredTitles,
+            Is.Empty);
+
+        Assert.That(
+            Variables.TryGetUnderscoredTitle(
+                "Example title",
+                out bool afterReset),
+            Is.True);
+
+        Assert.That(afterReset, Is.False);
+
+        Assert.That(
+            Parsers.CanonicalizeTitle("Example_title"),
+            Is.EqualTo("Example title"));
+    }
 }
