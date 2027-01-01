@@ -457,4 +457,89 @@ public class UnderscoreMetadataTests : RequiresParser
             }
         }
     }
+
+    [Test]
+    public void ResetUnderscoreMetadata_CancelledRequest_IgnoresLateFailure()
+    {
+        using ControlledListProvider provider = new()
+        {
+            Failure = new InvalidOperationException(
+                "Simulated failure after metadata cancellation.")
+        };
+
+        const string failureMessage =
+            "Underscore metadata loading failed.";
+
+        int initialFailureCount = DiagnosticSession
+            .GetRecentEvents(out _)
+            .Count(e => e.Contains(failureMessage));
+
+        BackgroundRequest? request = null;
+
+        try
+        {
+            request = Variables.LoadUnderscores(
+                provider,
+                "Test category");
+
+            Assert.That(request, Is.Not.Null);
+
+            Assert.That(
+                provider.Started.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The background metadata request did not start.");
+
+            Variables.ResetUnderscoreMetadata();
+
+            provider.Release.Set();
+
+            Assert.That(
+                SpinWait.SpinUntil(
+                    () => request!.Done,
+                    TimeSpan.FromSeconds(5)),
+                Is.True,
+                "The cancelled background worker did not terminate.");
+
+            Assert.That(
+                request!.ErrorException,
+                Is.TypeOf<InvalidOperationException>(),
+                "The simulated provider failure was not captured.");
+
+            Assert.That(
+                DiagnosticSession
+                    .GetRecentEvents(out _)
+                    .Count(e => e.Contains(failureMessage)),
+                Is.EqualTo(initialFailureCount),
+                "Cancelled requests must not generate metadata failure notifications.");
+
+            Assert.That(
+                Variables.TryGetUnderscoredTitle(
+                    "Example title",
+                    out bool containsUnderscores),
+                Is.True,
+                "A stale failure must not invalidate active metadata.");
+
+            Assert.That(
+                containsUnderscores,
+                Is.False);
+
+            Assert.That(
+                Parsers.CanonicalizeTitle("Example_title"),
+                Is.EqualTo("Example title"));
+        }
+        finally
+        {
+            provider.Release.Set();
+
+            if (request is not null)
+            {
+                Assert.That(
+                    SpinWait.SpinUntil(
+                        () => request.Done,
+                        TimeSpan.FromSeconds(5)),
+                    Is.True,
+                    "The background worker did not terminate during cleanup.");
+            }
+        }
+    }
 }
