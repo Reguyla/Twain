@@ -1,19 +1,16 @@
 ﻿using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Twain.UI.Captcha.BrowserVerification;
 
-namespace Twain.Tests.UI.Captcha;
+namespace Twain.Tests.UI.Captcha.BrowserVerification;
 
 /// <summary>
-/// Provides regression coverage for hCaptcha browser
+/// Provides regression coverage for shared CAPTCHA browser
 /// initialization, timeout and cancellation behavior.
 /// </summary>
 [TestFixture]
 [Category("Captcha")]
-public class HCaptchaInitializationTests
+public class BrowserVerificationInitializationTests
 {
     private static readonly TimeSpan InitializationTimeout =
         TimeSpan.FromSeconds(30);
@@ -30,7 +27,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -60,7 +57,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -88,7 +85,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -128,7 +125,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -161,7 +158,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -181,7 +178,7 @@ public class HCaptchaInitializationTests
         Assert.That(
             exception?.Message,
             Is.EqualTo(
-                "The hCaptcha browser initialization timed out."));
+                "The CAPTCHA browser initialization timed out."));
 
         Assert.That(initialization.Task.IsCompleted, Is.False);
         Assert.That(completion.Task.IsCompleted, Is.False);
@@ -203,7 +200,7 @@ public class HCaptchaInitializationTests
 
         cancellation.Cancel();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -237,7 +234,7 @@ public class HCaptchaInitializationTests
 
         using CancellationTokenSource cancellation = new();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
@@ -276,7 +273,7 @@ public class HCaptchaInitializationTests
         var (initialization, completion) =
             CreateCompletionSources();
 
-        Task waitTask = HCaptchaBrowserProvider
+        Task waitTask = BrowserVerificationInitialization
             .WaitForInitializationAsync(
                 initialization.Task,
                 completion.Task,
