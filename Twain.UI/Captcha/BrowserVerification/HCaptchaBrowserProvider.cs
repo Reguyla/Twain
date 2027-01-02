@@ -40,57 +40,21 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             BrowserVerificationUriResolver.ResolveBaseUri(
                 pendingEdit.Context.ApiUrl);
 
-        BrowserVerificationSession session = new();
-
-        void OnWebMessageReceived(
-            object? sender,
-            WebMessageReceivedEventArgs e)
-        {
-            if (!ReferenceEquals(sender, webView) ||
-                session.IsCompleted ||
-                cancellationToken.IsCancellationRequested ||
-                string.IsNullOrWhiteSpace(e.Body))
-            {
-                return;
-            }
-
-            ProcessBrowserMessage(
-                e.Body,
+        return await BrowserVerificationRunner.RunAsync(
+            webView,
+            baseUri,
+            verificationId => BuildVerificationHtml(
+                configuration,
+                verificationId),
+            (message, session) => ProcessBrowserMessage(
+                message,
                 session.VerificationId,
                 pendingEdit.Challenge.Id,
                 session.InitializationCompletion,
-                session.Completion);
-        }
-
-        using CancellationTokenRegistration registration =
-            cancellationToken.Register(
-                () => session.Completion.TrySetCanceled(
-                    cancellationToken));
-
-        webView.WebMessageReceived += OnWebMessageReceived;
-
-        try
-        {
-            string html = BuildVerificationHtml(
-                configuration,
-                session.VerificationId);
-
-            webView.NavigateToString(html, baseUri);
-
-            await BrowserVerificationInitialization
-                .WaitForInitializationAsync(
-                    session.InitializationCompletion.Task,
-                    session.Completion.Task,
-                    InitializationTimeout,
-                    TimeProvider.System,
-                    cancellationToken);
-
-            return await session.Completion.Task;
-        }
-        finally
-        {
-            webView.WebMessageReceived -= OnWebMessageReceived;
-        }
+                session.Completion),
+            InitializationTimeout,
+            TimeProvider.System,
+            cancellationToken);
     }
 
     /// <summary>
