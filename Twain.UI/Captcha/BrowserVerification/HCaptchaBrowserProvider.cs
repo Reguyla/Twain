@@ -40,21 +40,14 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             BrowserVerificationUriResolver.ResolveBaseUri(
                 pendingEdit.Context.ApiUrl);
 
-        string verificationId = Guid.NewGuid().ToString("N");
-
-        TaskCompletionSource<IReadOnlyDictionary<string, string>>
-            completion = new(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-
-        TaskCompletionSource<bool> initializationCompletion =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        BrowserVerificationSession session = new();
 
         void OnWebMessageReceived(
             object? sender,
             WebMessageReceivedEventArgs e)
         {
             if (!ReferenceEquals(sender, webView) ||
-                completion.Task.IsCompleted ||
+                session.IsCompleted ||
                 cancellationToken.IsCancellationRequested ||
                 string.IsNullOrWhiteSpace(e.Body))
             {
@@ -63,15 +56,16 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
             ProcessBrowserMessage(
                 e.Body,
-                verificationId,
+                session.VerificationId,
                 pendingEdit.Challenge.Id,
-                initializationCompletion,
-                completion);
+                session.InitializationCompletion,
+                session.Completion);
         }
 
         using CancellationTokenRegistration registration =
             cancellationToken.Register(
-                () => completion.TrySetCanceled(cancellationToken));
+                () => session.Completion.TrySetCanceled(
+                    cancellationToken));
 
         webView.WebMessageReceived += OnWebMessageReceived;
 
@@ -79,19 +73,19 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         {
             string html = BuildVerificationHtml(
                 configuration,
-                verificationId);
+                session.VerificationId);
 
             webView.NavigateToString(html, baseUri);
 
             await BrowserVerificationInitialization
                 .WaitForInitializationAsync(
-                    initializationCompletion.Task,
-                    completion.Task,
+                    session.InitializationCompletion.Task,
+                    session.Completion.Task,
                     InitializationTimeout,
                     TimeProvider.System,
                     cancellationToken);
 
-            return await completion.Task;
+            return await session.Completion.Task;
         }
         finally
         {
