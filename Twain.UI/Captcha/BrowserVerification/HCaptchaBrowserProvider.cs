@@ -133,30 +133,15 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
 
             JsonElement root = document.RootElement;
 
-            if (root.ValueKind != JsonValueKind.Object)
-                return;
-
-            if (!root.TryGetProperty(
-                    "verificationId",
-                    out JsonElement verificationElement) ||
-                verificationElement.ValueKind != JsonValueKind.String ||
-                !string.Equals(
-                    verificationElement.GetString(),
+            if (!BrowserVerificationMessageParser.TryGetMessageType(
+                    root,
                     verificationId,
-                    StringComparison.Ordinal))
+                    out string? messageType))
             {
                 return;
             }
 
-            if (!root.TryGetProperty(
-                    "type",
-                    out JsonElement typeElement) ||
-                typeElement.ValueKind != JsonValueKind.String)
-            {
-                return;
-            }
-
-            switch (typeElement.GetString())
+            switch (messageType)
             {
                 case "initialized":
 
