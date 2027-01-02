@@ -36,7 +36,9 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
         HCaptchaConfiguration configuration =
             HCaptchaConfigurationResolver.Resolve(pendingEdit);
 
-        Uri baseUri = ResolveBaseUri(pendingEdit.Context.ApiUrl);
+        Uri baseUri =
+            BrowserVerificationUriResolver.ResolveBaseUri(
+                pendingEdit.Context.ApiUrl);
 
         string verificationId = Guid.NewGuid().ToString("N");
 
