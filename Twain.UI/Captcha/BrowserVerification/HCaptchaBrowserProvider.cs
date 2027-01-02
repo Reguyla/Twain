@@ -84,6 +84,8 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
             await WaitForInitializationAsync(
                 initializationCompletion.Task,
                 completion.Task,
+                InitializationTimeout,
+                TimeProvider.System,
                 cancellationToken);
 
             return await completion.Task;
@@ -255,6 +257,12 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
     /// <param name="completionTask">
     /// The task representing verification completion.
     /// </param>
+    /// <param name="initializationTimeout">
+    /// The maximum time allowed for browser initialization.
+    /// </param>
+    /// <param name="timeProvider">
+    /// The time provider used to measure the initialization timeout.
+    /// </param>
     /// <param name="cancellationToken">
     /// The token used to cancel the verification operation.
     /// </param>
@@ -262,17 +270,25 @@ public sealed class HCaptchaBrowserProvider : ICaptchaBrowserProvider
     /// Browser initialization did not complete within
     /// the configured timeout.
     /// </exception>
-    private static async Task WaitForInitializationAsync(
+    /// <exception cref="OperationCanceledException">
+    /// The verification operation was canceled.
+    /// </exception>
+    internal static async Task WaitForInitializationAsync(
         Task initializationTask,
         Task completionTask,
+        TimeSpan initializationTimeout,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         using CancellationTokenSource initializationCancellation =
             CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken);
 
         Task initializationTimeoutTask = Task.Delay(
-            InitializationTimeout,
+            initializationTimeout,
+            timeProvider,
             initializationCancellation.Token);
 
         Task completedTask = await Task.WhenAny(
